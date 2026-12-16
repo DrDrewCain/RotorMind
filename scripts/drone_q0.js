@@ -56,6 +56,14 @@ function breaksCeiling(path,grid){
   return false;
 }
 
+export function pickLegs(legs,{only,skip}={}){
+  const names=text=>text===undefined?null:text.split("|");
+  const wanted=names(only),dropped=names(skip)??[];
+  const missing=(wanted??[]).concat(dropped).filter(name=>!legs.some(l=>l.name===name));
+  if(missing.length)throw new Error("no such leg: "+missing.join(", "));
+  return legs.filter(l=>(!wanted||wanted.includes(l.name))&&!dropped.includes(l.name));
+}
+
 export function referenceGap(rows,{worst=5}={}){
   const share=(a,b)=>a/b-1,middle=values=>{const s=[...values].sort((a,b)=>a-b);return s.length?s[Math.floor(s.length/2)]:null;};
   const legs=rows.filter(r=>r.option0&&r.reference).map(r=>({name:r.name,option0:r.option0,best:r.reference.seconds<r.option0.seconds?r.reference:r.option0,worse:r.reference.seconds>r.option0.seconds}));
@@ -140,7 +148,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const energy=await import(pathToFileURL(energyPath).href);
   const world=droneWorld({layer:readCity(city),seed:Number(flags.seed??1),manifest:readJson("assets/models/manifest.json")});
   const prices={...dronePrices(energy,{payload:Number(flags.payload??0)}),metresPerUnit:1/world.site.city.scale};
-  const legs=flags.legs?tracedLegs(JSON.parse(readFileSync(flags.legs))):drawnLegs(world);
+  const legs=pickLegs(flags.legs?tracedLegs(JSON.parse(readFileSync(flags.legs))):drawnLegs(world),{only:flags.only,skip:flags.skip});
   const headline={floorM:46,wallM:Number(flags.wall??5),ruled:true},units=Number(flags.units??4000),roof=flags.roof===undefined?{}:{roofM:Number(flags.roof)};
   const configs=[...(plain?[{floorM:0,wallM:WALLS[0],ruled:false,...roof}]:[]),...floors.flatMap(floorM=>walls.map(wallM=>({floorM,wallM,ruled:true,...roof})))];
   const table=configs.map(c=>{
