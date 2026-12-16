@@ -1242,7 +1242,7 @@ function flightStatus(activity,detail=""){
   put("halt",drone?.held?(drone.resumable?"Resume":"Survey"):"Stop");
 }
 function initVehicle(){
-  drone?.dispose();drone=null;fleetWorld?.dispose();fleetWorld=null;ground=null;senses=null;visionFrame=null;
+  drone?.dispose();drone=null;fleetWorld?.dispose();fleetWorld=null;ground=null;senses=null;visionFrame=null;fleetModel?.restartLooks?.();
   fleetDistance=0;
   $("flightLabels").replaceChildren();
   $("flightLabels").classList.toggle("district",Boolean(site.district));
@@ -1288,7 +1288,7 @@ function initVehicle(){
   });
   ground=fleetWorld.ground;
   senses=ground&&modelChoice.on?senseGround(ground,{clock:fleetWorld.time}):null;
-  if(senses)fleetWorld.onSecond(()=>senses?.tick());
+  if(senses)fleetWorld.onSecond(()=>{const sensed=senses?.tick()??null;fleetModel?.look?.(fleetWorld?.time()??0,sensed);});
   const joined=fleetWorld.joined.filter(entry=>entry.accepted);
   if(joined.length)put("count",agentCount+(agentCount===1?" drone":" drones")+" · "+ground.tally(joined));
 }
@@ -2034,8 +2034,10 @@ const lab = {timing, resize, setGoal, loadSiteData, sun, hemi, dock, bot, get go
 window.lab = lab;
 const modelChoice=modelWanted(params,navigator.webdriver===true);
 let fleetModel=null;
-const machines=createMachines(()=>fleetModel?.status()??(modelChoice.on?statusOf("loading"):offStatus(modelChoice.reason)));
+const looksOf=id=>{const looks=fleetModel?.looks?.()??null;return looks&&looks.machines.includes(id)?looks:null;};
+const machines=createMachines(()=>fleetModel?.status()??(modelChoice.on?statusOf("loading"):offStatus(modelChoice.reason)),{looks:looksOf});
 lab.model=()=>fleetModel?.status()??null;
+lab.looks=()=>fleetModel?.looks?.()??null;
 lab.senses=()=>senses?.summary()??null;
 lab.lighting = lighting;
 lab.observatory = createObservatory($("observatory"), {ledger: () => drone?.ledger ?? null, models: id => machines.of(id).status(), follow: id => { const i = Number(/^D(\d+)$/.exec(String(id))?.[1] ?? 0) - 1; if (ground?.has(id)) { ground.follow(id); setCam("follow"); return true; } if (!drone || !(i >= 0 && i < drone.poses.length)) return false; ground?.follow(-1); drone.follow(i); setCam("follow"); return true; }});
