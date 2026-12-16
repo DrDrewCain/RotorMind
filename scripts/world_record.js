@@ -17,11 +17,11 @@ export const TABLES=Object.freeze({
  * @typedef {{x:number,y?:number,z:number,yaw?:number}} Pose
  * @typedef {import("./fleet_sense.js").GroundMachine&{kind:string,charge:number,pose:()=>Pose}} Machine
  * @typedef {{id:string,kind:string,outcome:string,distance:number,energy:number,seconds:number,legs:unknown,quoted:unknown,job:unknown}} Trip
- * @typedef {{header:object,time:()=>number,onSecond:(listener:(second:number)=>void)=>()=>void,run:(seconds:number)=>void,
+ * @typedef {{header:object,scans:number,time:()=>number,onSecond:(listener:(second:number)=>void)=>()=>void,run:(seconds:number)=>void,
  *   ground:{machines:Machine[],life:unknown,kinds:{net:{obstacles:unknown,scale:number},fleet:{clock:number}}[]}|null,
  *   core:{poses:Pose[],energy:{charge:(i:number)=>number},fleet:{onTrip:(listener:(trip:Trip)=>void)=>()=>void}}}} World
  * @typedef {{fields:readonly string[],privileged:readonly string[],keyed:boolean}} Table
- * @typedef {{format:string,version:number,header:{world:object,seconds:number,tables:Record<string,Table>},
+ * @typedef {{format:string,version:number,header:{world:object,seconds:number,scans:number,tables:Record<string,Table>},
  *   tables:{ground:Record<string,number[][]>,tracks:Record<string,number[][]>,trips:unknown[][]}}} WorldRecord
  */
 
@@ -73,7 +73,7 @@ export function watchWorld(world){
     const failed=senses?.summary().failed;
     if(failed)throw Error("sensing stopped: "+failed);
     /** @type {WorldRecord} */
-    const record={format:RECORD_FORMAT,version:RECORD_VERSION,header:{world:world.header,seconds,tables:TABLES},tables:{ground,tracks,trips}};
+    const record={format:RECORD_FORMAT,version:RECORD_VERSION,header:{world:world.header,seconds,scans:world.scans,tables:TABLES},tables:{ground,tracks,trips}};
     return record;
   }
   return {finish};

@@ -50,12 +50,12 @@ export function countingTimer(looks,asked=looks){
  * @typedef {{record:(event:unknown)=>void,enrol:(vehicle:{id:string,kind:string})=>{accepted:boolean,reason?:string}}} Ledger
  * @typedef {{T:object,site:Site,assets:Map<string,unknown>,parent:object,host:{clientWidth:number,clientHeight:number},camera:object,view?:object,
  *   drones?:number,charge?:{drones:number[]|null}|null,start:number,weather?:unknown,looks?:number,asked?:number,
- *   record?:(event:unknown)=>void,report?:(status:unknown)=>void,ledger?:Ledger|null,eyes?:()=>Frame|null,hidden?:()=>boolean,yaw?:number}} WorldOptions
+ *   record?:(event:unknown)=>void,report?:(status:unknown)=>void,ledger?:Ledger|null,eyes?:(()=>Frame|null)|null,hidden?:()=>boolean,yaw?:number}} WorldOptions
  */
 
 /** @param {WorldOptions} options */
 export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,charge=null,start,weather=null,looks=PLANNER.looks,asked=PLANNER.asked,
-  record=()=>{},report=()=>{},ledger=null,eyes=()=>null,hidden=()=>false,yaw=site.start?.[2]??0}){
+  record=()=>{},report=()=>{},ledger=null,eyes=null,hidden=()=>false,yaw=site.start?.[2]??0}){
   if(!Number.isFinite(start))throw Error("a world needs its starting time");
   const planner=countingTimer(looks,asked);
   let askedAt=-1,askedHeard=false;
@@ -76,7 +76,7 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
   core.fleet.send("survey");
   /** @type {Set<(second:number)=>void>} */
   const seconds=new Set();
-  let count=0,carry=0;
+  let count=0,carry=0,scans=0;
   const machines=()=>[...core.fleet.vehicles.filter(v=>v.kind==="drone"),...(ground?.machines??[])];
   const header={
     seed:site.seed,
@@ -86,11 +86,14 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
     step:{seconds:STEP_S,perSecond:STEPS_PER_SECOND,lookEvery:LOOK_STEPS},
     planner:{looks,asked,askedSteps:PLANNER.askedSteps,timer:"counting: a step's planning ends after looks looks, or asked looks while a person's order is being planned"},
     life:{focus:"ground machines",hiddenBeyondM:LIFE_HIDDEN_M},
+    vision:{every:LOOK_STEPS,frames:eyes?"drawn by the page":"blank",pads:core.space.pads.length,
+      decides:"while drones scan labelled pads, the frame decides which label is read, so how long each check takes (2 or 5 looks), whether a parcel is confirmed or lost, and which drone the fleet locks onto"},
     machines:{drones:core.poses.map((_,i)=>"D"+(i+1)),ground:(ground?.machines??[]).map(v=>({id:v.id,kind:v.kind,joined:joined.some(j=>j.id===v.id&&j.accepted)}))}
   };
   function look(){
     if(!core.fleet.scanning)return;
-    const frame=eyes();
+    scans++;
+    const frame=eyes?.()??null;
     core.fleet.observe(frame?.pixels??blank,frame?.width??EYE.width,frame?.height??EYE.height);
   }
   function settleAsked(/** @type {number} */ before){
@@ -128,6 +131,7 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
     get count(){return count;},
     get alpha(){return carry;},
     get asking(){return planner.pressing;},
+    get scans(){return scans;},
     looks:planner.looks,
     /** @param {(second:number)=>void} listener */
     onSecond(listener){seconds.add(listener);return ()=>seconds.delete(listener);},

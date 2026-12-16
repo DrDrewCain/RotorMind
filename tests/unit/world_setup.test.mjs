@@ -137,6 +137,8 @@ test("one seeded Chicago episode with the page's own values gives the same rows,
   assert.ok(rows.some(row=>row[at("n0_kind")]===1&&row[at("n0_vf")]!==0),"some person's velocity is sensed");
   assert.ok(rows.some(row=>row[at("n0_kind")]!==0&&row[at("n0_vf")]===0&&row[at("n0_vs")]===0),"some body is sensed before its second sighting, with no velocity");
   assert.equal(recorded.header.world.seed,city.request.seed);
+  assert.equal(recorded.header.scans,0,"no drone scanned, so no frame could change what happened");
+  assert.equal(recorded.header.world.vision.frames,"blank");
   assert.equal(recorded.header.world.start,start);
   assert.ok(isWorldRecord(JSON.parse(JSON.stringify(recorded))));
 });
@@ -173,12 +175,14 @@ test("while drones scan, the world shows them the latest frame every six steps, 
   const world=createWorld({T:null,site,assets:new Map(),parent:null,host:{clientWidth:0,clientHeight:0},camera:null,start,eyes:()=>{seen.push(world.count);return null;}});
   for(let k=0;k<400;k++)world.advance([1/120,1/30,.07][k%3],k%2?4:1);
   assert.ok(seen.length>3,"the camp survey scans");
+  assert.equal(world.scans,seen.length);
+  assert.ok(world.header.vision.pads>0&&world.header.vision.frames==="drawn by the page");
   assert.ok(seen.every(count=>count%LOOK_STEPS===0));
   assert.equal(world.ground,null);
 });
 
 test("a reader refuses a record of another version, an unknown table or other fields, and accepts its own",()=>{
-  const header={world:{},seconds:1,tables:TABLES},tables={ground:{},tracks:{},trips:[]};
+  const header={world:{},seconds:1,scans:0,tables:TABLES},tables={ground:{},tracks:{},trips:[]};
   const record={format:"minimac-world-record",version:RECORD_VERSION,header,tables};
   assert.ok(isWorldRecord(record));
   assert.throws(()=>isWorldRecord({...record,version:RECORD_VERSION+1}),/version/);
