@@ -234,3 +234,76 @@ export function closureDays(placed,year){
   const worst=all.reduce((best,d)=>d.unknown>best.unknown?d:best,all[0]);
   return {all,worst};
 }
+
+export function standingOn(placed,day){
+  return placed.filter(({row})=>row.applicationstartdate.slice(0,10)<=day&&day<=row.applicationenddate.slice(0,10));
+}
+
+export function unknownOn(placed,day){
+  return standingOn(placed,day).filter(({row})=>row.applicationprocesseddate.slice(0,10)>day);
+}
+
+function lineSlice(points,s0,s1){
+  const out=[];
+  let along=0;
+  for(let k=1;k<points.length;k++){
+    const [px,pz]=points[k-1],[qx,qz]=points[k],l=Math.hypot(qx-px,qz-pz),at=s=>[px+(qx-px)*(l?(s-along)/l:0),pz+(qz-pz)*(l?(s-along)/l:0)];
+    if(along+l>=s0&&along<=s1)out.push(at(Math.max(s0,along)),at(Math.min(s1,along+l)));
+    along+=l;
+  }
+  return out;
+}
+
+function drivenPlaces(edge,{a,b},street){
+  const places=lineSlice(edge.points,Math.min(a,b),Math.max(a,b)).map(([x,z])=>onStreet(street,x,z).place);
+  return [Math.min(...places),Math.max(...places)];
+}
+
+export function routeMeets(edges,steps,closure,{street,half}){
+  const closed=new Set(closure.pavements.map(([edge,dir])=>edge+":"+dir));
+  const low=Math.min(closure.from,closure.to),high=Math.max(closure.from,closure.to);
+  return steps.some(step=>{
+    if(!closed.has(step.edge+":"+step.dir))return false;
+    const [first,last]=drivenPlaces(edges[step.edge],step,street);
+    return last+half>=low&&first-half<=high;
+  });
+}
+
+function dense(points,spacing){
+  const out=[points[0]];
+  for(let k=1;k<points.length;k++){
+    const [px,pz]=points[k-1],[qx,qz]=points[k],n=Math.max(1,Math.ceil(Math.hypot(qx-px,qz-pz)/spacing));
+    for(let i=1;i<=n;i++)out.push([px+(qx-px)*i/n,pz+(qz-pz)*i/n]);
+  }
+  return out;
+}
+
+function inside(points,street,low,high){
+  const placed=points.map(([x,z])=>({x,z,place:onStreet(street,x,z).place})),kept=[];
+  placed.forEach((p,k)=>{
+    if(p.place>=low&&p.place<=high)kept.push([p.x,p.z]);
+    const q=placed[k+1];
+    if(!q||q.place===p.place)return;
+    for(const edge of [low,high]){
+      const t=(edge-p.place)/(q.place-p.place);
+      if(t>0&&t<1)kept.push([p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t]);
+    }
+  });
+  return kept;
+}
+
+export function closedPieces(edges,closure,street,{spacing}){
+  const low=Math.min(closure.from,closure.to),high=Math.max(closure.from,closure.to);
+  return closure.pavements.flatMap(([edge,dir])=>inside(dense(edges[edge].lanes[dir][0],spacing),street,low,high));
+}
+
+function pointToSegment([x,z],[ax,az],[bx,bz]){
+  const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz,t=l2?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l2)):0;
+  return Math.hypot(x-ax-dx*t,z-az-dz*t);
+}
+
+export function routeNear(points,pieces,reach){
+  if(points.length===1)return pieces.some(p=>Math.hypot(p[0]-points[0][0],p[1]-points[0][1])<=reach);
+  for(let k=1;k<points.length;k++)if(pieces.some(p=>pointToSegment(p,points[k-1],points[k])<=reach))return true;
+  return false;
+}

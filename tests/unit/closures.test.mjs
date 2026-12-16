@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseCsv,keptRows,streetKey,fieldValues,streetIndex,onStreet,numberedPlaces,placeOfNumber,sideOf,gridPoint,placeRow,pavementsAlong,closureDays} from "../../scripts/closures.js";
+import {parseCsv,keptRows,streetKey,fieldValues,streetIndex,onStreet,numberedPlaces,placeOfNumber,sideOf,gridPoint,placeRow,pavementsAlong,closureDays,routeMeets,closedPieces,routeNear,standingOn,unknownOn} from "../../scripts/closures.js";
 
 const header="uniquekey,applicationstatus,currentmilestone,applicationstartdate,applicationenddate,applicationprocesseddate,applicationissueddate,comments,streetnumberfrom,streetnumberto,direction,streetname,suffix,streetclosure,latitude,longitude";
 const row=(key,{status="Open",milestone="Inspection",start="2025-03-01T00:00:00.000",end="2025-03-04T23:59:59.000",processed="2025-02-20T10:00:00.000",issued="2025-02-21T10:00:00.000",comments="",closure="Sidewalk"}={})=>
@@ -134,4 +134,40 @@ test("each day counts the closures standing and those the morning records do not
   assert.deepEqual(of("2025-01-03"),{day:"2025-01-03",standing:2,unknown:1,unknownNextMorning:2},"a row processed that day is known that morning, and unknown if it counts only from the next");
   assert.equal(days.all.length,365);
   assert.equal(days.worst.day,"2025-01-02");
+});
+
+const stretch={side:"even",from:at(-60),to:at(-20),pavements:[[0,1],[1,0],[1,1]]};
+const meets=steps=>routeMeets(netEdges,steps,stretch,{street:streets.get("north state street"),half:.4});
+
+test("a route meets a closure only where it drives the closed side's lane inside the stretch, widened by the rover's half-width",()=>{
+  assert.equal(meets([{edge:0,dir:1,a:70,b:50}]),true,"the closed lane, inside the stretch");
+  assert.equal(meets([{edge:0,dir:0,a:50,b:70}]),false,"the far side of the same street");
+  assert.equal(meets([{edge:0,dir:1,a:95,b:85}]),false,"the closed lane, beyond the stretch");
+  assert.equal(meets([{edge:0,dir:1,a:100,b:80.3}]),true,"the body reaches 0.3 m past its centre into the stretch");
+  assert.equal(meets([{edge:0,dir:1,a:100,b:80.5}]),false,"0.5 m short of the stretch, the body does not reach it");
+  assert.equal(meets([{edge:2,dir:0,a:10,b:70},{edge:1,dir:0,a:30,b:40}]),true,"a footway along the closed side");
+  assert.equal(meets([{edge:2,dir:0,a:10,b:70}]),false,"a footway 30 m away");
+});
+
+test("a point closure blocks a route whose driven part passes the point, and nothing short of it",()=>{
+  const point={...stretch,from:at(-50),to:at(-50)};
+  const street=streets.get("north state street");
+  assert.equal(routeMeets(netEdges,[{edge:0,dir:1,a:60,b:40}],point,{street,half:.4}),true);
+  assert.equal(routeMeets(netEdges,[{edge:0,dir:1,a:60,b:51}],point,{street,half:.4}),false);
+});
+
+test("within 15 m counts a route that passes a closed pavement inside the stretch on either side, and not one farther off",()=>{
+  const street=streets.get("north state street"),pieces=closedPieces(netEdges,stretch,street,{spacing:.25});
+  const line=(x,z0,z1)=>[[x,z0],[x,z1]];
+  assert.equal(routeNear(line(1,-50,-30),pieces,15),true,"the far side");
+  assert.equal(routeNear(line(-15,-50,-30),pieces,15),true,"11 m from the closed footway");
+  assert.equal(routeNear(line(-30,-50,-30),pieces,15),false,"26 m away");
+  assert.equal(routeNear(line(1,-5,-1),pieces,15),false,"same side of the street, 15 m beyond the stretch's end");
+});
+
+test("the closures unknown on a morning are those standing that day and processed after it",()=>{
+  const dated=(start,end,processed)=>({row:{applicationstartdate:start+"T00:00:00.000",applicationenddate:end+"T23:59:59.000",applicationprocesseddate:processed+"T09:00:00.000"}});
+  const rows=[dated("2025-07-20","2025-07-25","2025-07-23"),dated("2025-07-20","2025-07-25","2025-07-22"),dated("2025-07-20","2025-07-21","2025-07-23"),dated("2025-07-22","2025-07-22","2025-07-01")];
+  assert.deepEqual(standingOn(rows,"2025-07-22"),[rows[0],rows[1],rows[3]]);
+  assert.deepEqual(unknownOn(rows,"2025-07-22"),[rows[0]],"processed that very day counts as known under the reading kinder to the planner, unknown under the other; both readings agree only on the first");
 });
