@@ -1125,6 +1125,7 @@ window.addEventListener("blur",()=>keys.clear());
 function stepRobot(dt) {
   const r = robotState;
   if(fleetWorld){
+    fleetWorld.offerWeather(world.weather);
     const {steps,alpha}=fleetWorld.advance(dt,flightRate);
     drone.draw(alpha,dt);
     if(!steps)ground?.tick(0);

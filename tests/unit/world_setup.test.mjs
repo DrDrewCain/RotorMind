@@ -18,6 +18,9 @@ const json=path=>JSON.parse(readFileSync(new URL("../../"+path,import.meta.url))
 const manifest=json("assets/models/manifest.json");
 const seconds=180,start=Date.UTC(2026,11,16,15);
 const at=name=>SENSE_FIELDS.indexOf(name);
+const reading=(windSpeed,toward,temperature)=>({condition:"cloud",intensity:.4,wind:[toward[0]*windSpeed/3,toward[1]*windSpeed/3],visibility:.85,daylight:.7,wet:.1,readingRange:9,
+  air:{source:"simulated",observedAt:start,temperature,windSpeed,windGust:windSpeed*1.4,windToward:toward,rain:0,snow:.2,visibility:9000,thunder:false,freezing:temperature<=0,wet:.1,snowCover:.05}});
+const calm=reading(3,[.6,.8],-2),gusty=reading(9,[-.8,.6],-5);
 
 async function three(){
   const T=await import("../../data/robots-10/three.module.min.js");
@@ -55,8 +58,8 @@ function drawing(T,world){
   }finally{delete globalThis.document;}
 }
 
-function pageLoop(T,world,frames,rate,camera,{span=seconds}={}){
-  const drone=drawing(T,world),watch=watchWorld(world),target=span*STEPS_PER_SECOND;
+function pageLoop(T,world,frames,rate,camera,{weather=[],span=seconds}={}){
+  const drone=drawing(T,world),watch=watchWorld(world),target=span*STEPS_PER_SECOND,changes=[...weather];
   const sim=()=>JSON.stringify(world.core.poses);
   const [x0,z0]=world.site.start,scale=world.site.city.scale;
   for(let k=0;world.count<target;k++){
@@ -64,6 +67,7 @@ function pageLoop(T,world,frames,rate,camera,{span=seconds}={}){
     camera.position.set(x0+Math.cos(turn)*reach,(20+380*(k%300)/300)*scale,z0+Math.sin(turn)*reach);
     camera.lookAt(x0+Math.cos(turn*3)*200*scale,0,z0);camera.updateMatrixWorld();
     if(k%400===0)world.ground.follow(k/400%world.ground.machines.length);
+    while(changes.length&&world.time()>=changes[0].at)world.offerWeather(changes.shift().reading);
     const {steps,alpha}=world.advance(dt,rate);
     const before=sim();
     drone.draw(alpha,dt);
@@ -116,18 +120,22 @@ test("a person's order is planned with twice the looks of a step until its plan 
 
 test("one seeded Chicago episode with the page's own values gives the same rows, trips and tracks from the recorder with a still camera and from the page's frame loop with a roaming camera that follows one machine after another, at 120 Hz, at 60 Hz with rate 4 and under uneven frames at rate 2, and drawing never moves a machine",async()=>{
   const kit=await three(),city=chicago();
-  const still=cityWorld(kit,city),scale=still.site.city.scale;
-  const recorded=recordWorld(still,{seconds});
+  const change=[{at:90.5,reading:gusty}];
+  const still=cityWorld(kit,city,{weather:calm}),scale=still.site.city.scale;
+  const recorded=recordWorld(still,{seconds,weather:change});
   const loops=[[[1/120],1],[[1/60],4],[[1/60,1/30,.1,.05,1/120,.2],2]].map(([frames,rate])=>{
     const camera=new kit.T.PerspectiveCamera(39,4/3,.1,4000);
-    return pageLoop(kit.T,cityWorld(kit,city,{},camera),frames,rate,camera);
+    return pageLoop(kit.T,cityWorld(kit,city,{weather:calm},camera),frames,rate,camera,{weather:change});
   });
   for(const page of loops){
     assert.deepEqual(page.header,recorded.header);
     assert.deepEqual(page.tables.ground,recorded.tables.ground);
     assert.deepEqual(page.tables.tracks,recorded.tables.tracks);
     assert.deepEqual(page.tables.trips,recorded.tables.trips);
+    assert.deepEqual(page.tables.weather,recorded.tables.weather);
   }
+  assert.deepEqual(recorded.header.world.weather,calm,"the weather at the start is in the header");
+  assert.deepEqual(recorded.tables.weather,[[91,gusty]],"a change offered at 90.5 s is taken and recorded at the next whole second");
   const {ground,tracks}=recorded.tables;
   assert.deepEqual(Object.keys(ground),["R1","R2","R3","W1","W2"]);
   assert.deepEqual(Object.keys(tracks),["D1","D2","D3","D4","D5","D6","R1","R2","R3","W1","W2"]);
@@ -149,13 +157,13 @@ test("one seeded Chicago episode with the page's own values gives the same rows,
 
 test("run until the first drone trip and the first ground trip have ended, within 900 s, the recorder and the page's loop at rate 4 give the same trips, rows and tracks",async()=>{
   const kit=await three(),city=chicago(),cap=900;
-  const still=cityWorld(kit,city),watch=watchWorld(still),ended=new Set();
+  const still=cityWorld(kit,city,{weather:calm}),watch=watchWorld(still),ended=new Set();
   still.core.fleet.onTrip(trip=>ended.add(trip.kind==="drone"?"drone":"ground"));
   while(ended.size<2&&still.time()<cap)still.run(still.time()+1);
   assert.equal(ended.size,2,"no drone trip and no ground trip both ended within "+cap+" s, so nothing is being delivered: "+[...ended].join(", "));
   const span=still.time(),recorded=watch.finish(span);
   const camera=new kit.T.PerspectiveCamera(39,4/3,.1,4000);
-  const page=pageLoop(kit.T,cityWorld(kit,city,{},camera),[1/60],4,camera,{span});
+  const page=pageLoop(kit.T,cityWorld(kit,city,{weather:calm},camera),[1/60],4,camera,{span});
   assert.deepEqual(page.header,recorded.header);
   assert.deepEqual(page.tables,recorded.tables);
   const kinds=new Set(recorded.tables.trips.map(trip=>trip[2]==="drone"?"drone":"ground"));
@@ -186,6 +194,25 @@ test("in Chicago a person's order to a flying drone is planned within half a sec
   assert.ok(looked>PLANNER.asked,"the plan took several asked slices ("+looked+" looks)");
   assert.ok(steps<=30,"the asked plan was in after "+steps+" steps");
   world.dispose();
+});
+
+test("a weather reading is taken at the next whole fleet second, recorded with it as a copy, and an unchanged reading records nothing",()=>{
+  const seed=11,site=prepareSite(expedition("camp",seed,"medium",LW.rng(seed),manifest,{}));
+  const offered=reading(5,[1,0],4);
+  const world=createWorld({T:null,site,assets:new Map(),parent:null,host:{clientWidth:0,clientHeight:0},camera:null,start,weather:calm});
+  world.run(20.3);
+  world.offerWeather(offered);
+  offered.air.windSpeed=99;
+  while(world.count<21*STEPS_PER_SECOND-1){world.step();assert.deepEqual(world.weather,calm,"nothing changes before the whole second");}
+  world.step();
+  const taken=reading(5,[1,0],4);
+  assert.deepEqual(world.weather,taken,"the reading as it was offered, not as it was changed afterwards");
+  world.weather.air.windSpeed=42;
+  assert.deepEqual(world.weather,taken,"nobody outside can change the world's weather by reference");
+  world.offerWeather(reading(5,[1,0],4));
+  world.run(25);
+  assert.deepEqual(world.weatherChanges(),[[21,taken]]);
+  assert.deepEqual(world.header.weather,calm);
 });
 
 test("while drones scan, the world shows them the latest frame every six steps, whatever the frame rate",()=>{

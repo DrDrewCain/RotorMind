@@ -150,7 +150,7 @@ function bayState(holder,drones){
   return drones[holder]==="charged"?"full":"charging";
 }
 
-export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,report,levels,ledger,timer,sliceMs,urge}){
+export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,report,levels,ledger,timer,sliceMs,urge,air}){
   const packages=packagesFor(site,random);
   const space=airspace(site,packages);
   const homes=formation(space,space.home,count);
@@ -158,7 +158,7 @@ export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,rep
   const before=poses.map(p=>({x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
   const settle=()=>poses.forEach((p,i)=>Object.assign(before[i],{x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
   const energy=createEnergy(space,count,{levels});
-  const fleet=createFleet(space,poses,record,report,{energy,ledger,timer,sliceMs});
+  const fleet=createFleet(space,poses,record,report,{energy,ledger,timer,sliceMs,air});
   const seed=Number.isFinite(site.seed)?site.seed:1;
   const stream=createOrderStream(site,{seed}),standard=createStandardStream(site,{seed});
   function step(dt){

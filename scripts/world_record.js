@@ -4,25 +4,26 @@ import {SENSE_FIELDS,SENSE_PRIVILEGED} from "./rover_sense.js";
 import {prepareSite} from "./world_setup.js";
 import {citySiteOf} from "./city_scene.js";
 
-export const RECORD_FORMAT="minimac-world-record",RECORD_VERSION=1;
+export const RECORD_FORMAT="minimac-world-record",RECORD_VERSION=2;
 export const TRACK_FIELDS=Object.freeze(["t","x","y","z","yaw","charge"]);
 export const TRIP_FIELDS=Object.freeze(["t","id","kind","outcome","distance","energy","seconds","legs","quoted","job"]);
 export const TABLES=Object.freeze({
   ground:Object.freeze({fields:SENSE_FIELDS,privileged:SENSE_PRIVILEGED,keyed:true}),
   tracks:Object.freeze({fields:TRACK_FIELDS,privileged:Object.freeze([]),keyed:true}),
-  trips:Object.freeze({fields:TRIP_FIELDS,privileged:Object.freeze(["outcome","distance","energy","seconds","legs"]),keyed:false})
+  trips:Object.freeze({fields:TRIP_FIELDS,privileged:Object.freeze(["outcome","distance","energy","seconds","legs"]),keyed:false}),
+  weather:Object.freeze({fields:Object.freeze(["t","weather"]),privileged:Object.freeze([]),keyed:false})
 });
 
 /**
  * @typedef {{x:number,y?:number,z:number,yaw?:number}} Pose
  * @typedef {import("./fleet_sense.js").GroundMachine&{kind:string,charge:number,pose:()=>Pose}} Machine
  * @typedef {{id:string,kind:string,outcome:string,distance:number,energy:number,seconds:number,legs:unknown,quoted:unknown,job:unknown}} Trip
- * @typedef {{header:object,scans:number,time:()=>number,onSecond:(listener:(second:number)=>void)=>()=>void,run:(seconds:number)=>void,
+ * @typedef {{header:object,scans:number,weatherChanges:()=>[number,unknown][],offerWeather:(reading:unknown)=>void,time:()=>number,onSecond:(listener:(second:number)=>void)=>()=>void,run:(seconds:number)=>void,
  *   ground:{machines:Machine[],life:unknown,kinds:{net:{obstacles:unknown,scale:number},fleet:{clock:number}}[]}|null,
  *   core:{poses:Pose[],energy:{charge:(i:number)=>number},fleet:{onTrip:(listener:(trip:Trip)=>void)=>()=>void}}}} World
  * @typedef {{fields:readonly string[],privileged:readonly string[],keyed:boolean}} Table
  * @typedef {{format:string,version:number,header:{world:object,seconds:number,scans:number,tables:Record<string,Table>},
- *   tables:{ground:Record<string,number[][]>,tracks:Record<string,number[][]>,trips:unknown[][]}}} WorldRecord
+ *   tables:{ground:Record<string,number[][]>,tracks:Record<string,number[][]>,trips:unknown[][],weather:[number,unknown][]}}} WorldRecord
  */
 
 /** @type {Map<string,Table>} */
@@ -73,7 +74,7 @@ export function watchWorld(world){
     const failed=senses?.summary().failed;
     if(failed)throw Error("sensing stopped: "+failed);
     /** @type {WorldRecord} */
-    const record={format:RECORD_FORMAT,version:RECORD_VERSION,header:{world:world.header,seconds,scans:world.scans,tables:TABLES},tables:{ground,tracks,trips}};
+    const record={format:RECORD_FORMAT,version:RECORD_VERSION,header:{world:world.header,seconds,scans:world.scans,tables:TABLES},tables:{ground,tracks,trips,weather:world.weatherChanges()}};
     return record;
   }
   return {finish};
@@ -81,10 +82,15 @@ export function watchWorld(world){
 
 /**
  * @param {World} world
- * @param {{seconds:number}} options
+ * @param {{seconds:number,weather?:{at:number,reading:unknown}[]}} options
  */
-export function recordWorld(world,{seconds}){
+export function recordWorld(world,{seconds,weather=[]}){
   const watch=watchWorld(world);
+  for(const change of [...weather].sort((a,b)=>a.at-b.at)){
+    if(change.at>=seconds)break;
+    world.run(change.at);
+    world.offerWeather(change.reading);
+  }
   world.run(seconds);
   return watch.finish(seconds);
 }
