@@ -1161,7 +1161,7 @@ export function cityGround(T,{site,parent,assets,host,labelHost=null,camera,onFo
   };
 }
 
-function servesOrders(net,dock,stops){
+export function servesOrders(net,dock,stops){
   const component=net.component[net.edges[dock.edge].from];
   const spots=role=>stops.filter(p=>p.role===role).map(p=>spotFor(net,p,component)).filter(Boolean);
   const from=spots("pickup").filter(spot=>groundRoute(net,dock,spot)),to=spots("drop").filter(spot=>groundRoute(net,spot,dock));

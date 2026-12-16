@@ -3,7 +3,7 @@ import {expedition,airspace,packagesFor,formation,createFleet} from "./flight.js
 import {placeChargers,createEnergy} from "./energy.js";
 import {placeDeliveryPoints,createOrderStream,hoverOver} from "./delivery.js";
 import {citySite,streetGraph} from "./city_layer.js";
-import {groundObstacles,groundNetwork,groundShapes,streetLife,streetFleet,dockApron} from "./ground.js";
+import {groundObstacles,groundNetwork,groundShapes,streetLife,streetFleet,dockApron,pickupDocks,servesOrders} from "./ground.js";
 import {PEOPLE_KINDS} from "./people.js";
 import {chooseVehicle,bid} from "./dispatch.js";
 import {skyState,TICK_SECONDS} from "./sky.js";
@@ -274,11 +274,18 @@ function moveChooser(seed,moves){
   };
 }
 
-export function roverWorld({layer=null,manifest=null,seed,rovers=3,source=null,trafficSeed=seed,ground=null,moves=0,routePick=null}){
+function pageDocks(site,area,graph,net,count){
+  const stops=(site.points??[]).filter(p=>p.role==="pickup"||p.role==="drop");
+  const homes=pickupDocks(graph,{scale:area.scale,start:site.start,pickups:stops.filter(p=>p.role==="pickup")});
+  return homes(net,count).filter(dock=>!stops.length||servesOrders(net,dock,stops));
+}
+
+export function roverWorld({layer=null,manifest=null,seed,rovers=3,source=null,trafficSeed=seed,ground=null,moves=0,routePick=null,docks="start"}){
   const {city,site,area,graph,obstacles,net}=ground??cityGround({layer,manifest});
   const holder={life:null,assigning:null},chooser=moveChooser(seed,moves);
   const routes=routePick?question=>routePick(holder.assigning,question):chooser?.routes??null;
-  const fleet=streetFleet(net,()=>holder.life,{home:site.start,count:rovers,seed,source,steer:chooser?.steer??null,routes});
+  const placed=docks==="pickup"?pageDocks(site,area,graph,net,rovers):null;
+  const fleet=streetFleet(net,()=>holder.life,{home:site.start,count:placed?placed.length:rovers,seed,source,docks:placed,steer:chooser?.steer??null,routes});
   holder.life=streetLife(graph,obstacles,{scale:area.scale,seed:trafficSeed,keep:dockApron(fleet),builds:PEOPLE_KINDS.map(p=>p.pace)});
   return {kind:"city",city,site,net,fleet,life:holder.life,moves,chooser,assigning:id=>{holder.assigning=id;}};
 }
@@ -388,7 +395,7 @@ function forced(choice,offered,order,pick){
   return vehicle?{...choice,vehicle,explored:false,forced:true}:choice;
 }
 
-export function recordRovers(world,{seed,seconds,place,every=30,explore=0,sense=false,drain=0,simulator=null,pick=null,stopAfter=null}){
+export function recordRovers(world,{seed,seconds,place,every=30,explore=0,sense=false,drain=0,simulator=null,pick=null,stopAfter=null,reseedAt=null}){
   const {fleet,life,net}=world,air=airClock(place,seed),vehicles=fleet.vehicles;
   const sensor=sense?createSensor({fleet,life,obstacles:net.obstacles,scale:net.scale,stages:STAGES}):null;
   const motion=Object.fromEntries(vehicles.map(v=>[v.id,[]])),weather=[];
@@ -432,6 +439,7 @@ export function recordRovers(world,{seed,seconds,place,every=30,explore=0,sense=
     world.assigning?.(order.id);
     const accepted=vehicle.assign(job,reporter(vehicle,trip));
     world.assigning?.(null);
+    if(reseedAt?.id===order.id)life.reseed(reseedAt.seed);
     if(!accepted){excluded[order.id]="refused";return true;}
     decisions.push(decision);
     byId.set(order.id,decision);
@@ -474,6 +482,7 @@ export function recordRovers(world,{seed,seconds,place,every=30,explore=0,sense=
   return {schema:TRIP_SCHEMA,
     meta:{machine:"rover",kind:world.kind,city:world.city,seed,scale:net.scale,units:"metres",seconds,drain,drained:round(drained),machines:vehicles.length,openOrders:vehicles.length,dt:ROVER_DT,every,explore,moves:world.moves??0,kerbM:KERB_M,crowdPeople:CROWD_PEOPLE,simulator,packWh:round(packWh),
       ...(stopAfter!==null?{stoppedAfter:stopAfter,stoppedAt:round(fleet.clock)}:{}),
+      ...(reseedAt?{reseedAt}:{}),
       energyUnit:"percent of pack",whPerKm:vehicles[0].whPerKm,trackFields:ROVER_TRACK,sample:SAMPLE_S,
       ...(sensor?{senseFields:SENSE_FIELDS,sensePrivileged:SENSE_PRIVILEGED,weatherFields:WEATHER_FIELDS,weather}:{})},
     decisions,excluded,tracks,moves:world.chooser?.logs()??{holds:{},routes:{}},...(sensor?{motion}:{})};
