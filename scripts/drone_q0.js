@@ -6,7 +6,7 @@ import {droneWorld} from "./trip_record.js";
 import {flightPlan} from "./flight.js";
 import {hoverOver} from "./delivery.js";
 import {readCity} from "./city_file.js";
-import {heightGrid,searchPath,flownCost,overTheTop,slicedSearch} from "./drone_paths.js";
+import {heightGrid,searchPath,flownCost,overTheTop,slicedSearch,steppedLine} from "./drone_paths.js";
 
 const root=new URL("../",import.meta.url);
 const readJson=path=>JSON.parse(readFileSync(new URL(path,root)));
@@ -58,7 +58,7 @@ export function legRules(world,leg,prices,{floorM,wallM,ruled,cell=2,levels=1,ma
   const box={x0:Math.max(x0,Math.min(from.x,to.x)-pad),x1:Math.min(x1,Math.max(from.x,to.x)+pad),z0:Math.max(z0,Math.min(from.z,to.z)-pad),z1:Math.min(z1,Math.max(from.z,to.z)+pad)};
   const wall=Math.max(0,wallM/m-TODAY_WALL_UNITS),floor=floorM/m;
   const view={height:space.height,inside:(x,z)=>x>=x0&&x<=x1&&z>=z0&&z<=z1,
-    ...(ruled?{roofAt:site.city.roofAt,ceilingRule:{allowed:CEILING_RULE_M/m,radius:CEILING_RULE_M/m,highest:site.ceiling}}:{})};
+    ...(ruled?{roofAt:site.city.roofAt,ceilingRule:{allowed:CEILING_RULE_M/m,radius:CEILING_RULE_M/m-2*site.city.world.heights.cell,highest:site.ceiling}}:{})};
   const began=performance.now(),grid=heightGrid(view,box,cell,{wall}),gridMs=performance.now()-began;
   const options={levels,ceiling:site.ceiling,floor};
   const fly=path=>path&&{...flownCost(path,prices,prices),top:Math.max(...path.map(p=>p.y))*m};
@@ -67,11 +67,20 @@ export function legRules(world,leg,prices,{floorM,wallM,ruled,cell=2,levels=1,ma
   const planned=cruise===null?null:overTheTop(from,to,Math.max(cruise,floor,clearTop));
   const fastest=searchPath(grid,from,to,prices,"seconds",options),cheapest=searchPath(grid,from,to,prices,"joules",options);
   const sliced=slice?slicedSearch(view,box,cell,from,to,prices,"seconds",{...options,wall,units}):null;
-  return {name:leg.name,lengthMetres:length*m,
+  const stepped=steppedLine(grid,from,to,options);
+  const [si,sj]=grid.cellOf(from.x,from.z),[gi,gj]=grid.cellOf(to.x,to.z);
+  const padTop=Math.max(grid.topAlong(from,grid.centre(si,sj)),grid.topAlong(grid.centre(gi,gj),to))*m;
+  const flown={fastest:fly(fastest.path),cheapest:fly(cheapest.path),stepped:stepped&&fly(stepped.path)};
+  const ranked=Object.entries(flown).filter(([,v])=>v).sort((a,b)=>a[1].seconds-b[1].seconds);
+  const searched=ranked.filter(([k])=>k!=="stepped");
+  return {name:leg.name,lengthMetres:length*m,padTop,
+    stepped:flown.stepped&&{...flown.stepped,path:stepped.path},
+    option0:ranked[0]&&{...ranked[0][1],from:ranked[0][0]},
+    searchBest:searched[0]&&{...searched[0][1],from:searched[0][0]},
     planner:planned&&{...fly(planned),breaksCeiling:breaksCeiling(planned,grid)},
     today:today&&{...fly(today),raisedMetres:(planned[1].y-today[1].y)*m},
-    fastest:fastest.path&&{...fly(fastest.path),ms:fastest.ms+gridMs,expanded:fastest.expanded,path:fastest.path},
-    cheapest:cheapest.path&&{...fly(cheapest.path),ms:cheapest.ms+gridMs},
+    fastest:fastest.path&&{...flown.fastest,ms:fastest.ms+gridMs,expanded:fastest.expanded,path:fastest.path},
+    cheapest:cheapest.path&&{...flown.cheapest,ms:cheapest.ms+gridMs,path:cheapest.path},
     sliced:sliced&&{steps:sliced.slices,units:sliced.units,sliceMs:sliced.sliceMs,totalMs:sliced.totalMs,simulatedSeconds:sliced.slices/60},
     sharedClimbSeconds:Math.max(0,floorM-from.y*m)/prices.up.speed};
 }
@@ -89,7 +98,7 @@ function slicedSummary(ok){
 
 const FLOORS=[0,46,60,90,120],WALLS=[TODAY_WALL_UNITS*4,5,10];
 
-function summarise(rows){
+function summarise(rows,t){
   const ok=rows.filter(r=>r.planner&&r.fastest&&r.cheapest),sum=(k,p)=>ok.reduce((t,r)=>t+r[k][p],0);
   const med=values=>{const s=[...values].sort((a,b)=>a-b);return s.length?s[Math.floor(s.length/2)]:null;};
   return {legs:rows.length,compared:ok.length,unreachable:rows.length-ok.length,plannerBreaksCeiling:ok.filter(r=>r.planner.breaksCeiling).length,
@@ -97,6 +106,10 @@ function summarise(rows){
     today:{seconds:sum("today","seconds"),wh:sum("today","wh"),top:med(ok.map(r=>r.today.top)),raised:ok.filter(r=>r.today.raisedMetres>1e-6).length,raisedMedian:med(ok.filter(r=>r.today.raisedMetres>1e-6).map(r=>r.today.raisedMetres))},
     fastest:{seconds:sum("fastest","seconds"),wh:sum("fastest","wh"),top:med(ok.map(r=>r.fastest.top)),turns:med(ok.map(r=>r.fastest.turns))},
     cheapest:{seconds:sum("cheapest","seconds"),wh:sum("cheapest","wh")},
+    option0:{seconds:sum("option0","seconds"),wh:sum("option0","wh"),from:Object.fromEntries(["fastest","cheapest","stepped"].map(k=>[k,ok.filter(r=>r.option0.from===k).length]))},
+    stepped:{legs:ok.filter(r=>r.stepped).length,seconds:ok.filter(r=>r.stepped).reduce((t,r)=>t+r.stepped.seconds,0),wh:ok.filter(r=>r.stepped).reduce((t,r)=>t+r.stepped.wh,0),top:med(ok.filter(r=>r.stepped).map(r=>r.stepped.top))},
+    padForced:ok.filter(r=>r.fastest.top>t.floorM+8&&r.padTop>=r.fastest.top-4-1e-9).length,
+    climbSeconds:{min:Math.min(...ok.map(r=>r.sharedClimbSeconds)),median:med(ok.map(r=>r.sharedClimbSeconds))},
     searchMs:{median:med(ok.map(r=>r.fastest.ms)),max:Math.max(0,...ok.map(r=>r.fastest.ms))},
     sliced:ok[0]?.sliced?slicedSummary(ok):null};
 }
@@ -115,7 +128,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const table=configs.map(c=>{
     const isHeadline=c.floorM===headline.floorM&&c.wallM===headline.wallM&&c.ruled;
     const rows=legs.map(leg=>legRules(world,leg,prices,{...c,slice:isHeadline,units}));
-    return {...c,headline:isHeadline,summary:summarise(rows),rows};
+    return {...c,headline:isHeadline,summary:summarise(rows,c),rows};
   });
   mkdirSync(dirname(out),{recursive:true});
   writeFileSync(out,JSON.stringify({city,energy:{path:energyPath,sha256:createHash("sha256").update(readFileSync(energyPath)).digest("hex")},prices,table},null,1));

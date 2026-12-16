@@ -115,3 +115,53 @@ test("a sliced search ends after the same number of steps on every run, set by a
   assert.ok(c.slices>a.slices);
   assert.deepEqual(c.path,a.path);
 });
+
+import {steppedLine} from "../../scripts/drone_paths.js";
+
+const towers=(x,z)=>(Math.abs(x-40)<=5||Math.abs(x-260)<=5)&&Math.abs(z)<=5?100:0;
+const ruled=(height,allowed=40)=>({height,inside:(x,z)=>x>=-20&&x<=320&&Math.abs(z)<=60,roofAt:(x,z,margin)=>{
+  let h=0;
+  for(const [a,b] of [[0,0],[-margin,-margin],[margin,-margin],[-margin,margin],[margin,margin]])h=Math.max(h,height(x+a,z+b));
+  return h;
+},ceilingRule:{allowed,radius:30,highest:200}});
+
+test("the straight line over the roofs climbs over each tower and steps back down between them to stay under the ceiling",()=>{
+  const from={x:0,y:2,z:0},to={x:300,y:2,z:0};
+  const grid=heightGrid(ruled(towers),{x0:-20,x1:320,z0:-60,z1:60},2);
+  const line=steppedLine(grid,from,to,{levels:2,floor:20,ceiling:200});
+  const p=line.path;
+  assert.ok(p.every(q=>Math.abs(q.z)<1e-9));
+  for(let k=1;k<p.length;k++){
+    const a=p[k-1],b=p[k];
+    if(Math.hypot(b.x-a.x,b.z-a.z)<1e-9)continue;
+    assert.equal(a.y,b.y);
+    assert.ok(a.y>=20,JSON.stringify([a,b]));
+    assert.ok(grid.topAlong(a,b)<=a.y+1e-9,JSON.stringify([a,b]));
+    assert.ok(grid.roofAlong(a,b)>=a.y-1e-9,JSON.stringify([a,b]));
+  }
+  assert.ok(Math.max(...p.map(q=>q.y))>=100);
+  assert.ok(p.slice(1).some((q,k)=>p[k].x<=150&&q.x>=150&&p[k].y===q.y&&q.y<=40),JSON.stringify(p));
+});
+
+test("the straight line over the roofs over low ground is a single level at the floor",()=>{
+  const from={x:0,y:2,z:0},to={x:300,y:2,z:0};
+  const grid=heightGrid(ruled(()=>0),{x0:-20,x1:320,z0:-60,z1:60},2);
+  const line=steppedLine(grid,from,to,{levels:2,floor:20,ceiling:200});
+  assert.deepEqual(line.path,[from,{x:0,y:20,z:0},{x:300,y:20,z:0},to]);
+});
+
+test("the straight line over the roofs climbs once to the level that clears everything up to where the ceiling forces it down, not roof by roof",()=>{
+  const stairs=(x,z)=>Math.abs(z)<=5&&x>=40&&x<=160?Math.floor((x-40)/30)*15+30:0;
+  const from={x:0,y:2,z:0},to={x:200,y:2,z:0};
+  const grid=heightGrid(ruled(stairs,150),{x0:-20,x1:320,z0:-60,z1:60},2);
+  const line=steppedLine(grid,from,to,{levels:2,floor:20,ceiling:200});
+  const levels=line.path.slice(1,-1).map(q=>q.y);
+  assert.deepEqual([...new Set(levels)].length,1,JSON.stringify(line.path));
+});
+
+test("over low ground the straight line flies at the floor itself, not at the next height step above it",()=>{
+  const from={x:0,y:2,z:0},to={x:300,y:2,z:0};
+  const grid=heightGrid(ruled(()=>0),{x0:-20,x1:320,z0:-60,z1:60},2);
+  const line=steppedLine(grid,from,to,{levels:2,floor:21,ceiling:200});
+  assert.deepEqual(line.path,[from,{x:0,y:21,z:0},{x:300,y:21,z:0},to]);
+});

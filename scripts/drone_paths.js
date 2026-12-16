@@ -181,6 +181,29 @@ export function flownCost(points,prices,{speedUp,braking}){
   return {seconds,joules,wh:joules/3600,turns};
 }
 
+export function steppedLine(grid,from,to,{levels,floor=0,ceiling}){
+  const n=Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/(grid.cell/8)));
+  const at=k=>({x:from.x+(to.x-from.x)*k/n,z:from.z+(to.z-from.z)*k/n});
+  const up=y=>Math.ceil(y/levels-1e-9)*levels,down=y=>Math.floor(y/levels+1e-9)*levels;
+  const need=[],allowed=[];
+  for(let k=0;k<n;k++){
+    need.push(Math.max(floor,up(grid.topAlong(at(k),at(k+1)))));
+    allowed.push(down(Math.min(ceiling,grid.roofAlong(at(k),at(k+1)))));
+  }
+  const points=[from];
+  let level=from.y;
+  for(let k=0;k<n;){
+    let low=need[k],high=allowed[k],j=k+1;
+    if(low>high)return null;
+    while(j<n&&Math.max(low,need[j])<=Math.min(high,allowed[j])){low=Math.max(low,need[j]);high=Math.min(high,allowed[j]);j++;}
+    const next=Math.min(high,Math.max(low,level)),a=at(k);
+    points.push({x:a.x,y:level,z:a.z},{x:a.x,y:next,z:a.z});
+    level=next;k=j;
+  }
+  points.push({x:to.x,y:level,z:to.z},to);
+  return {path:points.filter((q,k)=>k===0||Math.hypot(q.x-points[k-1].x,q.y-points[k-1].y,q.z-points[k-1].z)>1e-9)};
+}
+
 export function overTheTop(from,to,cruise){
   return [from,{x:from.x,y:cruise,z:from.z},{x:to.x,y:cruise,z:to.z},to];
 }
