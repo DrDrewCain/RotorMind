@@ -1,5 +1,6 @@
 // @ts-check
 import {teaches} from "./policy.js";
+import {noPackage} from "./look_loop.js";
 export const modelName="MiniMac-13";
 export const modelSize="1.01B MoE";
 
@@ -9,6 +10,7 @@ export const modelSize="1.01B MoE";
 /** @typedef {{took:number,quoted:number}} Comparison */
 /** @typedef {(id:string,trip:Trip)=>boolean} Learner */
 /** @typedef {{id:string,status:()=>Card}} MachineModel */
+/** @typedef {import("./look_loop.js").LookStatus} LookStatus */
 
 const automatedRuns=[["check","check run"],["snap","snapshot run"],["patrol","patrol run"]];
 
@@ -41,11 +43,19 @@ function loadLine(status){
   return "Ready · "+status.experts+" of "+status.expertTotal+" experts · "+megabytes(status.bytes);
 }
 
-/** @param {ModelStatus} status @param {Comparison|null} [last] @returns {Card} */
-export function modelCard(status,last=null){
+/** @param {LookStatus|null} looks */
+function lookLine(looks){
+  if(!looks)return "Not yet trained on this world";
+  if(looks.state==="stopped")return "Stopped predicting · "+looks.reason;
+  if(looks.state==="off")return looks.reason===noPackage?"No trained package yet, so it predicts nothing":"Predicting nothing · "+looks.reason;
+  return "Predicting each fleet second · "+looks.onTime+" on time · "+looks.late+" late · "+looks.wrong+" wrong";
+}
+
+/** @param {ModelStatus} status @param {Comparison|null} [last] @param {LookStatus|null} [looks] @returns {Card} */
+export function modelCard(status,last=null,looks=null){
   return {state:modelName+" · "+modelSize,lines:[
     loadLine(status),
-    "Not yet trained on this world",
+    lookLine(looks),
     "The route planner decides its orders",
     ...(last?["Last delivery "+Math.round(last.took)+" s · the route planner quoted "+Math.round(last.quoted)+" s"]:[])
   ]};
@@ -70,8 +80,8 @@ function comparison(report){
   return {took:seconds,quoted:quoted.seconds};
 }
 
-/** @param {()=>ModelStatus} status @param {{learner?:Learner|null}} [options] */
-export function createMachines(status,{learner=null}={}){
+/** @param {()=>ModelStatus} status @param {{learner?:Learner|null,looks?:(id:string)=>LookStatus|null}} [options] */
+export function createMachines(status,{learner=null,looks=()=>null}={}){
   /** @type {Map<string,MachineModel>} */
   const machines=new Map();
   /** @type {Map<string,Comparison>} */
@@ -80,7 +90,7 @@ export function createMachines(status,{learner=null}={}){
   function of(id){
     const known=machines.get(id);
     if(known)return known;
-    const machine={id,status:()=>modelCard(status(),last.get(id)??null)};
+    const machine={id,status:()=>modelCard(status(),last.get(id)??null,looks(id))};
     machines.set(id,machine);
     return machine;
   }
