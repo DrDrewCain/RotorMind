@@ -6,12 +6,12 @@ export const noPackage="no trained package";
 
 /** @typedef {import("./fleet_sense.js").Sensed} Sensed */
 /** @typedef {{features:string[],outcomes:string[]}} WorldShape */
-/** @typedef {{state:"off"|"running"|"stopped",reason:string,machines:string[],sent:number,onTime:number,late:number,wrong:number,skipped:number,planner:number}} LookStatus */
+/** @typedef {{state:"off"|"running"|"stopped",reason:string,machines:string[],sent:number,onTime:number,late:number,wrong:number,skipped:number,planner:number,restarts:number}} LookStatus */
 /** @typedef {{second:number,machines:string[],outcomes:number[][]}} Taken */
 /** @typedef {{key:number,second:number,machines:string[],late:boolean,answer:number[][]|null}} Look */
 
 /** @param {string} reason @param {string[]} [machines] @returns {LookStatus} */
-export const looksOff=(reason,machines=[])=>({state:"off",reason,machines,sent:0,onTime:0,late:0,wrong:0,skipped:0,planner:0});
+export const looksOff=(reason,machines=[])=>({state:"off",reason,machines,sent:0,onTime:0,late:0,wrong:0,skipped:0,planner:0,restarts:0});
 
 /** @param {unknown} value @returns {value is string[]} */
 const names=value=>Array.isArray(value)&&value.length>0&&value.every(name=>typeof name==="string"&&name.length>0);
@@ -71,7 +71,11 @@ export function createLooks({post,shape,waiting,stall=LOOK_STALL,onChange=()=>{}
     if(!flight)return;
     if(!flight.late){flight.late=true;status.late++;}
     silent++;
-    if(silent>=stall)stop("no answer from the model for "+stall+" fleet seconds");
+    if(silent<stall)return;
+    const quiet="no answer from the model for "+stall+" fleet seconds";
+    if(status.restarts>0){stop(quiet+", after starting again once");return;}
+    status.restarts++;status.reason="started again after "+quiet;
+    flight=null;silent=0;
   }
   /** @param {number} second @param {Sensed[]|null} sensed */
   function look(second,sensed){

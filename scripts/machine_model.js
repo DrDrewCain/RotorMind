@@ -48,7 +48,8 @@ function lookLine(looks){
   if(!looks)return "Not yet trained on this world";
   if(looks.state==="stopped")return "Stopped predicting · "+looks.reason;
   if(looks.state==="off")return looks.reason===noPackage?"No trained package yet, so it predicts nothing":"Predicting nothing · "+looks.reason;
-  return "Predicting each fleet second · "+looks.onTime+" on time · "+looks.late+" late · "+looks.wrong+" wrong";
+  const counted=looks.onTime+" on time · "+looks.late+" late · "+looks.wrong+" wrong";
+  return looks.restarts>0?"Predicting again after a stall · "+counted:"Predicting each fleet second · "+counted;
 }
 
 /** @param {ModelStatus} status @param {Comparison|null} [last] @param {LookStatus|null} [looks] @returns {Card} */

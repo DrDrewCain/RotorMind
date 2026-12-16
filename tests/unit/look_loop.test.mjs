@@ -8,7 +8,7 @@ import {LOOK_STALL,noPackage} from "../../scripts/look_loop.js";
 
 const ready={type:"ready",bytes:37_000_000,experts:0,expertTotal:101};
 const world={features:[...workerFields],outcomes:["seconds","energy"],latent:4};
-const counts=(more={})=>({sent:0,onTime:0,late:0,wrong:0,skipped:0,planner:0,...more});
+const counts=(more={})=>({sent:0,onTime:0,late:0,wrong:0,skipped:0,planner:0,restarts:0,...more});
 
 function standIn(){
   const inbox=[];
@@ -16,9 +16,9 @@ function standIn(){
   return {worker,inbox,reply:data=>worker.onmessage?.({data}),looks:()=>inbox.filter(m=>m.type==="predict")};
 }
 
-function client({withWorld=world,loaded=true,timer=()=>0}={}){
+function client({withWorld=world,loaded=true,timer=()=>0,stall=undefined}={}){
   const stand=standIn(),changes=[];
-  const model=startModel({worker:()=>stand.worker,timer,cancel:()=>{},onChange:status=>changes.push(status)});
+  const model=startModel({worker:()=>stand.worker,timer,cancel:()=>{},stall,onChange:status=>changes.push(status)});
   if(loaded)stand.reply(withWorld===null?ready:{...ready,world:withWorld});
   const machines=createMachines(()=>model.status(),{looks:id=>{const s=model.looks();return s.machines.includes(id)?s:null;}});
   return {...stand,model,changes,line:id=>machines.of(id).status().lines[1]};
@@ -103,17 +103,29 @@ test("a slow worker's answer that misses its slot is dropped and counted once, n
   assert.equal(looks.onTime+looks.planner,4,"each whole second after the first look is decided once, by the model in time or by the planner");
 });
 
-test("a silent worker has its slots counted, then the loop stops after ten fleet seconds with the reason on the card and sends nothing more",()=>{
+test("a silent worker has its slots counted, the loop starts again once after ten seconds without a reply, and after ten more it stops for good with the reason on the card",()=>{
   const c=client();
-  for(let second=1;second<=LOOK_STALL+1;second++)c.model.look(second,sensed);
+  for(let second=1;second<=LOOK_STALL;second++)c.model.look(second,sensed);
+  assert.equal(c.looks().length,1);
+  c.model.look(LOOK_STALL+1,sensed);
+  assert.equal(c.looks().length,2,"the loop starts again with a fresh look");
+  assert.deepEqual(c.model.looks(),{state:"running",reason:"started again after no answer from the model for 10 fleet seconds",machines:["R1"],...counts({sent:2,late:1,skipped:LOOK_STALL-1,planner:LOOK_STALL,restarts:1})});
+  assert.equal(c.line("R1"),"Predicting again after a stall · 0 on time · 1 late · 0 wrong");
+  for(let second=LOOK_STALL+2;second<=2*LOOK_STALL+1;second++)c.model.look(second,sensed);
   const heard=c.changes.length;
-  const looks=c.model.looks();
-  assert.equal(c.looks().length,1);
-  assert.deepEqual(looks,{state:"stopped",reason:"no answer from the model for 10 fleet seconds",machines:["R1"],...counts({sent:1,late:1,skipped:LOOK_STALL-1,planner:LOOK_STALL})});
-  assert.equal(c.line("R1"),"Stopped predicting · no answer from the model for 10 fleet seconds");
-  c.model.look(LOOK_STALL+2,sensed);
-  assert.equal(c.looks().length,1);
+  assert.deepEqual(c.model.looks(),{state:"stopped",reason:"no answer from the model for 10 fleet seconds, after starting again once",machines:["R1"],...counts({sent:2,late:2,skipped:2*LOOK_STALL-2,planner:2*LOOK_STALL,restarts:1})});
+  assert.equal(c.line("R1"),"Stopped predicting · no answer from the model for 10 fleet seconds, after starting again once");
+  c.model.look(2*LOOK_STALL+2,sensed);
+  assert.equal(c.looks().length,2);
   assert.ok(heard>0&&c.changes.length===heard,"the open card heard that the loop stopped, and nothing after");
+});
+
+test("the page sets the limit in fleet seconds as ten seconds of real time, so at rate 4 a quiet model is waited for 40 fleet seconds",()=>{
+  const c=client({stall:LOOK_STALL*4});
+  for(let second=1;second<=LOOK_STALL*4;second++)c.model.look(second,sensed);
+  assert.equal(c.model.looks().restarts,0);
+  c.model.look(LOOK_STALL*4+1,sensed);
+  assert.equal(c.model.looks().reason,"started again after no answer from the model for 40 fleet seconds");
 });
 
 test("a wrong worker's replies are all dropped and counted: a key never sent, a wrong number of rows, a row of the wrong width, a value that is not finite, and a second reply to one look",()=>{

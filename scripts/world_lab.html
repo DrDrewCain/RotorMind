@@ -232,6 +232,7 @@ import {packagesFor} from "/flight.js";
 import {createPov} from "/pov.js";
 import {cityGround,GROUND_MODELS} from "/ground.js";
 import {senseGround} from "/fleet_sense.js";
+import {LOOK_STALL} from "/look_loop.js";
 import {PEOPLE_KINDS,PEOPLE_PARTS} from "/people.js";
 import {createObservatory} from "/observatory.js";
 import {modelWanted,offStatus,statusOf,createMachines} from "/machine_model.js";
@@ -2051,7 +2052,7 @@ await initialWorld();
 if (params.get("patrol")==="1") startPatrol();
 world.start();
 requestAnimationFrame(frame);
-if(modelChoice.on&&droneModule&&!startGround)import("/fleet_inference.js").then(m=>{fleetModel=m.startModel({onChange:()=>lab.observatory.refresh()});},()=>{fleetModel={status:()=>statusOf("failed","the model code did not load")};lab.observatory.refresh();});
+if(modelChoice.on&&droneModule&&!startGround)import("/fleet_inference.js").then(m=>{fleetModel=m.startModel({stall:LOOK_STALL*flightRate,onChange:()=>lab.observatory.refresh()});},()=>{fleetModel={status:()=>statusOf("failed","the model code did not load")};lab.observatory.refresh();});
 if(!staticFleet)setTimeout(pollLibrary, 4000);
 if (!staticFleet&&params.get("check")) runCheck(params.get("check"))();
 if (!staticFleet&&params.get("snap")) {
