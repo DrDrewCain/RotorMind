@@ -301,10 +301,121 @@ export function* searchSteps(grid,from,to,prices,measure,{levels,ceiling,floor=0
     const k=n%nl,cellIndex=(n-k)/nl,i=cellIndex%nx,j=(cellIndex-i)/nx,c=grid.centre(i,j);
     cells.push({x:c.x,y:k*levels,z:c.z});
   }
-  cells.reverse();
+  return {...finishPath(grid,from,to,cells.reverse(),prices),expanded,searched:g[goal]};
+}
+
+function rawPath(from,to,cells){
   const raw=[from,{x:from.x,y:cells[0].y,z:from.z},...cells,{x:to.x,y:cells.at(-1).y,z:to.z},to];
-  const path=smooth(grid,raw.filter((p,n)=>n===0||Math.hypot(p.x-raw[n-1].x,p.y-raw[n-1].y,p.z-raw[n-1].z)>1e-9));
-  return {path,cost:pathCost(path,prices),expanded,searched:g[goal]};
+  return raw.filter((p,n)=>n===0||Math.hypot(p.x-raw[n-1].x,p.y-raw[n-1].y,p.z-raw[n-1].z)>1e-9);
+}
+
+function finishPath(grid,from,to,cells,prices){
+  const raw=rawPath(from,to,cells),path=smooth(grid,raw);
+  return {path,raw,cost:pathCost(path,prices)};
+}
+
+const HEADINGS=Object.freeze([[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]),SPEEDS_PER_CELL=2,AT_REST=0;
+
+export function speedSteps(top,speedUp,cellMetres,perCell=SPEEDS_PER_CELL){
+  const step=2*speedUp*cellMetres/perCell,kept=[top*top/2,top*top];
+  for(let k=1;k*step<top*top;k++)if(kept.every(q=>Math.abs(q-k*step)>step/4))kept.push(k*step);
+  return [0,...kept.sort((a,b)=>a-b).map(Math.sqrt)];
+}
+
+function flightStates(prices,{speedUp,braking},cellMetres){
+  const top=prices.level.speed,speeds=speedSteps(top,speedUp,cellMetres),moving=speeds.length-1;
+  const slots=1+HEADINGS.length*moving;
+  const slot=(heading,step)=>step===0?AT_REST:1+heading*moving+step-1;
+  const headingOf=s=>s===AT_REST?-1:Math.floor((s-1)/moving),speedOf=s=>s===AT_REST?0:speeds[(s-1)%moving+1];
+  const cosOf=(a,b)=>(a[0]*b[0]+a[1]*b[1])/(Math.hypot(...a)*Math.hypot(...b));
+  const cap=(s,direction)=>s===AT_REST?top:top*Math.max(0,cosOf(HEADINGS[headingOf(s)],direction));
+  const reachable=(v0,v1,length)=>v1*v1<=v0*v0+2*speedUp*length+1e-9&&v1*v1>=v0*v0-2*braking*length-1e-9;
+  const seconds=(length,v0,v1)=>segmentSeconds(length,v0,v1,top,speedUp,braking);
+  return {speeds,slots,slot,speedOf,cap,reachable,seconds};
+}
+
+function layeredStates(size,layers){
+  const cost=new Array(layers).fill(null),back=new Array(layers).fill(null),done=new Array(layers).fill(null),goal=size*layers;
+  let goalCost=Infinity,goalBack=-1,goalDone=0;
+  const layer=id=>{
+    const k=Math.floor(id/size);
+    if(!cost[k]){cost[k]=new Float64Array(size).fill(Infinity);back[k]=new Int32Array(size).fill(-1);done[k]=new Uint8Array(size);}
+    return k;
+  };
+  return {
+    goal,
+    cost:id=>id===goal?goalCost:cost[layer(id)][id%size],
+    back:id=>id===goal?goalBack:back[layer(id)][id%size],
+    closed:id=>id===goal?goalDone===1:done[layer(id)][id%size]===1,
+    close:id=>{if(id===goal)goalDone=1;else done[layer(id)][id%size]=1;},
+    set:(id,value,from)=>{
+      if(id===goal){goalCost=value;goalBack=from;return;}
+      const k=layer(id);
+      cost[k][id%size]=value;back[k][id%size]=from;
+    }
+  };
+}
+
+export function* turnSteps(grid,from,to,prices,measure,{levels,ceiling,floor=0,speedUp,braking}){
+  const r=rates(prices,measure),m=prices.metresPerUnit,f=flightStates(prices,{speedUp,braking},grid.cell*m),per=measure==="seconds"?1:prices.level.watts,nh=f.slots;
+  const nl=Math.floor(ceiling/levels)+1,{nx,nz,top,roof}=grid,plane=nx*nz;
+  const [si,sj]=grid.cellOf(from.x,from.z),[gi,gj]=grid.cellOf(to.x,to.z);
+  const cap=c=>Math.min(ceiling,roof[c]);
+  const startAt=grid.centre(si,sj),goalAt=grid.centre(gi,gj);
+  const ks=Math.ceil(Math.max(from.y,floor,grid.topAlong(from,startAt))/levels-1e-9),goalTop=Math.max(floor,grid.topAlong(goalAt,to));
+  if(ks>=nl||ks*levels>cap(sj*nx+si)+1e-9)return {path:null,raw:null,cost:null,expanded:0};
+  const states=layeredStates(plane*nh,nl),goal=states.goal;
+  const id=(i,j,k,s)=>((k*nz+j)*nx+i)*nh+s;
+  const vertical=(y0,y1)=>y1>y0?(y1-y0)*r.up:(y0-y1)*r.down;
+  const guess=(i,j,k)=>{const c=grid.centre(i,j);return Math.hypot(c.x-goalAt.x,c.z-goalAt.z)*r.level+vertical(k*levels,to.y);};
+  const level=(length,v0,v1)=>f.seconds(length,v0,v1)*per;
+  const startHop=Math.hypot(startAt.x-from.x,startAt.z-from.z)*m,goalHop=[(to.x-goalAt.x)*m,(to.z-goalAt.z)*m],goalLength=Math.hypot(...goalHop);
+  const start=id(si,sj,ks,AT_REST);
+  states.set(start,vertical(from.y,ks*levels)+(startHop>1e-9?level(startHop,0,0):0),-1);
+  const open=heap();
+  open.push(states.cost(start)+guess(si,sj,ks),start);
+  let expanded=0;
+  while(open.size){
+    const node=open.pop();
+    if(states.closed(node))continue;
+    states.close(node);
+    if(node===goal)break;
+    if(++expanded%EVERY===0)yield {kind:"node",count:EVERY};
+    const s=node%nh,cellIndex=((node-s)/nh)%plane,k=Math.floor(node/(nh*plane)),i=cellIndex%nx,j=(cellIndex-i)/nx,y=k*levels,here=states.cost(node),v0=f.speedOf(s);
+    const relax=(next,cost,estimate)=>{
+      if(states.closed(next)||here+cost>=states.cost(next))return;
+      states.set(next,here+cost,node);open.push(here+cost+estimate,next);
+    };
+    if(i===gi&&j===gj&&y>=goalTop-1e-9){
+      const arrive=goalLength<=1e-9?(s===AT_REST?0:Infinity):(v0<=f.cap(s,goalHop)+1e-9&&f.reachable(v0,0,goalLength)?level(goalLength,v0,0):Infinity);
+      if(Number.isFinite(arrive))relax(goal,arrive+vertical(y,to.y),0);
+    }
+    if(y>=floor-1e-9)HEADINGS.forEach((direction,d)=>{
+      const [di,dj]=direction,a=i+di,b=j+dj;
+      if(a<0||b<0||a>=nx||b>=nz||v0>f.cap(s,direction)+1e-9)return;
+      if(grid.edgeTop(i,j,di,dj)>y+1e-9||cap(b*nx+a)<y-1e-9||cap(cellIndex)<y-1e-9)return;
+      const length=Math.hypot(di,dj)*grid.cell*m,estimate=guess(a,b,k);
+      f.speeds.forEach((v1,step)=>{if(f.reachable(v0,v1,length))relax(id(a,b,k,f.slot(d,step)),level(length,v0,v1),estimate);});
+    });
+    if(s!==AT_REST)continue;
+    if(k+1<nl&&(k+1)*levels<=cap(cellIndex)+1e-9)relax(id(i,j,k+1,AT_REST),levels*r.up,guess(i,j,k+1));
+    if(k>0&&top[cellIndex]<=(k-1)*levels+1e-9)relax(id(i,j,k-1,AT_REST),levels*r.down,guess(i,j,k-1));
+  }
+  if(!Number.isFinite(states.cost(goal)))return {path:null,raw:null,cost:null,expanded};
+  const cells=[];
+  for(let n=states.back(goal);n>=0;n=states.back(n)){
+    const cellIndex=((n-n%nh)/nh)%plane,k=Math.floor(n/(nh*plane)),c=grid.centre(cellIndex%nx,Math.floor(cellIndex/nx));
+    cells.push({x:c.x,y:k*levels,z:c.z});
+  }
+  cells.reverse();
+  const raw=rawPath(from,to,cells),smoothed=smooth(grid,raw);
+  const flown=p=>flownCost(p,prices,{speedUp,braking})[measure];
+  const path=flown(smoothed)<=flown(raw)?smoothed:raw;
+  return {path,raw,cost:pathCost(path,prices),expanded,searched:states.cost(goal)};
+}
+
+export function turnPath(grid,from,to,prices,measure,options){
+  return drain(turnSteps(grid,from,to,prices,measure,options));
 }
 
 export function searchPath(grid,from,to,prices,measure,options){

@@ -6,7 +6,7 @@ import {droneWorld} from "./trip_record.js";
 import {flightPlan} from "./flight.js";
 import {hoverOver} from "./delivery.js";
 import {readCity} from "./city_file.js";
-import {heightGrid,searchPath,flownCost,overTheTop,slicedSearch,steppedLine} from "./drone_paths.js";
+import {heightGrid,searchPath,flownCost,overTheTop,slicedSearch,steppedLine,turnPath} from "./drone_paths.js";
 
 const root=new URL("../",import.meta.url);
 const readJson=path=>JSON.parse(readFileSync(new URL(path,root)));
@@ -56,7 +56,19 @@ function breaksCeiling(path,grid){
   return false;
 }
 
-export function legRules(world,leg,prices,{floorM,wallM,roofM=wallM,ruled,cell=2,levels=1,margin=40,slice=false,units=4000}){
+export function referenceGap(rows,{worst=5}={}){
+  const share=(a,b)=>a/b-1,middle=values=>{const s=[...values].sort((a,b)=>a-b);return s.length?s[Math.floor(s.length/2)]:null;};
+  const legs=rows.filter(r=>r.option0&&r.reference).map(r=>({name:r.name,option0:r.option0,best:r.reference.seconds<r.option0.seconds?r.reference:r.option0,worse:r.reference.seconds>r.option0.seconds}));
+  const perLeg=legs.map(l=>({name:l.name,seconds:share(l.option0.seconds,l.best.seconds),wh:share(l.option0.wh,l.best.wh)}));
+  const total=key=>share(legs.reduce((t,l)=>t+l.option0[key],0),legs.reduce((t,l)=>t+l.best[key],0));
+  return {legs:legs.length,perLeg,
+    median:{seconds:middle(perLeg.map(l=>l.seconds)),wh:middle(perLeg.map(l=>l.wh))},
+    worst:[...perLeg].sort((a,b)=>b.seconds-a.seconds).slice(0,worst),
+    referenceWorse:legs.filter(l=>l.worse).length,
+    total:{seconds:total("seconds"),wh:total("wh")}};
+}
+
+export function legRules(world,leg,prices,{floorM,wallM,roofM=wallM,ruled,cell=2,levels=1,margin=40,slice=false,units=4000,reference=false}){
   const {space,site}=world,m=prices.metresPerUnit,{from,to}=leg,[x0,x1,z0,z1]=site.extent;
   const length=Math.hypot(to.x-from.x,to.z-from.z),pad=Math.max(margin,.6*length);
   const box={x0:Math.max(x0,Math.min(from.x,to.x)-pad),x1:Math.min(x1,Math.max(from.x,to.x)+pad),z0:Math.max(z0,Math.min(from.z,to.z)-pad),z1:Math.min(z1,Math.max(from.z,to.z)+pad)};
@@ -72,6 +84,7 @@ export function legRules(world,leg,prices,{floorM,wallM,roofM=wallM,ruled,cell=2
   const fastest=searchPath(grid,from,to,prices,"seconds",options),cheapest=searchPath(grid,from,to,prices,"joules",options);
   const sliced=slice?slicedSearch(view,box,cell,from,to,prices,"seconds",{...options,wall,lift,units}):null;
   const stepped=steppedLine(grid,from,to,options);
+  const turned=reference?turnPath(grid,from,to,prices,"seconds",{...options,speedUp:prices.speedUp,braking:prices.braking}):null;
   const [si,sj]=grid.cellOf(from.x,from.z),[gi,gj]=grid.cellOf(to.x,to.z);
   const padTop=Math.max(grid.topAlong(from,grid.centre(si,sj)),grid.topAlong(grid.centre(gi,gj),to))*m;
   const flown={fastest:fly(fastest.path),cheapest:fly(cheapest.path),stepped:stepped&&fly(stepped.path)};
@@ -86,6 +99,7 @@ export function legRules(world,leg,prices,{floorM,wallM,roofM=wallM,ruled,cell=2
     fastest:fastest.path&&{...flown.fastest,ms:fastest.ms+gridMs,expanded:fastest.expanded,path:fastest.path},
     cheapest:cheapest.path&&{...flown.cheapest,ms:cheapest.ms+gridMs,path:cheapest.path},
     sliced:sliced&&{steps:sliced.slices,units:sliced.units,sliceMs:sliced.sliceMs,totalMs:sliced.totalMs,simulatedSeconds:sliced.slices/60},
+    reference:turned?.path?{...fly(turned.path),expanded:turned.expanded,path:turned.path}:null,
     sharedClimbSeconds:Math.max(0,floorM-from.y*m)/prices.up.speed};
 }
 
@@ -131,11 +145,12 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const configs=[...(plain?[{floorM:0,wallM:WALLS[0],ruled:false,...roof}]:[]),...floors.flatMap(floorM=>walls.map(wallM=>({floorM,wallM,ruled:true,...roof})))];
   const table=configs.map(c=>{
     const isHeadline=c.floorM===headline.floorM&&c.wallM===headline.wallM&&c.ruled;
-    const rows=legs.map(leg=>legRules(world,leg,prices,{...c,slice:isHeadline,units}));
+    const rows=legs.map(leg=>legRules(world,leg,prices,{...c,slice:isHeadline,units,reference:isHeadline&&flags.reference==="1"}));
     return {...c,headline:isHeadline,summary:summarise(rows,c),rows};
   });
   mkdirSync(dirname(out),{recursive:true});
   writeFileSync(out,JSON.stringify({city,energy:{path:energyPath,sha256:createHash("sha256").update(readFileSync(energyPath)).digest("hex")},prices,table},null,1));
   for(const t of table)console.log(JSON.stringify({floor:t.floorM,wall:t.wallM,ruled:t.ruled,...t.summary}));
+  for(const t of table.filter(t=>t.rows.some(r=>r.reference)))console.log(JSON.stringify({reference:referenceGap(t.rows,{worst:8})}));
   console.error("seconds "+(performance.now()/1000).toFixed(1));
 }
