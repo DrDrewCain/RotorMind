@@ -55,8 +55,8 @@ function drawing(T,world){
   }finally{delete globalThis.document;}
 }
 
-function pageLoop(T,world,frames,rate,camera){
-  const drone=drawing(T,world),watch=watchWorld(world),target=seconds*STEPS_PER_SECOND;
+function pageLoop(T,world,frames,rate,camera,{span=seconds}={}){
+  const drone=drawing(T,world),watch=watchWorld(world),target=span*STEPS_PER_SECOND;
   const sim=()=>JSON.stringify(world.core.poses);
   const [x0,z0]=world.site.start,scale=world.site.city.scale;
   for(let k=0;world.count<target;k++){
@@ -70,8 +70,8 @@ function pageLoop(T,world,frames,rate,camera){
     if(!steps)world.ground?.tick(0);
     assert.equal(sim(),before,"drawing moved a simulated drone");
   }
-  const record=watch.finish(seconds);
-  record.tables.trips=record.tables.trips.filter(trip=>trip[0]<=seconds);
+  const record=watch.finish(span);
+  record.tables.trips=record.tables.trips.filter(trip=>trip[0]<=span);
   return record;
 }
 
@@ -116,7 +116,8 @@ test("a person's order is planned with twice the looks of a step until its plan 
 
 test("one seeded Chicago episode with the page's own values gives the same rows, trips and tracks from the recorder with a still camera and from the page's frame loop with a roaming camera that follows one machine after another, at 120 Hz, at 60 Hz with rate 4 and under uneven frames at rate 2, and drawing never moves a machine",async()=>{
   const kit=await three(),city=chicago();
-  const recorded=recordWorld(cityWorld(kit,city),{seconds});
+  const still=cityWorld(kit,city),scale=still.site.city.scale;
+  const recorded=recordWorld(still,{seconds});
   const loops=[[[1/120],1],[[1/60],4],[[1/60,1/30,.1,.05,1/120,.2],2]].map(([frames,rate])=>{
     const camera=new kit.T.PerspectiveCamera(39,4/3,.1,4000);
     return pageLoop(kit.T,cityWorld(kit,city,{},camera),frames,rate,camera);
@@ -127,14 +128,15 @@ test("one seeded Chicago episode with the page's own values gives the same rows,
     assert.deepEqual(page.tables.tracks,recorded.tables.tracks);
     assert.deepEqual(page.tables.trips,recorded.tables.trips);
   }
-  const {ground,tracks,trips}=recorded.tables;
+  const {ground,tracks}=recorded.tables;
   assert.deepEqual(Object.keys(ground),["R1","R2","R3","W1","W2"]);
   assert.deepEqual(Object.keys(tracks),["D1","D2","D3","D4","D5","D6","R1","R2","R3","W1","W2"]);
   for(const rows of Object.values(ground))assert.deepEqual(rows.map(row=>row[at("t")]),Array.from({length:seconds},(_,k)=>k+1),"rows fall on whole fleet seconds");
   const rows=Object.values(ground).flat();
   assert.ok(rows.some(row=>row[at("people_near")]>0),"somebody is met");
   assert.ok(rows.some(row=>row[at("stage")]===1)&&rows.some(row=>row[at("stage")]===0),"a ground machine is sent for a parcel");
-  assert.ok(trips.filter(trip=>trip[3]==="delivered").length>=2,"deliveries are made");
+  const flown=["D1","D2","D3","D4","D5","D6"].map(id=>tracks[id].slice(1).reduce((sum,row,k)=>sum+Math.hypot(row[1]-tracks[id][k][1],row[3]-tracks[id][k][3]),0)/scale);
+  assert.ok(flown.every(metres=>metres>10),"every drone flies, so the tracks compared are not of machines standing still: "+flown.map(Math.round).join(", ")+" m");
   assert.ok(rows.some(row=>row[at("crossing_change")]>0)&&rows.some(row=>row[at("cars_near")]>0),"crossings and cars are sensed");
   assert.ok(rows.some(row=>row[at("n0_kind")]===1&&row[at("n0_vf")]!==0),"some person's velocity is sensed");
   assert.ok(rows.some(row=>row[at("n0_kind")]!==0&&row[at("n0_vf")]===0&&row[at("n0_vs")]===0),"some body is sensed before its second sighting, with no velocity");
@@ -143,6 +145,21 @@ test("one seeded Chicago episode with the page's own values gives the same rows,
   assert.equal(recorded.header.world.vision.frames,"blank");
   assert.equal(recorded.header.world.start,start);
   assert.ok(isWorldRecord(JSON.parse(JSON.stringify(recorded))));
+});
+
+test("run until the first drone trip and the first ground trip have ended, within 900 s, the recorder and the page's loop at rate 4 give the same trips, rows and tracks",async()=>{
+  const kit=await three(),city=chicago(),cap=900;
+  const still=cityWorld(kit,city),watch=watchWorld(still),ended=new Set();
+  still.core.fleet.onTrip(trip=>ended.add(trip.kind==="drone"?"drone":"ground"));
+  while(ended.size<2&&still.time()<cap)still.run(still.time()+1);
+  assert.equal(ended.size,2,"no drone trip and no ground trip both ended within "+cap+" s, so nothing is being delivered: "+[...ended].join(", "));
+  const span=still.time(),recorded=watch.finish(span);
+  const camera=new kit.T.PerspectiveCamera(39,4/3,.1,4000);
+  const page=pageLoop(kit.T,cityWorld(kit,city,{},camera),[1/60],4,camera,{span});
+  assert.deepEqual(page.header,recorded.header);
+  assert.deepEqual(page.tables,recorded.tables);
+  const kinds=new Set(recorded.tables.trips.map(trip=>trip[2]==="drone"?"drone":"ground"));
+  assert.deepEqual([...kinds].sort(),["drone","ground"],"the trips compared hold a drone's and a ground machine's");
 });
 
 test("the setup's variable parts make another episode and the header says which: another seed or another starting charge",async()=>{
