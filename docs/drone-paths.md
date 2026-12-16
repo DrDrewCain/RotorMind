@@ -11,9 +11,10 @@ These limits are limits of the simulator. They do not make a flight legal anywhe
 | Floor | 46 m above the ground, en route | Our choice. It lies inside the 150-400 ft range that search results report for delivery drones (Zipline, Amazon MK30 FAA assessments). Those two FAA documents refused automated reading (HTTP 403) and have not been read at the source. |
 | Ceiling | 122 m above the ground, or 122 m above the top of a building within 122 m horizontally | 14 CFR 107.51(b), read at the source: 400 ft above ground level, unless within a 400 ft radius of a structure and no higher than 400 ft above its immediate uppermost limit. |
 | Wall distance | 5 m | Our assumption (see below). |
+| Roof distance | 5 m above the roofs below, en route | Our assumption (see below). `--roof 2` in `drone_q0.js` gives back today's 2 m. |
 | Today's clearance | 1.8 m sideways, 2 m above roofs, lowest height 3.4 m | `flight.js` (0.45, 0.5 and 0.85 units at 4 m per unit in Chicago). |
 
-The floor and the wall distance do not apply to the straight climb and descent at a pickup, a drop, a charger or the home pad. Any flight away from the pad keeps both.
+The floor, the wall distance and the roof distance do not apply to the straight climb and descent at a pickup, a drop, a charger or the home pad. Any flight away from the pad keeps all three.
 
 ### Why 5 m to walls
 
@@ -33,6 +34,22 @@ Assumptions:
 
 A 13 m/s gust is above the M350's published 12 m/s wind limit. `energy.js` carries `windLimit: 12`, but nothing reads it.
 
+### Why 5 m above roofs
+
+- **The map.** Building heights in the map are often wrong by more than 2 m. Nothing that stands on a roof (tanks, masts, railings) is in the map at all.
+- **The wind.** With today's 2 m, three Chicago legs (S4/1, S11/1 and S17/1) kept only 2 m over the roofs. They were refused for wind in a quarter of all hours in the street-wind check.
+
+**What it costs** (option 0, same legs, 46 m floor, 5 m to walls):
+
+| City | 2 m above roofs | 5 m above roofs |
+|---|---|---|
+| Chicago, 34 traced legs | 2,276 s, 481 Wh | 2,328 s (+2.3%), 492 Wh (+2.3%) |
+| Hong Kong, 15 drawn legs | 930 s, 197 Wh | 928 s (-0.2%), 197 Wh (-0.2%) |
+
+- **Which legs pay.** In Chicago, 16 legs pay and 16 do not change. The largest costs are on S3/1 (+8.6 s, +11%), S11/0 (+5.2 s, +17%, a short leg), and S8/1 and S10/1 (+5.2 s each). S4/1, S11/1 and S17/1 pay 2.7 s each (+3.6%). In Hong Kong, 7 legs pay between 1.0 and 2.9 s each (+1.4% to +3.9%).
+- **Why the Hong Kong total falls.** Two legs came out cheaper under the stricter rule. One of them, 正斗粥麵專家 to the Secretary for Justice's Office, fell from 89.0 to 76.1 s. A stricter rule cannot shorten the best path, so the search had stopped short of the best path on that leg (see "Search"). Without those two legs the cost is +1.6% in Hong Kong. Without its own two such legs (1.5 and 1.8 s cheaper), the cost is +2.6% in Chicago.
+- **Amsterdam was not rerun.** The tallest roof under its legs is 33 m (today's planner flies at 35 m without a floor). 33 m plus 5 m is still below the 46 m floor.
+
 ## Results
 
 Each leg is flown along three paths, all priced the same way:
@@ -42,7 +59,7 @@ Each leg is flown along three paths, all priced the same way:
 
 Option 0 is the faster of the three. The planner is today's single level over the tallest roof on the line, raised where it must be to keep the wall distance.
 
-**Headline:** a 46 m floor, the ceiling rule, 5 m to walls, with turns and braking priced:
+**Headline:** a 46 m floor, the ceiling rule, 5 m to walls, with turns and braking priced. This table and the three below were made with today's 2 m above roofs. For 5 m above roofs, see "Why 5 m above roofs".
 
 | City | Planner | Option 0 |
 |---|---|---|
@@ -219,3 +236,4 @@ Each question has a 72,000-unit budget. If it runs out, the drone keeps its curr
 - **Coverage.** All 16 settings in Hong Kong (531k samples) and Amsterdam (355k), and the Chicago headline (76k). There were zero violations.
 - **A first, sparser ceiling check** (36 directions) reported 120 false violations in Hong Kong, because it missed buildings. A dense check found 3 real ones in Chicago, 16 m over the rule at the edge of the radius. Shortening the radius removed them.
 - Today's planner paths pass `space.safe` on all 34 Chicago legs.
+- **The 5 m above roofs** is checked by a unit test: every level flight en route keeps the lift above the roofs below it, and only the climb and the descent at the pads come closer. The 1 m sampled check above has not been rerun with it.
