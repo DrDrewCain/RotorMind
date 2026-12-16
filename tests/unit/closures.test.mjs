@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseCsv,keptRows,streetKey,fieldValues,streetIndex,onStreet,numberedPlaces,placeOfNumber,sideOf,gridPoint} from "../../scripts/closures.js";
+
+const header="uniquekey,applicationstatus,currentmilestone,applicationstartdate,applicationenddate,applicationprocesseddate,applicationissueddate,comments,streetnumberfrom,streetnumberto,direction,streetname,suffix,streetclosure,latitude,longitude";
+const row=(key,{status="Open",milestone="Inspection",start="2025-03-01T00:00:00.000",end="2025-03-04T23:59:59.000",processed="2025-02-20T10:00:00.000",issued="2025-02-21T10:00:00.000",comments="",closure="Sidewalk"}={})=>
+  [key,status,milestone,start,end,processed,issued,comments,"100","120","N","STATE","ST",closure,"41.88","-87.62"].join(",");
+
+test("the reader keeps commas, doubled quotes and line breaks inside quoted fields",()=>{
+  const text=header+"\n"+row("1",{comments:"\"crane, 2 days\nthen \"\"open\"\"\""})+"\r\n"+row("2")+"\n";
+  const rows=parseCsv(text);
+  assert.equal(rows.length,2);
+  assert.equal(rows[0].comments,"crane, 2 days\nthen \"open\"");
+  assert.equal(rows[1].uniquekey,"2");
+  assert.equal(rows[1].streetclosure,"Sidewalk");
+});
+
+test("rows are kept only when issued, dated, in order, live and starting in 2015 to 2026, and every group left out is counted",()=>{
+  const text=[header,
+    row("kept"),
+    row("cancelled",{status:"Cancelled"}),
+    row("withdrawn",{milestone:"Application Withdrawn"}),
+    row("denied",{status:"Denied"}),
+    row("nostart",{start:""}),
+    row("noend",{end:""}),
+    row("backwards",{start:"2025-03-05T00:00:00.000",end:"2025-03-01T00:00:00.000"}),
+    row("early",{start:"2014-12-31T00:00:00.000",end:"2015-01-02T00:00:00.000"}),
+    row("late",{start:"2027-01-01T00:00:00.000",end:"2027-01-02T00:00:00.000"}),
+    row("unissued",{issued:""})].join("\n");
+  const {kept,left}=keptRows(parseCsv(text));
+  assert.deepEqual(kept.map(r=>r.uniquekey),["kept"]);
+  assert.deepEqual(left,{notIssued:1,cancelled:3,noDates:2,endBeforeStart:1,outsideYears:2});
+});
+
+test("the values of status and milestone are listed with their counts before anything is placed",()=>{
+  const rows=parseCsv([header,row("a"),row("b",{status:"Closed"}),row("c")].join("\n"));
+  assert.deepEqual(fieldValues(rows,"applicationstatus"),[["Open",2],["Closed",1]]);
+});
+
+test("street names are matched with abbreviations spelled out and case ignored",()=>{
+  assert.equal(streetKey("N","STATE","ST"),"north state street");
+  assert.equal(streetKey("E","Lower Wacker","DR"),"east lower wacker drive");
+  assert.equal(streetKey("","Michigan","AVE"),"michigan avenue");
+  assert.equal(streetKey("W","Jackson","BLVD"),"west jackson boulevard");
+  assert.equal(streetKey(null,"North State Street",null),"north state street");
+});
+
+const streets=streetIndex([
+  {name:"North State Street",kind:"road",points:[[0,-100],[0,-50],[0.2,0]]},
+  {name:"South State Street",kind:"road",points:[[0.2,0],[0,100]]},
+  {name:"West Madison Street",kind:"road",points:[[-100,0],[0,0]]},
+  {name:null,kind:"path",points:[[5,-100],[5,100]]}
+]);
+
+test("streets are indexed by their spelled-out name, with a direction along them and whether they run north and south",()=>{
+  assert.deepEqual([...streets.keys()].sort(),["north state street","south state street","west madison street"]);
+  assert.equal(streets.get("north state street").northSouth,true);
+  assert.equal(streets.get("west madison street").northSouth,false);
+});
+
+test("a point is projected onto its street, with its place along it, its distance and the side it lies on",()=>{
+  const state=streets.get("north state street");
+  const west=onStreet(state,-3,-60),east=onStreet(state,4,-20);
+  assert.ok(Math.abs(west.distance-3)<1e-9&&west.side==="even","west of a north-south street is the even side");
+  assert.equal(east.side,"odd");
+  assert.ok(Math.abs(Math.abs(west.place-east.place)-40)<0.1);
+  const madison=onStreet(streets.get("west madison street"),-40,-2);
+  assert.equal(madison.side,"even","north of an east-west street is the even side");
+  assert.equal(onStreet(streets.get("west madison street"),-40,2).side,"odd");
+});
+
+test("each number takes the median place of the rows that start there, and an end number is placed between its nearest numbered neighbours",()=>{
+  const pairs=numberedPlaces([{key:"k",number:100,place:10},{key:"k",number:100,place:12},{key:"k",number:100,place:50},{key:"k",number:140,place:30},{key:"j",number:1,place:0}]).get("k");
+  assert.deepEqual(pairs,[[100,12],[140,30]]);
+  assert.equal(placeOfNumber(pairs,120),21);
+  assert.equal(placeOfNumber(pairs,140),30);
+  assert.equal(placeOfNumber(pairs,150),null,"no numbered place beyond it, so the grid decides");
+  assert.equal(placeOfNumber([[100,12],[400,30]],250),null,"no numbered place within 100 numbers");
+  assert.equal(placeOfNumber([[100,12],[400,30]],180),12+18*80/300);
+});
+
+test("ranges of one parity close one side, mixed ranges close both",()=>{
+  assert.equal(sideOf(100,120),"even");
+  assert.equal(sideOf(101,101),"odd");
+  assert.equal(sideOf(100,111),"both");
+});
+
+test("the city grid puts 800 numbers in a mile, 1,200 on north-south streets between Madison and Roosevelt",()=>{
+  const zero={x:10,z:20},perMile=1609.344;
+  assert.deepEqual(gridPoint({northSouth:true,direction:"N",number:800,zero,unitsPerMetre:1}),{x:10,z:20-perMile});
+  assert.deepEqual(gridPoint({northSouth:true,direction:"S",number:600,zero,unitsPerMetre:1}),{x:10,z:20+perMile/2});
+  assert.deepEqual(gridPoint({northSouth:true,direction:"S",number:1600,zero,unitsPerMetre:1}),{x:10,z:20+perMile*1.5});
+  assert.deepEqual(gridPoint({northSouth:false,direction:"W",number:400,zero,unitsPerMetre:.25}),{x:10-perMile/2*.25,z:20});
+  assert.deepEqual(gridPoint({northSouth:false,direction:"E",number:200,zero,unitsPerMetre:1}),{x:10+perMile/4,z:20});
+});
