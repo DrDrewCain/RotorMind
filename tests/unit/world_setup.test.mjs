@@ -35,9 +35,8 @@ function chicago(){
   return {request,layer};
 }
 
-function cityWorld({T,assets},{request,layer},options={}){
+function cityWorld({T,assets},{request,layer},options={},camera=new T.PerspectiveCamera(39,4/3,.1,4000)){
   const site=citySiteFor(layer,request,manifest,options.seed??request.seed);
-  const camera=new T.PerspectiveCamera(39,4/3,.1,4000);
   camera.position.set(site.start[0],400,site.start[1]);camera.lookAt(site.start[0],0,site.start[1]);camera.updateMatrixWorld();
   return createWorld({T,site,assets,parent:new T.Group(),host:{clientWidth:800,clientHeight:600},camera,start,drones:6,...options});
 }
@@ -54,11 +53,15 @@ function drawing(T,world){
   }finally{delete globalThis.document;}
 }
 
-function pageLoop(T,world,frames,rate){
+function pageLoop(T,world,frames,rate,camera){
   const drone=drawing(T,world),watch=watchWorld(world),target=seconds*STEPS_PER_SECOND;
   const sim=()=>JSON.stringify(world.core.poses);
+  const [x0,z0]=world.site.start,scale=world.site.city.scale;
   for(let k=0;world.count<target;k++){
-    const dt=frames[k%frames.length];
+    const dt=frames[k%frames.length],turn=k/90,reach=(30+900*(k%600)/600)*scale;
+    camera.position.set(x0+Math.cos(turn)*reach,(20+380*(k%300)/300)*scale,z0+Math.sin(turn)*reach);
+    camera.lookAt(x0+Math.cos(turn*3)*200*scale,0,z0);camera.updateMatrixWorld();
+    if(k%400===0)world.ground.follow(k/400%world.ground.machines.length);
     const {steps,alpha}=world.advance(dt,rate);
     const before=sim();
     drone.draw(alpha,dt);
@@ -91,10 +94,13 @@ test("the planner's clock counts looks, so a slice ends after the same work on a
   assert.equal(counting.looks()-begun,PLANNER.looks);
 });
 
-test("one seeded Chicago episode with the page's own values gives the same rows, trips and tracks from the recorder and from the page's frame loop at 120 Hz, at 60 Hz with rate 4 and under uneven frames at rate 2, and drawing never moves a machine",async()=>{
+test("one seeded Chicago episode with the page's own values gives the same rows, trips and tracks from the recorder with a still camera and from the page's frame loop with a roaming camera that follows one machine after another, at 120 Hz, at 60 Hz with rate 4 and under uneven frames at rate 2, and drawing never moves a machine",async()=>{
   const kit=await three(),city=chicago();
   const recorded=recordWorld(cityWorld(kit,city),{seconds});
-  const loops=[[[1/120],1],[[1/60],4],[[1/60,1/30,.1,.05,1/120,.2],2]].map(([frames,rate])=>pageLoop(kit.T,cityWorld(kit,city),frames,rate));
+  const loops=[[[1/120],1],[[1/60],4],[[1/60,1/30,.1,.05,1/120,.2],2]].map(([frames,rate])=>{
+    const camera=new kit.T.PerspectiveCamera(39,4/3,.1,4000);
+    return pageLoop(kit.T,cityWorld(kit,city,{},camera),frames,rate,camera);
+  });
   for(const page of loops){
     assert.deepEqual(page.header,recorded.header);
     assert.deepEqual(page.tables.ground,recorded.tables.ground);

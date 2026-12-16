@@ -7,6 +7,7 @@ import {kerbFinder} from "./kerb.js";
 export const STEPS_PER_SECOND=60,STEP_S=1/STEPS_PER_SECOND,LOOK_STEPS=6,FRAME_CAP_S=.1;
 export const PLANNER=Object.freeze({looks:6});
 export const EYE=Object.freeze({width:160,height:96});
+export const LIFE_HIDDEN_M=112;
 const blank=new Uint8Array(EYE.width*EYE.height*4);
 
 /** @param {unknown} site */
@@ -33,7 +34,7 @@ export function countingTimer(looks){
 
 /**
  * @typedef {{pixels:Uint8Array|Uint8ClampedArray,width:number,height:number}} Frame
- * @typedef {{seed:number,start?:number[],kind?:string,label?:string,city?:{slug?:string,area?:number}}} Site
+ * @typedef {{seed:number,start?:number[],kind?:string,label?:string,city?:{slug?:string,area?:number,scale?:number}}} Site
  * @typedef {{record:(event:unknown)=>void,enrol:(vehicle:{id:string,kind:string})=>{accepted:boolean,reason?:string}}} Ledger
  * @typedef {{T:object,site:Site,assets:Map<string,unknown>,parent:object,host:{clientWidth:number,clientHeight:number},camera:object,view?:object,
  *   drones?:number,charge?:{drones:number[]|null}|null,start:number,weather?:unknown,looks?:number,
@@ -47,7 +48,14 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
   const planner=countingTimer(looks);
   const core=droneCore({site,random:LW.rng(LW.hash(site.seed,"parcels")),count:drones,yaw,record,report,levels:charge?.drones??undefined,ledger,
     timer:planner.timer,sliceMs:planner.sliceMs});
-  const ground=site.city?cityGround(T,{...view,site,parent,assets,host,camera,motion:true,hidden,watch:()=>core.fleet.focus}):null;
+  /** @type {{poses:{x:number,z:number}[]}|null} */
+  let machinesOnGround=null;
+  const hiddenFrom=site.city?LIFE_HIDDEN_M*(site.city.scale??1):0;
+  const focus=()=>(machinesOnGround?.poses??[]).map(p=>({x:p.x,z:p.z}));
+  /** @type {(x:number,y:number,z:number)=>boolean} */
+  const unseen=(x,y,z)=>!(machinesOnGround?.poses??[]).some(p=>Math.hypot(p.x-x,p.z-z)<hiddenFrom);
+  const ground=site.city?cityGround(T,{...view,site,parent,assets,host,camera,motion:true,hidden,watch:()=>core.fleet.focus,unseen,focus}):null;
+  machinesOnGround=ground;
   const joined=ground?ground.join({join:(/** @type {{net:object,dock:object}} */ vehicle)=>core.fleet.join(vehicle,kerbFinder(vehicle.net,vehicle))}):[];
   core.fleet.send("survey");
   /** @type {Set<(second:number)=>void>} */
@@ -61,6 +69,7 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
     charge:{drones:core.energy.snapshot(core.poses).charge,ground:Object.fromEntries((ground?.machines??[]).map(v=>[v.id,v.charge]))},
     step:{seconds:STEP_S,perSecond:STEPS_PER_SECOND,lookEvery:LOOK_STEPS},
     planner:{looks,timer:"counting: each look at the planner's clock counts one, and a step's planning ends after the given number of looks"},
+    life:{focus:"ground machines",hiddenBeyondM:LIFE_HIDDEN_M},
     machines:{drones:core.poses.map((_,i)=>"D"+(i+1)),ground:(ground?.machines??[]).map(v=>({id:v.id,kind:v.kind,joined:joined.some(j=>j.id===v.id&&j.accepted)}))}
   };
   function look(){
