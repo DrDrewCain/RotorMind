@@ -41,8 +41,9 @@ function context(city,seed,rovers){
     place:entry?{lat:entry.center[0],lon:entry.center[1]}:{lat:45,lon:0},seed,rovers};
 }
 
-export function replay(ctx,{seconds,drain,picks={},stopAfter=null}){
-  const world=roverWorld({layer:ctx.layer,manifest:ctx.manifest,seed:ctx.seed,rovers:ctx.rovers,source:ctx.source});
+export function replay(ctx,{seconds,drain,picks={},routes={},stopAfter=null}){
+  const routePick=Object.keys(routes).length?(id,question)=>routes[id]??null:null;
+  const world=roverWorld({layer:ctx.layer,manifest:ctx.manifest,seed:ctx.seed,rovers:ctx.rovers,source:ctx.source,routePick});
   return recordRovers(world,{seed:ctx.seed,seconds,place:ctx.place,drain,pick:order=>picks[order.id]??null,stopAfter});
 }
 
@@ -51,18 +52,24 @@ function save(path,value){
   renameSync(path+".tmp",path);
 }
 
-export function perDecision(ctx,{seconds,drain,path,budget,began=performance.now()}){
+export const DECISIONS=Object.freeze({
+  machine:{choices:d=>pricedRovers(d),taken:d=>d.machine.id,force:(id,choice)=>({picks:{[id]:choice}})},
+  route:{choices:d=>Array.from({length:(d.route?.alternatives.length??0)+1},(_,k)=>k),taken:d=>d.route?.chosen??0,force:(id,choice)=>({routes:{[id]:choice}})}
+});
+
+export function perDecision(ctx,{seconds,drain,path,budget,decision="machine",began=performance.now()}){
+  const kind=DECISIONS[decision];
   const state=existsSync(path)?JSON.parse(readFileSync(path)):{orders:[]};
   if(!state.base){
     const base=replay(ctx,{seconds,drain});
     state.base=episodeTotals(base);
-    state.queue=base.decisions.filter(d=>measured(d)).map(d=>({id:d.id,base:measured(d),rovers:pricedRovers(d)}));
+    state.queue=base.decisions.filter(d=>measured(d)).map(d=>({id:d.id,base:measured(d),taken:kind.taken(d),choices:kind.choices(d)}));
     save(path,state);
   }
   while(state.queue.length){
     if((performance.now()-began)/1000>budget)return false;
     const next=state.queue[0];
-    const options=next.rovers.map(id=>id===next.base.vehicle?next.base:measured(replay(ctx,{seconds,drain,picks:{[next.id]:id},stopAfter:next.id}).decisions.find(d=>d.id===next.id)));
+    const options=next.choices.map(choice=>choice===next.taken?next.base:measured(replay(ctx,{seconds,drain,...kind.force(next.id,choice),stopAfter:next.id}).decisions.find(d=>d.id===next.id)));
     state.orders.push({id:next.id,base:next.base,options});
     state.queue.shift();
     save(path,state);
@@ -96,9 +103,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const out=flags.out??"data/q0-machine",city=flags.city??"boston",seed=Number(flags.seed??1),rovers=Number(flags.rovers??4);
   const seconds=Number(flags.seconds??1800),drain=Number(flags.drain??1800),budget=Number(flags.budget??180);
   mkdirSync(out,{recursive:true});
-  const ctx=context(city,seed,rovers),mode=flags.mode??"each";
+  const ctx=context(city,seed,rovers),mode=flags.mode??"each",decision=flags.decision??"machine";
   const path=join(out,city+"-"+seed+"-"+mode+".json");
-  const done=mode==="greedy"?greedy(ctx,{seconds,drain,path,budget}):perDecision(ctx,{seconds,drain,path,budget});
+  const done=mode==="greedy"?greedy(ctx,{seconds,drain,path,budget}):perDecision(ctx,{seconds,drain,path,budget,decision});
   const state=JSON.parse(readFileSync(path));
   console.log(JSON.stringify({city,seed,mode,done,...(mode==="greedy"?{decided:state.decided.length,totals:state.totals??null}:{orders:state.orders.length,left:state.queue.length,base:state.base,gaps:state.gaps??null})}));
 }

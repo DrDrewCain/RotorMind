@@ -28,3 +28,15 @@ test("a run that stops after an order closes gives that order the same outcome a
   assert.ok(stopped.meta.stoppedAt<base.meta.seconds+base.meta.drained);
   assert.equal(run({pick:()=>"nobody"}).decisions.length,base.decisions.length);
 });
+
+test("one order can be sent along another of the routes it was offered, and the row says which",()=>{
+  const offered=base.decisions.find(d=>d.outcome&&d.route.alternatives.length>=1);
+  assert.ok(offered,"no order had a second route");
+  const world=roverWorld({layer:chicago,manifest,seed:3,rovers:3,source:roverSource,routePick:(id,question)=>id===offered.id?question.options.length-1:null});
+  const forced=recordRovers(world,{seed:3,seconds:1500,place:chicagoPlace,drain:900,stopAfter:offered.id});
+  const row=forced.decisions.find(d=>d.id===offered.id);
+  assert.equal(row.route.chosen,offered.route.alternatives.length);
+  assert.notEqual(row.outcome.distance,offered.outcome.distance);
+  const at=base.decisions.indexOf(offered);
+  assert.equal(JSON.stringify(forced.decisions.slice(0,at).map(d=>d.machine)),JSON.stringify(base.decisions.slice(0,at).map(d=>d.machine)));
+});

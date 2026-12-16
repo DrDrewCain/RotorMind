@@ -274,12 +274,13 @@ function moveChooser(seed,moves){
   };
 }
 
-export function roverWorld({layer=null,manifest=null,seed,rovers=3,source=null,trafficSeed=seed,ground=null,moves=0}){
+export function roverWorld({layer=null,manifest=null,seed,rovers=3,source=null,trafficSeed=seed,ground=null,moves=0,routePick=null}){
   const {city,site,area,graph,obstacles,net}=ground??cityGround({layer,manifest});
-  const holder={life:null},chooser=moveChooser(seed,moves);
-  const fleet=streetFleet(net,()=>holder.life,{home:site.start,count:rovers,seed,source,steer:chooser?.steer??null,routes:chooser?.routes??null});
+  const holder={life:null,assigning:null},chooser=moveChooser(seed,moves);
+  const routes=routePick?question=>routePick(holder.assigning,question):chooser?.routes??null;
+  const fleet=streetFleet(net,()=>holder.life,{home:site.start,count:rovers,seed,source,steer:chooser?.steer??null,routes});
   holder.life=streetLife(graph,obstacles,{scale:area.scale,seed:trafficSeed,keep:dockApron(fleet),builds:PEOPLE_KINDS.map(p=>p.pace)});
-  return {kind:"city",city,site,net,fleet,life:holder.life,moves,chooser};
+  return {kind:"city",city,site,net,fleet,life:holder.life,moves,chooser,assigning:id=>{holder.assigning=id;}};
 }
 
 function stepStreets(world,dt){
@@ -428,7 +429,10 @@ export function recordRovers(world,{seed,seconds,place,every=30,explore=0,sense=
       fleet:roverFleet(fleet),order:metresOrder(orderOf(order,order.placedAt,pending.length+active.size),net.scale),air:air(fleet.clock),traffic:trafficOf(life,quote.path,net.scale),
       candidates:choice.bids.map(offer=>offerRow(offer,vehicle)),choice:{p:explore,explored:choice.explored,...(choice.forced?{forced:true}:{})},action:{vehicle:vehicle.id,route:[quote.path.map(p=>xyz({x:p.x/net.scale,y:p.y,z:p.z/net.scale}))]},quote:roverQuote(quote,net.scale),outcome:null,route:null,status:"open"};
     const trip={id:order.id,stamps:[fleet.clock]};
-    if(!vehicle.assign(job,reporter(vehicle,trip))){excluded[order.id]="refused";return true;}
+    world.assigning?.(order.id);
+    const accepted=vehicle.assign(job,reporter(vehicle,trip));
+    world.assigning?.(null);
+    if(!accepted){excluded[order.id]="refused";return true;}
     decisions.push(decision);
     byId.set(order.id,decision);
     active.set(vehicle.id,trip);
