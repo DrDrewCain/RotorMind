@@ -94,6 +94,24 @@ test("the planner's clock counts looks, so a slice ends after the same work on a
   assert.equal(counting.looks()-begun,PLANNER.looks);
 });
 
+test("a person's order is planned with twice the looks of a step until its plan is in, and an ask that starts no plan lets go within a tenth of a second",()=>{
+  const usual=countingTimer(PLANNER.looks,PLANNER.asked);
+  const slice=timer=>{const until=timer.timer()+timer.sliceMs;let n=0;while(timer.timer()<until)n++;return n+1;};
+  assert.equal(slice(usual),PLANNER.looks);
+  usual.press(true);
+  assert.equal(slice(usual),PLANNER.asked);
+  usual.press(false);
+  assert.equal(slice(usual),PLANNER.looks);
+  assert.throws(()=>countingTimer(6,40),/whole multiple/);
+  const seed=11,site=prepareSite(expedition("camp",seed,"medium",LW.rng(seed),manifest,{}));
+  const world=createWorld({T:null,site,assets:new Map(),parent:null,host:{clientWidth:0,clientHeight:0},camera:null,start});
+  world.run(20);
+  world.ask(()=>null);
+  assert.ok(world.asking);
+  for(let k=0;k<=PLANNER.askedSteps;k++)world.step();
+  assert.ok(!world.asking,"an ask that plans nothing lets go");
+});
+
 test("one seeded Chicago episode with the page's own values gives the same rows, trips and tracks from the recorder with a still camera and from the page's frame loop with a roaming camera that follows one machine after another, at 120 Hz, at 60 Hz with rate 4 and under uneven frames at rate 2, and drawing never moves a machine",async()=>{
   const kit=await three(),city=chicago();
   const recorded=recordWorld(cityWorld(kit,city),{seconds});
@@ -133,6 +151,20 @@ test("the setup's variable parts make another episode and the header says which:
   assert.notDeepEqual(charged.tables.tracks.D1.map(row=>row[5]),base.tables.tracks.D1.map(row=>row[5]));
   assert.equal(reseeded.header.world.seed,city.request.seed+1);
   assert.notDeepEqual(reseeded.header.world.charge.ground,base.header.world.charge.ground);
+});
+
+test("in Chicago a person's order to a flying drone is planned within half a second with more looks per step, and the asking ends when its plan is in",async()=>{
+  const kit=await three(),city=chicago(),world=cityWorld(kit,city),fleet=world.core.fleet;
+  world.run(60);
+  const flying=fleet.velocities.findIndex(v=>Math.hypot(v.x,v.y,v.z)>0);
+  assert.ok(flying>=0,"a drone is flying");
+  const spot=world.site.points.find(p=>Number.isFinite(p.x));
+  assert.equal(world.ask(()=>fleet.sendTo([flying+1],spot.x,spot.z,"asked")),null);
+  let steps=0,looked=0;
+  while(world.asking&&steps<120){const before=world.looks();world.step();steps++;looked+=world.looks()-before;}
+  assert.ok(looked>PLANNER.asked,"the plan took several asked slices ("+looked+" looks)");
+  assert.ok(steps<=30,"the asked plan was in after "+steps+" steps");
+  world.dispose();
 });
 
 test("while drones scan, the world shows them the latest frame every six steps, whatever the frame rate",()=>{

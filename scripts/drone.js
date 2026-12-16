@@ -150,7 +150,7 @@ function bayState(holder,drones){
   return drones[holder]==="charged"?"full":"charging";
 }
 
-export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,report,levels,ledger,timer,sliceMs}){
+export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,report,levels,ledger,timer,sliceMs,urge}){
   const packages=packagesFor(site,random);
   const space=airspace(site,packages);
   const homes=formation(space,space.home,count);
@@ -169,7 +169,8 @@ export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,rep
     const slower=standard.next(fleet.clock,fleet.standardRoom,order=>fleet.ableFor(order));
     if(slower)fleet.deliver(slower);
   }
-  return {site,packages,space,homes,poses,before,energy,fleet,yaw,step,settle};
+  const ask=fn=>{urge?.();return fn();};
+  return {site,packages,space,homes,poses,before,energy,fleet,yaw,step,settle,ask};
 }
 
 const DRAWN_JUMP_M=3;
@@ -186,6 +187,7 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
   const own=core??droneCore({site,random,count,yaw:pose.yaw,record,report,ledger});
   const {packages,space,homes,poses,before,energy,fleet}=own;
   const reach=DRAWN_JUMP_M*(site.scale??1);
+  const asked=command=>(...args)=>own.ask(()=>command(...args));
   const drawn=poses.map((p,i)=>i===0?Object.assign(pose,{x:p.x,y:p.y,z:p.z,yaw:p.yaw}):{x:p.x,y:p.y,z:p.z,yaw:p.yaw});
   const root=new T.Group(),body=new T.Group(),ring=new T.Group();
   for(const parcel of packages)addParcel(T,root,block,parcel);
@@ -292,13 +294,13 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
   fleet.status();
   handle={
     body,ring,inventory,space,tick,draw,drawn,core:own,reset,dispose,camera,poses,
-    send:fleet.send,go:fleet.errand,sendTo:fleet.sendTo,stop:fleet.stop,status:fleet.status,observe:fleet.observe,read:readLabel,follow:fleet.follow,
+    send:asked(fleet.send),go:asked(fleet.errand),sendTo:asked(fleet.sendTo),stop:fleet.stop,status:fleet.status,observe:fleet.observe,read:readLabel,follow:fleet.follow,
     get focus(){return fleet.focus;},get targets(){return fleet.targets;},
     get held(){return fleet.held;},get resumable(){return fleet.resumable;},
     get scanning(){return fleet.scanning;},get cameraIndex(){return fleet.cameraIndex;},
     get energy(){return energy.snapshot(poses);},describeCharger,
     get errands(){return fleet.errands;},
-    deliver:fleet.deliver,get dropped(){return fleet.dropped;},get vehicles(){return fleet.vehicles;},join:fleet.join,onTrip:fleet.onTrip
+    deliver:asked(fleet.deliver),get dropped(){return fleet.dropped;},get vehicles(){return fleet.vehicles;},join:fleet.join,onTrip:fleet.onTrip
   };
   return handle;
 }
