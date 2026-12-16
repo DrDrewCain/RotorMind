@@ -217,6 +217,42 @@ The placed rows:
 - The same page puts Roosevelt at 1200 S, one mile from Madison. That matches the 1,200-per-mile rule.
 - The same page implies about 1,000 numbers per mile from Roosevelt to Cermak, not the 800 the grid fallback uses. Only the 2 flagged rows depend on that.
 
+## A count before any routing is built
+
+Written on 2026-12-16 before anything was counted. If few orders drive where the five unknown closures of 2025-07-22 stand, the prize is small by construction and section 5 is not built.
+
+**Runs.**
+- Chicago downtown, `roverWorld` with docks "pickup", 4 rovers asked for, 1,800 s of orders and up to 1,800 s to finish. The plan does not fix these; they are the Q0 luck runs' values.
+- Episode seeds 1 to 8, each with street-life seeds 1 to 4: 32 runs.
+- Today's planner, which knows no closure. Avoiding known closures is not built. With one planner, dispatch needs no holding.
+
+**The unit** is one order in one street-life run. The denominator is every dispatched order.
+- An order's routes run from its assignment to its handover: the way to the pickup and the way to the drop. The way home after the handover is reported beside and not counted.
+- The share is also taken per order, counted as touched if it is touched in any of its 4 street-life runs. The larger of the two shares decides.
+
+**Touched** (a closed pavement would have blocked the route):
+- a step of the route drives a closed pavement's lane: the same edge in the same direction as the placement gives it, so the same side; and
+- the part of that step that is driven, placed along the closure's street and widened at both ends by the rover's half-width (0.4 m, `GROUND_KINDS.rover.half`), overlaps the closed stretch.
+
+So a single-point closure blocks a rover whose body would pass it.
+
+**Within 15 m:** the route passes within 15 m of a closed pavement inside the closed stretch, on either side of the street. This is reported beside; it does not decide.
+
+**Rule, fixed now.**
+
+| Orders touched by the 5 unknown closures | What follows |
+|---|---|
+| Fewer than 3% | The prize cannot reach 3% unless a detour more than doubles a trip. The closures test ends. |
+| 3% or more | For each touched order, compare two lengths with today's router and the closed lanes taken out: the best way round from the point where the barrier is first seen, 20 m ahead on the route, against the best way for a planner that knew. Report the mean loss over all orders. Over 3%: stop and report, build nothing more. Under 3%: the test ends. |
+
+**Reported beside, also fixed now:**
+- **The 95% interval** of the share, with orders resampled, 2,000 draws.
+- **Seconds and Wh.** The touched orders' share of all seconds and of all Wh. The doubling argument holds in seconds. If the seconds share is 3% or more while the order share is under, that is said.
+- **All 14 closures.** The share touched by any of the 14 closures standing that day.
+  - Today's routes ignore the 9 closures known that morning, which the morning planner would avoid. A route moved off one of those 9 can meet one of the 5 only if it touched one of the 9 to begin with. So the share touched by any of the 14 bounds the share the morning planner would drive into the 5.
+  - If that share is also under 3%, the ending does not rest on today's routes. If only the 5-share is under 3%, the count alone does not end the test, and it goes back to the coordinator.
+- **Unplaced rows.** How many of the 12 unplaced 2025 Sidewalk rows stand unknown on 2025-07-22.
+
 **Not yet built: the runs in section 5.** They need, in `ground.js` and `trip_record.js`:
 - rovers that avoid the closed lanes they know of;
 - the far side of a closed stretch usable in both directions;
