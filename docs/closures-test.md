@@ -165,3 +165,61 @@ The first measurement below learns nothing, so it uses only the test year.
 - **Cranes,** which matter to drones. The records name them only in words (141 Loop closure rows in 2024 and 2025 mention a crane), with no position or height.
 - **Crashes** (Chicago "Traffic Crashes - Crashes", 85ca-t3if) are kept in reserve.
 - **Walkers and drones.** `roverWorld` runs rovers only.
+
+## Results so far (2026-12-16)
+
+These were counted with `scripts/closures.js` (tests in `tests/unit/closures.test.mjs`).
+
+**The file.**
+- Size: 21,293 rows and 26 columns, read from the coordinator's download (`chicago-closures-20261216`).
+- Status: Open 14,855, Closed 6,438.
+- Milestones: Inspection 13,871, Complete 2,961, Cancelled 2,579, Denied 895, and a few smaller ones.
+- Closure kinds: Partial 8,672, Curblane 6,515, Full 4,300, Sidewalk 1,806. No row is Intermittent.
+
+**Rows kept.** 17,185 rows were kept. Those left out, counted in this order:
+
+| Reason left out | Rows |
+|---|---|
+| No issued date | 3,722 |
+| Cancelled, withdrawn, denied or rejected after issue | 296 |
+| No start or no end | 2 |
+| End before start | 0 |
+| Start before 2015 or after 2026 | 88 |
+
+The 64 rows with no start date and the 21 rows starting in 2027 fall into these groups, as written. Most rows with no start also have no issued date, so they are counted there first.
+
+**Change after the rows were seen.** Full stops are now dropped from street names before matching. Reason: the map writes "Ida B. Wells", the records "IDA B WELLS". No other alias was added.
+
+**2025 Sidewalk rows standing on at least one day of 2025: 81.**
+
+| Outcome | Rows |
+|---|---|
+| Placed | 69 (2 of them with the end number from the city grid, flagged) |
+| No pavement on the closed side within the stretch | 6 |
+| Start more than 30 m from the matched street | 3 (70, 134 and 1,101 m) |
+| No street of that name in the map | 3, listed below |
+
+The three unmatched rows: "S Jean Baptiste Pointe DuSable Lake Shore Dr" (2 rows; the map has "Point"), and "N La Salle St" (1 row; the map has "LaSalle"). They are not guessed.
+
+The placed rows:
+- Sides: even 36, odd 20, both 12.
+- Shape: 28 close a single point. Over the stretches, the median length is 41 m, the 90th percentile 244 m and the longest 620 m.
+- Late: 22 of the 69 were processed after their start date.
+
+**The upper-end day is 2025-07-22.**
+- 14 closures stand that day. 5 of them are not in that morning's records, under both readings: 1 single point and 4 stretches of 6 to 73 m. 3 of the 5 close both sides of their street.
+- Over the year:
+  - 87 days have at least one unknown closure;
+  - at most 17 closures stand on one day, 8.0 on average.
+
+**Sources checked.**
+- The parity rule (even on the north and west sides) is confirmed by the UChicago Chicago Studies grid page. The city's GIS standard refused automated reading (403), so the rule is still second-hand for the standard itself.
+- The same page puts Roosevelt at 1200 S, one mile from Madison. That matches the 1,200-per-mile rule.
+- The same page implies about 1,000 numbers per mile from Roosevelt to Cermak, not the 800 the grid fallback uses. Only the 2 flagged rows depend on that.
+
+**Not yet built: the runs in section 5.** They need, in `ground.js` and `trip_record.js`:
+- rovers that avoid the closed lanes they know of;
+- the far side of a closed stretch usable in both directions;
+- a barrier sensed at 20 m in sight, followed by a stop and a replan from where the rover stands;
+- fleet sharing;
+- the three planners over 8 episode seeds × 4 street-life seeds, with dispatch held fixed through `recordRovers`' `pick` hook.
