@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseCsv,keptRows,streetKey,fieldValues,streetIndex,onStreet,numberedPlaces,placeOfNumber,sideOf,gridPoint} from "../../scripts/closures.js";
+import {parseCsv,keptRows,streetKey,fieldValues,streetIndex,onStreet,numberedPlaces,placeOfNumber,sideOf,gridPoint,placeRow,pavementsAlong,closureDays} from "../../scripts/closures.js";
 
 const header="uniquekey,applicationstatus,currentmilestone,applicationstartdate,applicationenddate,applicationprocesseddate,applicationissueddate,comments,streetnumberfrom,streetnumberto,direction,streetname,suffix,streetclosure,latitude,longitude";
 const row=(key,{status="Open",milestone="Inspection",start="2025-03-01T00:00:00.000",end="2025-03-04T23:59:59.000",processed="2025-02-20T10:00:00.000",issued="2025-02-21T10:00:00.000",comments="",closure="Sidewalk"}={})=>
@@ -43,6 +43,7 @@ test("street names are matched with abbreviations spelled out and case ignored",
   assert.equal(streetKey("","Michigan","AVE"),"michigan avenue");
   assert.equal(streetKey("W","Jackson","BLVD"),"west jackson boulevard");
   assert.equal(streetKey(null,"North State Street",null),"north state street");
+  assert.equal(streetKey(null,"East Ida B. Wells Drive",null),streetKey("E","IDA B WELLS","DR"),"full stops in a name are dropped");
 });
 
 const streets=streetIndex([
@@ -92,4 +93,45 @@ test("the city grid puts 800 numbers in a mile, 1,200 on north-south streets bet
   assert.deepEqual(gridPoint({northSouth:true,direction:"S",number:1600,zero,unitsPerMetre:1}),{x:10,z:20+perMile*1.5});
   assert.deepEqual(gridPoint({northSouth:false,direction:"W",number:400,zero,unitsPerMetre:.25}),{x:10-perMile/2*.25,z:20});
   assert.deepEqual(gridPoint({northSouth:false,direction:"E",number:200,zero,unitsPerMetre:1}),{x:10+perMile/4,z:20});
+});
+
+const at=z=>onStreet(streets.get("north state street"),0,z).place;
+const world={streets,pairsOf:key=>key==="north state street"?[[100,at(-20)],[200,at(-60)]]:[],toWorld:(lat,lon)=>[lon,lat],unitsPerMetre:1,zero:{x:0,z:0}};
+const closure=(over={})=>({direction:"N",streetname:"STATE",suffix:"ST",streetnumberfrom:"100",streetnumberto:"150",latitude:"-20",longitude:"-2",...over});
+
+test("a row is placed from its own point to its end number on the side its parity names, or fails with its reason",()=>{
+  const placed=placeRow(closure(),world);
+  assert.equal(placed.key,"north state street");
+  assert.equal(placed.side,"even");
+  assert.ok(Math.abs(Math.abs(placed.to-placed.from)-20)<0.1&&!placed.grid);
+  assert.equal(placeRow(closure({streetnumberto:"100"}),world).to,placeRow(closure({streetnumberto:"100"}),world).from,"a single number closes a point");
+  assert.equal(placeRow(closure({streetname:"NOWHERE"}),world).failed,"noStreet");
+  assert.equal(placeRow(closure({longitude:"-40"}),world).failed,"farFromStreet");
+  assert.equal(placeRow(closure({streetnumberfrom:""}),world).failed,"noNumbers");
+  assert.equal(placeRow(closure({streetnumberto:"400"}),world).grid,true,"no numbered place near the end number: the city grid, flagged");
+});
+
+const netEdges=[
+  {kind:"road",name:"North State Street",points:[[0,-100],[0,0]],lanes:[[[[1,-100],[1,0]]],[[[-1,0],[-1,-100]]]],valid:[true,true]},
+  {kind:"path",name:null,points:[[-4,-90],[-4,-10]],lanes:[[[[-4,-90],[-4,-10]]],[[[-4,-10],[-4,-90]]]],valid:[true,true]},
+  {kind:"path",name:null,points:[[-30,-90],[-30,-10]],lanes:[[[[-30,-90],[-30,-10]]],[[[-30,-10],[-30,-90]]]],valid:[true,true]}
+];
+
+test("a closed side takes the rover lane on that side and the footways along it within 15 m, and nothing on the far side",()=>{
+  const state=streets.get("north state street");
+  const west=pavementsAlong(netEdges,state,"even",at(-60),at(-20),{reach:15});
+  assert.deepEqual(west.map(p=>[p.edge,p.dir]).sort(),[[0,1],[1,0],[1,1]]);
+  const east=pavementsAlong(netEdges,state,"odd",at(-60),at(-20),{reach:15});
+  assert.deepEqual(east.map(p=>[p.edge,p.dir]),[[0,0]]);
+  assert.equal(pavementsAlong(netEdges,state,"both",at(-50),at(-50),{reach:15}).length,4,"a point closes what passes it");
+});
+
+test("each day counts the closures standing and those the morning records do not hold, and the upper-end day is the earliest with the most unknown",()=>{
+  const dated=(start,end,processed)=>({row:{applicationstartdate:start+"T00:00:00.000",applicationenddate:end+"T23:59:59.000",applicationprocesseddate:processed+"T09:00:00.000"}});
+  const days=closureDays([dated("2025-01-02","2025-01-04","2025-01-03"),dated("2025-01-03","2025-01-03","2025-01-05"),dated("2024-12-30","2025-01-02","2024-12-01")],"2025");
+  const of=day=>days.all.find(d=>d.day===day);
+  assert.deepEqual(of("2025-01-02"),{day:"2025-01-02",standing:2,unknown:1,unknownNextMorning:1});
+  assert.deepEqual(of("2025-01-03"),{day:"2025-01-03",standing:2,unknown:1,unknownNextMorning:2},"a row processed that day is known that morning, and unknown if it counts only from the next");
+  assert.equal(days.all.length,365);
+  assert.equal(days.worst.day,"2025-01-02");
 });

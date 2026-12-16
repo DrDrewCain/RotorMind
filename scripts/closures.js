@@ -57,7 +57,7 @@ const SPELLED=Object.freeze({n:"north",s:"south",e:"east",w:"west",st:"street",a
   pkwy:"parkway",ter:"terrace",hwy:"highway",ln:"lane",sq:"square",plz:"plaza",cir:"circle",expy:"expressway"});
 
 export function streetKey(direction,name,suffix){
-  return [direction,name,suffix].filter(Boolean).join(" ").toLowerCase().split(/\s+/).filter(Boolean).map(word=>SPELLED[word.replace(/\.$/,"")]??word).join(" ");
+  return [direction,name,suffix].filter(Boolean).join(" ").toLowerCase().replaceAll(".","").split(/\s+/).filter(Boolean).map(word=>SPELLED[word]??word).join(" ");
 }
 
 export function streetIndex(edges){
@@ -133,4 +133,104 @@ export function gridPoint({northSouth,direction,number,zero,unitsPerMetre}){
   const away=milesFrom(northSouth,direction,number)*METRES_PER_MILE*unitsPerMetre;
   if(northSouth)return {x:zero.x,z:zero.z+(direction==="S"?away:-away)};
   return {x:zero.x+(direction==="E"?away:-away),z:zero.z};
+}
+
+const FAR_M=30;
+
+export function placeRow(row,{streets,pairsOf,toWorld,unitsPerMetre,zero}){
+  const key=streetKey(row.direction,row.streetname,row.suffix),street=streets.get(key);
+  if(!street)return {failed:"noStreet",key};
+  const from=Number.parseInt(row.streetnumberfrom,10),to=Number.parseInt(row.streetnumberto,10);
+  if(!Number.isFinite(from)||!Number.isFinite(to))return {failed:"noNumbers",key};
+  const lat=Number.parseFloat(row.latitude),lon=Number.parseFloat(row.longitude);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))return {failed:"noPoint",key};
+  const [x,z]=toWorld(lat,lon),start=onStreet(street,x,z);
+  if(start.distance/unitsPerMetre>FAR_M)return {failed:"farFromStreet",key,metres:start.distance/unitsPerMetre};
+  const side=sideOf(from,to);
+  if(from===to)return {key,side,from:start.place,to:start.place,grid:false};
+  const numbered=placeOfNumber(pairsOf(key),to);
+  if(numbered!==null)return {key,side,from:start.place,to:numbered,grid:false};
+  const corner=gridPoint({northSouth:street.northSouth,direction:(row.direction??"").toUpperCase(),number:to,zero,unitsPerMetre});
+  return {key,side,from:start.place,to:onStreet(street,corner.x,corner.z).place,grid:true};
+}
+
+function lanePlaces(street,points){
+  return points.map(([x,z])=>onStreet(street,x,z));
+}
+
+function covers(places,low,high){
+  const ps=places.map(p=>p.place);
+  return Math.max(...ps)>=low-1e-9&&Math.min(...ps)<=high+1e-9;
+}
+
+function sideMatches(places,side){
+  return side==="both"||places.every(p=>p.side===side);
+}
+
+export function pavementsAlong(edges,street,side,place0,place1,{reach}){
+  const low=Math.min(place0,place1),high=Math.max(place0,place1),found=[];
+  edges.forEach((e,edge)=>{
+    const named=e.kind==="road"&&e.name&&streetKey(null,e.name,null)===street.key;
+    if(!named&&e.kind==="road")return;
+    e.lanes.forEach((variants,dir)=>{
+      if(!e.valid[dir])return;
+      const places=lanePlaces(street,variants[0]);
+      if(!named&&places.some(p=>p.distance>reach))return;
+      if(covers(places,low,high)&&sideMatches(places,side))found.push({edge,dir});
+    });
+  });
+  return found;
+}
+
+function gridZero(streets){
+  const mean=(keys,axis)=>{
+    const values=keys.flatMap(key=>(streets.get(key)?.segments??[]).flatMap(([a,b])=>[a[axis],b[axis]]));
+    return values.reduce((t,v)=>t+v,0)/values.length;
+  };
+  return {x:mean(["north state street","south state street"],0),z:mean(["west madison street","east madison street"],1)};
+}
+
+function standingIn(row,year){
+  return row.applicationstartdate.slice(0,4)<=year&&row.applicationenddate.slice(0,4)>=year;
+}
+
+export function placementReport(rows,{streets,netEdges,toWorld,unitsPerMetre,year="2025",kind="Sidewalk"}){
+  const {kept,left}=keptRows(rows),zero=gridZero(streets);
+  const starts=[];
+  for(const row of kept){
+    const street=streets.get(streetKey(row.direction,row.streetname,row.suffix)),number=Number.parseInt(row.streetnumberfrom,10);
+    const lat=Number.parseFloat(row.latitude),lon=Number.parseFloat(row.longitude);
+    if(!street||!Number.isFinite(number)||!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+    const [x,z]=toWorld(lat,lon),at=onStreet(street,x,z);
+    if(at.distance/unitsPerMetre<=FAR_M)starts.push({key:street.key,number,place:at.place});
+  }
+  const pairs=numberedPlaces(starts),world={streets,pairsOf:key=>pairs.get(key)??[],toWorld,unitsPerMetre,zero};
+  const chosen=kept.filter(r=>r.streetclosure===kind&&standingIn(r,year));
+  const placed=chosen.map(row=>{
+    const where=placeRow(row,world);
+    if(where.failed)return {row,...where};
+    const pavements=pavementsAlong(netEdges,streets.get(where.key),where.side,where.from,where.to,{reach:15*unitsPerMetre});
+    return pavements.length?{row,...where,pavements}:{row,...where,failed:"noPavement"};
+  });
+  const tally=key=>Object.fromEntries(fieldValues(placed.map(p=>({v:p[key]??"placed"})),"v"));
+  return {kept:kept.length,left,chosen:chosen.length,outcomes:tally("failed"),grid:placed.filter(p=>!p.failed&&p.grid).length,
+    unmatched:fieldValues(placed.filter(p=>p.failed==="noStreet").map(p=>({k:p.key})),"k"),
+    farMetres:placed.filter(p=>p.failed==="farFromStreet").map(p=>Math.round(p.metres)).sort((a,b)=>a-b),
+    placed:placed.filter(p=>!p.failed)};
+}
+
+function daysOf(year){
+  const out=[];
+  for(let t=Date.UTC(Number(year),0,1);new Date(t).getUTCFullYear()===Number(year);t+=86400000)out.push(new Date(t).toISOString().slice(0,10));
+  return out;
+}
+
+export function closureDays(placed,year){
+  const spans=placed.map(({row})=>({start:row.applicationstartdate.slice(0,10),end:row.applicationenddate.slice(0,10),known:row.applicationprocesseddate.slice(0,10)}));
+  const all=daysOf(year).map(day=>{
+    const standing=spans.filter(s=>s.start<=day&&day<=s.end);
+    return {day,standing:standing.length,unknown:standing.filter(s=>s.known>day).length,unknownNextMorning:standing.filter(s=>s.known>=day).length};
+  });
+  const worst=all.reduce((best,d)=>d.unknown>best.unknown?d:best,all[0]);
+  return {all,worst};
 }
