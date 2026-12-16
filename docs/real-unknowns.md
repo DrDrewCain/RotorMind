@@ -6,7 +6,7 @@ So far everything we measured was decided by the map, the weather report and a s
 |---|---|
 | Rover pace | Nothing |
 | Rover machine choice | Nothing once luck is taken out (below) |
-| Rover route | About 3%, with luck in it; the same test without luck is running |
+| Rover route | Under 1% once luck is taken out (below) |
 | Drone routes under wind | Nothing |
 
 Our simulator hides almost nothing. This page lists what real deliveries hide, largest first in minutes per delivery, with who measured it.
@@ -20,6 +20,8 @@ Our simulator hides almost nothing. This page lists what real deliveries hide, l
 - "my arithmetic": I computed it from the numbers given.
 
 **Rover machine choice without luck.** Street life is drawn again from the moment of each decision; the past and the future orders stay as they were. The machine is picked on 5 draws and scored on 5 others. With rovers docked at the start the gain is 0.1% of seconds (95% interval -1.3% to 1.7%), against 3.7% for the best choice in hindsight on the same draws. With rovers docked by the pickups it is 0.5% (0 to 1.3%), against 1.8%. Both upper bounds are under the 3% we require. This rests on two cities (Boston and Kyiv), 4 seeds each, 24 decisions per layout: about three real choices per episode with today's seven doors. With twelve pickups and twenty-four drops there will be more choices, and the same test is then run once more, as it stands.
+
+**Rover route without luck.** The same test on the route choice, 56 decisions per layout in the same 8 episodes: with rovers docked at the start the gain is 0.9% of seconds (0.2% to 1.7%) and costs 0.7% more energy, against 2.7% in hindsight. Docked by the pickups it is 0.0% (-0.6% to 0.6%), against 2.2%. Both upper bounds are under 3%.
 
 **Wind.** The grounding rule is changing: mean wind against 12 m/s, and gusts judged by drift into the wall. That changes which flights are refused, not the wind result above.
 
