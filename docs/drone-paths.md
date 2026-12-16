@@ -47,7 +47,7 @@ A 13 m/s gust is above the M350's published 12 m/s wind limit. `energy.js` carri
 | Hong Kong, 15 drawn legs | 930 s, 197 Wh | 928 s (-0.2%), 197 Wh (-0.2%) |
 
 - **Which legs pay.** In Chicago, 16 legs pay and 16 do not change. The largest costs are on S3/1 (+8.6 s, +11%), S11/0 (+5.2 s, +17%, a short leg), and S8/1 and S10/1 (+5.2 s each). S4/1, S11/1 and S17/1 pay 2.7 s each (+3.6%). In Hong Kong, 7 legs pay between 1.0 and 2.9 s each (+1.4% to +3.9%).
-- **Why the Hong Kong total falls.** Two legs came out cheaper under the stricter rule. One of them, 正斗粥麵專家 to the Secretary for Justice's Office, fell from 89.0 to 76.1 s. A stricter rule cannot shorten the best path, so the search had stopped short of the best path on that leg (see "Search"). Without those two legs the cost is +1.6% in Hong Kong. Without its own two such legs (1.5 and 1.8 s cheaper), the cost is +2.6% in Chicago.
+- **Why the Hong Kong total falls.** Two legs came out cheaper under the stricter rule. One of them, 正斗粥麵專家 to the Secretary for Justice's Office, fell from 89.0 to 76.1 s. A stricter rule cannot shorten the best path. The search did not stop early: it finds the best path for a price that has no turns in it, and that path flew worse than the one under the stricter rule (6 turns against 2; see "Turns" under "Search"). Without those two legs the cost is +1.6% in Hong Kong. Without its own two such legs (1.5 and 1.8 s cheaper), the cost is +2.6% in Chicago.
 - **Amsterdam was not rerun.** The tallest roof under its legs is 33 m (today's planner flies at 35 m without a floor). 33 m plus 5 m is still below the 46 m floor.
 
 ## Results
