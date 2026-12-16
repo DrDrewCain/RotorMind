@@ -70,13 +70,12 @@ test("flying a path brakes into each turn and speeds up out of it, at the given 
   assert.ok(gentle.seconds>Math.hypot(150,30)/15+150/15&&gentle.seconds<corner.seconds);
 });
 
-test("a search cut into slices of a few milliseconds finds the same path as one run",()=>{
+test("a search cut into slices finds the same path as one run",()=>{
   const from={x:0,y:2,z:0},to={x:100,y:2,z:0},box={x0:-20,x1:120,z0:-60,z1:60};
   const whole=searchPath(heightGrid(space(tower),box,2),from,to,prices,"seconds",{levels:2,ceiling:120});
-  const sliced=slicedSearch(space(tower),box,2,from,to,prices,"seconds",{levels:2,ceiling:120,sliceMs:.05});
+  const sliced=slicedSearch(space(tower),box,2,from,to,prices,"seconds",{levels:2,ceiling:120,units:300});
   assert.deepEqual(sliced.path,whole.path);
   assert.ok(sliced.slices>1);
-  assert.ok(sliced.longestSliceMs<5);
 });
 
 test("the ceiling over open ground is the allowed height, and near a tall building it is that height above the building's top",()=>{
@@ -104,4 +103,15 @@ test("with a floor, the short level legs from the pad to the grid and from the g
   const found=searchPath(grid,from,to,prices,"seconds",{levels:2,ceiling:120,floor:30});
   const p=found.path;
   for(let k=1;k<p.length;k++)if(Math.hypot(p[k].x-p[k-1].x,p[k].z-p[k-1].z)>1e-9)assert.ok(p[k].y>=30&&p[k-1].y>=30,JSON.stringify([p[k-1],p[k]]));
+});
+
+test("a sliced search ends after the same number of steps on every run, set by a fixed amount of work per step and not by the clock",()=>{
+  const from={x:0,y:2,z:0},to={x:100,y:2,z:0},box={x0:-20,x1:120,z0:-60,z1:60};
+  const run=units=>slicedSearch(space(tower),box,2,from,to,prices,"seconds",{levels:2,ceiling:120,units});
+  const a=run(500),b=run(500),c=run(250);
+  assert.equal(a.slices,b.slices);
+  assert.equal(a.units,b.units);
+  assert.ok(a.slices>=Math.floor(a.units/(500+256))&&a.slices<=Math.ceil(a.units/500)+8,JSON.stringify([a.slices,a.units]));
+  assert.ok(c.slices>a.slices);
+  assert.deepEqual(c.path,a.path);
 });

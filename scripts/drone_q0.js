@@ -52,7 +52,7 @@ function breaksCeiling(path,grid){
   return false;
 }
 
-export function legRules(world,leg,prices,{floorM,wallM,ruled,cell=2,levels=1,margin=40,slice=false}){
+export function legRules(world,leg,prices,{floorM,wallM,ruled,cell=2,levels=1,margin=40,slice=false,units=4000}){
   const {space,site}=world,m=prices.metresPerUnit,{from,to}=leg,[x0,x1,z0,z1]=site.extent;
   const length=Math.hypot(to.x-from.x,to.z-from.z),pad=Math.max(margin,.6*length);
   const box={x0:Math.max(x0,Math.min(from.x,to.x)-pad),x1:Math.min(x1,Math.max(from.x,to.x)+pad),z0:Math.max(z0,Math.min(from.z,to.z)-pad),z1:Math.min(z1,Math.max(from.z,to.z)+pad)};
@@ -66,14 +66,25 @@ export function legRules(world,leg,prices,{floorM,wallM,ruled,cell=2,levels=1,ma
   const today=cruise===null?null:overTheTop(from,to,Math.max(cruise,floor));
   const planned=cruise===null?null:overTheTop(from,to,Math.max(cruise,floor,clearTop));
   const fastest=searchPath(grid,from,to,prices,"seconds",options),cheapest=searchPath(grid,from,to,prices,"joules",options);
-  const sliced=slice?slicedSearch(view,box,cell,from,to,prices,"seconds",{...options,wall,sliceMs:4}):null;
+  const sliced=slice?slicedSearch(view,box,cell,from,to,prices,"seconds",{...options,wall,units}):null;
   return {name:leg.name,lengthMetres:length*m,
     planner:planned&&{...fly(planned),breaksCeiling:breaksCeiling(planned,grid)},
     today:today&&{...fly(today),raisedMetres:(planned[1].y-today[1].y)*m},
     fastest:fastest.path&&{...fly(fastest.path),ms:fastest.ms+gridMs,expanded:fastest.expanded,path:fastest.path},
     cheapest:cheapest.path&&{...fly(cheapest.path),ms:cheapest.ms+gridMs},
-    sliced:sliced&&{slices:sliced.slices,longestSliceMs:sliced.longestSliceMs,totalMs:sliced.totalMs,frames:sliced.slices,latencyMs:sliced.slices*FRAME_MS},
+    sliced:sliced&&{steps:sliced.slices,units:sliced.units,sliceMs:sliced.sliceMs,totalMs:sliced.totalMs,simulatedSeconds:sliced.slices/60},
     sharedClimbSeconds:Math.max(0,floorM-from.y*m)/prices.up.speed};
+}
+
+function slicedSummary(ok){
+  const med=values=>{const s=[...values].sort((a,b)=>a-b);return s[Math.floor(s.length/2)];};
+  const times=ok.flatMap(r=>r.sliced.sliceMs).sort((a,b)=>a-b);
+  return {sliceMs:{p95:times[Math.floor(.95*times.length)],p99:times[Math.floor(.99*times.length)],max:times.at(-1)},
+    steps:{median:med(ok.map(r=>r.sliced.steps)),max:Math.max(...ok.map(r=>r.sliced.steps))},
+    simulatedSeconds:{median:med(ok.map(r=>r.sliced.simulatedSeconds)),max:Math.max(...ok.map(r=>r.sliced.simulatedSeconds))},
+    units:{median:med(ok.map(r=>r.sliced.units)),max:Math.max(...ok.map(r=>r.sliced.units))},
+    wholeMs:{median:med(ok.map(r=>r.sliced.totalMs)),max:Math.max(...ok.map(r=>r.sliced.totalMs))},
+    sharedClimbSeconds:med(ok.map(r=>r.sharedClimbSeconds))};
 }
 
 const FLOORS=[0,46,60,90,120],WALLS=[TODAY_WALL_UNITS*4,5,10];
@@ -87,7 +98,7 @@ function summarise(rows){
     fastest:{seconds:sum("fastest","seconds"),wh:sum("fastest","wh"),top:med(ok.map(r=>r.fastest.top)),turns:med(ok.map(r=>r.fastest.turns))},
     cheapest:{seconds:sum("cheapest","seconds"),wh:sum("cheapest","wh")},
     searchMs:{median:med(ok.map(r=>r.fastest.ms)),max:Math.max(0,...ok.map(r=>r.fastest.ms))},
-    sliced:ok[0]?.sliced?{latencyMs:{median:med(ok.map(r=>r.sliced.latencyMs)),max:Math.max(...ok.map(r=>r.sliced.latencyMs))},workerMs:{max:Math.max(...ok.map(r=>r.sliced.totalMs))},longestSliceMs:Math.max(...ok.map(r=>r.sliced.longestSliceMs)),sharedClimbSeconds:med(ok.map(r=>r.sharedClimbSeconds))}:null};
+    sliced:ok[0]?.sliced?slicedSummary(ok):null};
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
@@ -99,11 +110,11 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const world=droneWorld({layer:readCity(city),seed:Number(flags.seed??1),manifest:readJson("assets/models/manifest.json")});
   const prices={...dronePrices(energy,{payload:Number(flags.payload??0)}),metresPerUnit:1/world.site.city.scale};
   const legs=flags.legs?tracedLegs(JSON.parse(readFileSync(flags.legs))):drawnLegs(world);
-  const headline={floorM:46,wallM:Number(flags.wall??5),ruled:true};
+  const headline={floorM:46,wallM:Number(flags.wall??5),ruled:true},units=Number(flags.units??4000);
   const configs=[...(plain?[{floorM:0,wallM:WALLS[0],ruled:false}]:[]),...floors.flatMap(floorM=>walls.map(wallM=>({floorM,wallM,ruled:true})))];
   const table=configs.map(c=>{
     const isHeadline=c.floorM===headline.floorM&&c.wallM===headline.wallM&&c.ruled;
-    const rows=legs.map(leg=>legRules(world,leg,prices,{...c,slice:isHeadline}));
+    const rows=legs.map(leg=>legRules(world,leg,prices,{...c,slice:isHeadline,units}));
     return {...c,headline:isHeadline,summary:summarise(rows),rows};
   });
   mkdirSync(dirname(out),{recursive:true});
