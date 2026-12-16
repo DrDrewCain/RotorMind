@@ -38,7 +38,10 @@ const ROOF=[0x6f7275,0x7d7c77,0x5f6467,0x8a8780,0x696b6c];
 const WATER=0x2f6f86,LAND=0xb9b5aa,ROAD=0x4b5056,BALLAST=0x6e655c,STEEL=0x3b4844,RAILS=0x2a2c2e,LAMP=0x3d4247,PLANT=[0x9aa0a3,0x8b9094,0xb3b6b2,0x7f8a86];
 
 export async function loadCitySite(request,manifest){
-  const layer=await fetchLayer(request.city.slug);
+  return citySiteOf(await fetchLayer(request.city.slug),request,manifest);
+}
+
+export function citySiteOf(layer,request,manifest){
   const site=citySite(layer,{area:request.city.area??0,seed:request.seed??textSeed(request.city.slug),label:request.label,manifest,
     attach:{build:(T,root)=>buildCity(T,root,site),clearance:(position,points)=>cityClearance(site,position,points),
       drawMap:(ctx,frame)=>drawCityMap(ctx,site,frame),caption:()=>cityCaption(site),
