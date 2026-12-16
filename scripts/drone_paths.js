@@ -1,16 +1,115 @@
-export function heightGrid(space,{x0,x1,z0,z1},cell){
-  const nx=Math.ceil((x1-x0)/cell)+1,nz=Math.ceil((z1-z0)/cell)+1,top=new Float64Array(nx*nz);
-  const offsets=[[0,0],[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5],[0,-.5],[0,.5],[-.5,0],[.5,0]];
-  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
-    const x=x0+i*cell,z=z0+j*cell;
-    top[j*nx+i]=offsets.reduce((h,[a,b])=>{
-      const px=x+a*cell,pz=z+b*cell;
-      return space.inside(px,pz)?Math.max(h,space.height(px,pz)):Infinity;
-    },-Infinity);
+function drain(steps){
+  for(;;){const {value,done}=steps.next();if(done)return value;}
+}
+
+function* spreadSteps(values,nx,nz,reaches,pick){
+  const spans=[];
+  for(let dj=-nz;dj<=nz;dj++){
+    let half=-1;
+    while(half<nx&&reaches(half+1,Math.abs(dj)))half++;
+    if(half>=0)spans.push([dj,half]);
   }
+  const widths=[...new Set(spans.map(([,half])=>half))],rows=new Map(widths.map(w=>[w,new Float64Array(values.length)]));
+  for(let j=0;j<nz;j++){
+    for(const w of widths){
+      const row=rows.get(w);
+      for(let i=0;i<nx;i++){
+        let v=values[j*nx+i];
+        for(let a=Math.max(0,i-w);a<=Math.min(nx-1,i+w);a++)v=pick(v,values[j*nx+a]);
+        row[j*nx+i]=v;
+      }
+    }
+    yield;
+  }
+  const out=new Float64Array(values.length);
+  for(let j=0;j<nz;j++){
+    for(let i=0;i<nx;i++){
+      let v=values[j*nx+i];
+      for(const [dj,half] of spans){
+        const b=j+dj;
+        if(b>=0&&b<nz)v=pick(v,rows.get(half)[b*nx+i]);
+      }
+      out[j*nx+i]=v;
+    }
+    yield;
+  }
+  return out;
+}
+
+function fineView(values,fx,fz,fx0,fz0,step){
+  const at=(x,z)=>{
+    const i=Math.max(0,Math.min(fx-1,Math.round((x-fx0)/step))),j=Math.max(0,Math.min(fz-1,Math.round((z-fz0)/step)));
+    return values[j*fx+i];
+  };
+  const along=(a,b)=>{
+    const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/(step/2)));
+    let h=-Infinity;
+    for(let s=0;s<=n;s++)h=Math.max(h,at(a.x+(b.x-a.x)*s/n,a.z+(b.z-a.z)*s/n));
+    return h;
+  };
+  return {at,along};
+}
+
+const DIRECTIONS=[[1,0],[0,1],[1,1],[-1,1]];
+const MOVE_DIRECTION=[[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1]].map(([di,dj])=>{
+  const own=DIRECTIONS.findIndex(([a,b])=>a===di&&b===dj);
+  return own>=0?own:-1-DIRECTIONS.findIndex(([a,b])=>a===-di&&b===-dj);
+});
+
+function* coarseCeiling(space,nx,nz,x0,z0,cell){
+  const roof=new Float64Array(nx*nz).fill(Infinity);
+  if(!space.ceilingRule)return roof;
+  const {allowed,radius,highest}=space.ceilingRule,roofs=new Float64Array(nx*nz);
+  for(let j=0;j<nz;j++){
+    for(let i=0;i<nx;i++)roofs[j*nx+i]=Math.max(0,space.roofAt(x0+i*cell,z0+j*cell,cell/2));
+    yield;
+  }
+  const near=yield* spreadSteps(roofs,nx,nz,(di,dj)=>cell*Math.hypot(di+1,dj+1)<=radius,Math.max);
+  for(let c=0;c<roof.length;c++)roof[c]=Math.min(highest,allowed+near[c]);
+  return roof;
+}
+
+function* gridSteps(space,{x0,x1,z0,z1},cell,{wall=0,fine=cell/4}={}){
+  const fx=Math.ceil((x1-x0)/fine)+1,fz=Math.ceil((z1-z0)/fine)+1,raw=new Float64Array(fx*fz);
+  for(let j=0;j<fz;j++){
+    for(let i=0;i<fx;i++){
+      const x=x0+i*fine,z=z0+j*fine;
+      raw[j*fx+i]=space.inside(x,z)?space.height(x,z):Infinity;
+    }
+    yield;
+  }
+  const gap=(di,dj)=>fine*Math.hypot(Math.max(0,di-1),Math.max(0,dj-1));
+  const walled=yield* spreadSteps(raw,fx,fz,(di,dj)=>gap(di,dj)<Math.max(wall,Number.EPSILON),Math.max);
+  const view=fineView(walled,fx,fz,x0,z0,fine);
+  const nx=Math.ceil((x1-x0)/cell)+1,nz=Math.ceil((z1-z0)/cell)+1,top=new Float64Array(nx*nz),edge=new Float64Array(nx*nz*4).fill(Infinity);
+  const centre=(i,j)=>({x:x0+i*cell,z:z0+j*cell});
+  for(let j=0;j<nz;j++){
+    for(let i=0;i<nx;i++){
+      top[j*nx+i]=view.at(x0+i*cell,z0+j*cell);
+      DIRECTIONS.forEach(([di,dj],d)=>{
+        const a=i+di,b=j+dj;
+        if(a>=0&&b>=0&&a<nx&&b<nz)edge[(j*nx+i)*4+d]=view.along(centre(i,j),centre(a,b));
+      });
+    }
+    yield;
+  }
+  const roof=yield* coarseCeiling(space,nx,nz,x0,z0,cell);
   const cellOf=(x,z)=>[Math.max(0,Math.min(nx-1,Math.round((x-x0)/cell))),Math.max(0,Math.min(nz-1,Math.round((z-z0)/cell)))];
-  const topAt=(x,z)=>{const [i,j]=cellOf(x,z);return top[j*nx+i];};
-  return {nx,nz,x0,z0,cell,top,cellOf,topAt,centre:(i,j)=>({x:x0+i*cell,z:z0+j*cell})};
+  const edgeTop=(i,j,di,dj)=>{
+    const d=MOVE_DIRECTION[(dj+1)*3+di+1],own=d>=0;
+    return own?edge[(j*nx+i)*4+d]:edge[((j+dj)*nx+i+di)*4-d-1];
+  };
+  const roofAlong=(a,b)=>{
+    const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/(cell/4)));
+    let c=Infinity;
+    for(let s=0;s<=n;s++){const [i,j]=cellOf(a.x+(b.x-a.x)*s/n,a.z+(b.z-a.z)*s/n);c=Math.min(c,roof[j*nx+i]);}
+    return c;
+  };
+  return {nx,nz,x0,z0,cell,top,roof,edgeTop,cellOf,centre,topAt:view.at,topAlong:view.along,roofAlong};
+}
+
+export function heightGrid(space,box,cell,options={}){
+  return drain(gridSteps(space,box,cell,options));
 }
 
 function rates(prices,measure){
@@ -28,6 +127,49 @@ export function pathCost(points,prices){
     if(v<0){descent-=v;seconds-=v/prices.down.speed;joules-=v*prices.down.watts/prices.down.speed;}
   }
   return {seconds,joules,climb,cruise,descent};
+}
+
+function segmentSeconds(length,v0,v1,top,a,b){
+  const rise=(top*top-v0*v0)/(2*a),fall=(top*top-v1*v1)/(2*b);
+  if(rise+fall<=length)return (top-v0)/a+(top-v1)/b+(length-rise-fall)/top;
+  const peak=Math.sqrt(Math.max(v0*v0,v1*v1,(2*a*b*length+b*v0*v0+a*v1*v1)/(a+b)));
+  return (peak-v0)/a+(peak-v1)/b;
+}
+
+function runSeconds(run,top,a,b){
+  const lengths=run.slice(1).map((p,k)=>Math.hypot(p.x-run[k].x,p.z-run[k].z));
+  const speeds=run.map((p,k)=>{
+    if(k===0||k===run.length-1)return 0;
+    const u=[p.x-run[k-1].x,p.z-run[k-1].z],w=[run[k+1].x-p.x,run[k+1].z-p.z];
+    return top*Math.max(0,(u[0]*w[0]+u[1]*w[1])/(Math.hypot(...u)*Math.hypot(...w)));
+  });
+  for(let k=speeds.length-2;k>=0;k--)speeds[k]=Math.min(speeds[k],Math.sqrt(speeds[k+1]**2+2*b*lengths[k]));
+  for(let k=1;k<speeds.length;k++)speeds[k]=Math.min(speeds[k],Math.sqrt(speeds[k-1]**2+2*a*lengths[k-1]));
+  const turns=speeds.slice(1,-1).filter(v=>v<top*Math.cos(20*Math.PI/180)).length;
+  return {seconds:lengths.reduce((t,l,k)=>t+segmentSeconds(l,speeds[k],speeds[k+1],top,a,b),0),turns};
+}
+
+export function flownCost(points,prices,{speedUp,braking}){
+  const m=prices.metresPerUnit,metres=points.map(p=>({x:p.x*m,y:p.y*m,z:p.z*m}));
+  let seconds=0,joules=0,turns=0,run=[];
+  const flush=()=>{
+    if(run.length>1){
+      const flown=runSeconds(run,prices.level.speed,speedUp,braking);
+      seconds+=flown.seconds;joules+=flown.seconds*prices.level.watts;turns+=flown.turns;
+    }
+    run=[];
+  };
+  for(let k=1;k<metres.length;k++){
+    const a=metres[k-1],b=metres[k],flat=Math.hypot(b.x-a.x,b.z-a.z)>1e-9,v=b.y-a.y;
+    if(flat){if(!run.length)run.push(a);run.push(b);}
+    else flush();
+    if(Math.abs(v)>1e-9){
+      const part=v>0?prices.up:prices.down,t=Math.abs(v)/part.speed;
+      seconds+=t;joules+=t*part.watts;
+    }
+  }
+  flush();
+  return {seconds,joules,wh:joules/3600,turns};
 }
 
 export function overTheTop(from,to,cruise){
@@ -61,12 +203,7 @@ function heap(){
 }
 
 function clearAt(grid,a,b,y){
-  const steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/(grid.cell/4)));
-  for(let s=0;s<=steps;s++){
-    const t=s/steps;
-    if(grid.topAt(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t)>y+1e-9)return false;
-  }
-  return true;
+  return grid.topAlong(a,b)<=y+1e-9&&grid.roofAlong(a,b)>=y-1e-9;
 }
 
 function smooth(grid,points){
@@ -84,18 +221,20 @@ function smooth(grid,points){
   return out;
 }
 
-export function searchPath(grid,from,to,prices,measure,{levels,ceiling}){
-  const began=performance.now(),r=rates(prices,measure),nl=Math.floor(ceiling/levels)+1,{nx,nz}=grid;
+const EVERY=512;
+
+function* searchSteps(grid,from,to,prices,measure,{levels,ceiling,floor=0}){
+  const r=rates(prices,measure),nl=Math.floor(ceiling/levels)+1,{nx,nz,top,roof}=grid;
   const [si,sj]=grid.cellOf(from.x,from.z),[gi,gj]=grid.cellOf(to.x,to.z);
-  const firstFree=(i,j,y)=>{const need=Math.max(y,grid.top[j*nx+i]);const k=Math.ceil(need/levels-1e-9);return k<nl?k:-1;};
-  const ks=firstFree(si,sj,from.y);
-  if(ks<0)return null;
+  const cap=c=>Math.min(ceiling,roof[c]);
+  const startAt=grid.centre(si,sj),goalAt=grid.centre(gi,gj);
+  const ks=Math.ceil(Math.max(from.y,floor,grid.topAlong(from,startAt))/levels-1e-9),goalTop=Math.max(floor,grid.topAlong(goalAt,to));
+  if(ks>=nl||ks*levels>cap(sj*nx+si)+1e-9)return {path:null,cost:null,expanded:0};
   const id=(i,j,k)=>(j*nx+i)*nl+k,count=nx*nz*nl,goal=count;
   const g=new Float64Array(count+1).fill(Infinity),parent=new Int32Array(count+1).fill(-1),closed=new Uint8Array(count+1);
-  const goalAt=grid.centre(gi,gj);
   const vertical=(y0,y1)=>y1>y0?(y1-y0)*r.up:(y0-y1)*r.down;
   const guess=(i,j,k)=>{const c=grid.centre(i,j);return Math.hypot(c.x-goalAt.x,c.z-goalAt.z)*r.level+vertical(k*levels,to.y);};
-  const start=id(si,sj,ks),startAt=grid.centre(si,sj);
+  const start=id(si,sj,ks);
   g[start]=vertical(from.y,ks*levels)+Math.hypot(startAt.x-from.x,startAt.z-from.z)*r.level;
   const open=heap();
   open.push(g[start]+guess(si,sj,ks),start);
@@ -106,23 +245,24 @@ export function searchPath(grid,from,to,prices,measure,{levels,ceiling}){
     if(closed[node])continue;
     closed[node]=1;
     if(node===goal)break;
-    expanded++;
+    if(++expanded%EVERY===0)yield;
     const k=node%nl,cellIndex=(node-k)/nl,i=cellIndex%nx,j=(cellIndex-i)/nx,y=k*levels;
     const relax=(next,cost,estimate)=>{
       if(closed[next]||g[node]+cost>=g[next])return;
       g[next]=g[node]+cost;parent[next]=node;open.push(g[next]+estimate,next);
     };
-    if(i===gi&&j===gj)relax(goal,vertical(y,to.y)+Math.hypot(to.x-goalAt.x,to.z-goalAt.z)*r.level,0);
-    for(const [di,dj] of moves){
+    if(i===gi&&j===gj&&y>=goalTop-1e-9)relax(goal,vertical(y,to.y)+Math.hypot(to.x-goalAt.x,to.z-goalAt.z)*r.level,0);
+    if(y>=floor-1e-9)for(const [di,dj] of moves){
       const a=i+di,b=j+dj;
-      if(a<0||b<0||a>=nx||b>=nz||grid.top[b*nx+a]>y+1e-9)continue;
-      if(di&&dj&&(grid.top[j*nx+a]>y+1e-9||grid.top[b*nx+i]>y+1e-9))continue;
+      if(a<0||b<0||a>=nx||b>=nz)continue;
+      const c=b*nx+a;
+      if(grid.edgeTop(i,j,di,dj)>y+1e-9||cap(c)<y-1e-9||cap(cellIndex)<y-1e-9)continue;
       relax(id(a,b,k),Math.hypot(di,dj)*grid.cell*r.level,guess(a,b,k));
     }
-    if(k+1<nl)relax(id(i,j,k+1),levels*r.up,guess(i,j,k+1));
-    if(k>0&&grid.top[j*nx+i]<=(k-1)*levels+1e-9)relax(id(i,j,k-1),levels*r.down,guess(i,j,k-1));
+    if(k+1<nl&&(k+1)*levels<=cap(cellIndex)+1e-9)relax(id(i,j,k+1),levels*r.up,guess(i,j,k+1));
+    if(k>0&&top[cellIndex]<=(k-1)*levels+1e-9)relax(id(i,j,k-1),levels*r.down,guess(i,j,k-1));
   }
-  if(!Number.isFinite(g[goal]))return {path:null,cost:null,expanded,ms:performance.now()-began};
+  if(!Number.isFinite(g[goal]))return {path:null,cost:null,expanded};
   const cells=[];
   for(let n=parent[goal];n>=0;n=parent[n]){
     const k=n%nl,cellIndex=(n-k)/nl,i=cellIndex%nx,j=(cellIndex-i)/nx,c=grid.centre(i,j);
@@ -131,5 +271,30 @@ export function searchPath(grid,from,to,prices,measure,{levels,ceiling}){
   cells.reverse();
   const raw=[from,{x:from.x,y:cells[0].y,z:from.z},...cells,{x:to.x,y:cells.at(-1).y,z:to.z},to];
   const path=smooth(grid,raw.filter((p,n)=>n===0||Math.hypot(p.x-raw[n-1].x,p.y-raw[n-1].y,p.z-raw[n-1].z)>1e-9));
-  return {path,cost:pathCost(path,prices),expanded,ms:performance.now()-began,searched:g[goal]};
+  return {path,cost:pathCost(path,prices),expanded,searched:g[goal]};
+}
+
+export function searchPath(grid,from,to,prices,measure,options){
+  const began=performance.now(),found=drain(searchSteps(grid,from,to,prices,measure,options));
+  return {...found,ms:performance.now()-began};
+}
+
+export function slicedSearch(space,box,cell,from,to,prices,measure,{sliceMs=4,wall=0,...options}){
+  const began=performance.now();
+  let slices=0,longest=0,longestStep=0,grid=null,found=null;
+  const run=steps=>{
+    for(;;){
+      const sliceStart=performance.now();
+      let step=steps.next(),stepStart=performance.now();
+      longestStep=Math.max(longestStep,stepStart-sliceStart);
+      while(!step.done&&performance.now()-sliceStart+longestStep<sliceMs){
+        stepStart=performance.now();step=steps.next();longestStep=Math.max(longestStep,performance.now()-stepStart);
+      }
+      slices++;longest=Math.max(longest,performance.now()-sliceStart);
+      if(step.done)return step.value;
+    }
+  };
+  grid=run(gridSteps(space,box,cell,{wall}));
+  found=run(searchSteps(grid,from,to,prices,measure,options));
+  return {...found,grid,slices,longestSliceMs:longest,longestStepMs:longestStep,totalMs:performance.now()-began};
 }

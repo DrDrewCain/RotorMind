@@ -4,53 +4,110 @@ import {dirname} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {droneWorld} from "./trip_record.js";
 import {flightPlan} from "./flight.js";
+import {hoverOver} from "./delivery.js";
 import {readCity} from "./city_file.js";
-import {heightGrid,searchPath,pathCost,overTheTop} from "./drone_paths.js";
+import {heightGrid,searchPath,flownCost,overTheTop,slicedSearch} from "./drone_paths.js";
 
 const root=new URL("../",import.meta.url);
 const readJson=path=>JSON.parse(readFileSync(new URL(path,root)));
+export const TODAY_WALL_UNITS=.45,CEILING_RULE_M=122,FRAME_MS=1000/60;
 
 export function dronePrices(energy,{payload=0,temperature=15}={}){
   const {quad,flightPower,airDensity,FLIGHT_LIMITS}=energy,density=airDensity(temperature,0);
   const watts=airspeed=>flightPower(quad,{airspeed,payload,density});
   return {level:{speed:FLIGHT_LIMITS.cruise,watts:watts({x:FLIGHT_LIMITS.cruise,y:0,z:0})},
     up:{speed:FLIGHT_LIMITS.climb,watts:watts({x:0,y:FLIGHT_LIMITS.climb,z:0})},
-    down:{speed:FLIGHT_LIMITS.descent,watts:watts({x:0,y:0,z:0})}};
+    down:{speed:FLIGHT_LIMITS.descent,watts:watts({x:0,y:0,z:0})},
+    speedUp:FLIGHT_LIMITS.speedUp,braking:FLIGHT_LIMITS.braking};
 }
 
-function plannerCruise(space,from,to){
-  try{return flightPlan(space,from,to)[0]?.end.y??Math.max(from.y,to.y);}
-  catch{return null;}
+function tracedLegs(file){
+  return file.legs.map(leg=>({name:leg.trip+"/"+leg.leg,from:leg.track[0],to:leg.quotePath.at(-1)}));
 }
 
-const wattHours=cost=>cost&&{...cost,wh:cost.joules/3600};
+function drawnLegs(world){
+  const {space,site}=world,at=p=>hoverOver(space,p.set??p);
+  const pickups=site.points.filter(p=>p.role==="pickup"),drops=site.points.filter(p=>p.role==="drop");
+  return [...pickups.map(p=>({name:"home/"+p.name,from:space.home,to:at(p)})),
+    ...pickups.flatMap(p=>drops.map(d=>({name:p.name+"/"+d.name,from:at(p),to:at(d)})))];
+}
 
-export function legReport(world,leg,prices,{cell=2,levels=1,margin=40}){
-  const {space,site}=world,from=leg.track[0],to=leg.quotePath.at(-1);
-  const length=Math.hypot(to.x-from.x,to.z-from.z),pad=Math.max(margin,.6*length),[x0,x1,z0,z1]=site.extent;
+function todayCruise(space,from,to){
+  try{return flightPlan(space,from,to)[0]?.end.y??Math.max(from.y,to.y);}catch{return null;}
+}
+
+function lineTop(grid,from,to){
+  const n=Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/(grid.cell/4))+1;
+  let top=-Infinity;
+  for(let s=0;s<=n;s++)top=Math.max(top,grid.topAt(from.x+(to.x-from.x)*s/n,from.z+(to.z-from.z)*s/n));
+  return top;
+}
+
+function breaksCeiling(path,grid){
+  const [,a,b]=path,n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/(grid.cell/4))+1;
+  for(let s=0;s<=n;s++){
+    const [i,j]=grid.cellOf(a.x+(b.x-a.x)*s/n,a.z+(b.z-a.z)*s/n);
+    if(a.y>grid.roof[j*grid.nx+i]+1e-9)return true;
+  }
+  return false;
+}
+
+export function legRules(world,leg,prices,{floorM,wallM,ruled,cell=2,levels=1,margin=40,slice=false}){
+  const {space,site}=world,m=prices.metresPerUnit,{from,to}=leg,[x0,x1,z0,z1]=site.extent;
+  const length=Math.hypot(to.x-from.x,to.z-from.z),pad=Math.max(margin,.6*length);
   const box={x0:Math.max(x0,Math.min(from.x,to.x)-pad),x1:Math.min(x1,Math.max(from.x,to.x)+pad),z0:Math.max(z0,Math.min(from.z,to.z)-pad),z1:Math.min(z1,Math.max(from.z,to.z)+pad)};
-  const began=performance.now();
-  const grid=heightGrid({height:space.height,inside:(x,z)=>x>=x0&&x<=x1&&z>=z0&&z<=z1},box,cell);
-  const gridMs=performance.now()-began,ceiling=site.ceiling;
-  const cruise=plannerCruise(space,from,to);
-  const planner=cruise===null?null:wattHours(pathCost(overTheTop(from,to,cruise),prices));
-  const fastest=searchPath(grid,from,to,prices,"seconds",{levels,ceiling});
-  const cheapest=searchPath(grid,from,to,prices,"joules",{levels,ceiling});
-  const summary=found=>found?.cost?{...wattHours(found.cost),ms:found.ms,expanded:found.expanded,top:Math.max(...found.path.map(p=>p.y)),path:found.path}:null;
-  return {trip:leg.trip,leg:leg.leg,lengthMetres:length*prices.metresPerUnit,plannerTop:cruise,planner,fastest:summary(fastest),cheapest:summary(cheapest),gridMs,cells:grid.nx*grid.nz};
+  const wall=Math.max(0,wallM/m-TODAY_WALL_UNITS),floor=floorM/m;
+  const view={height:space.height,inside:(x,z)=>x>=x0&&x<=x1&&z>=z0&&z<=z1,
+    ...(ruled?{roofAt:site.city.roofAt,ceilingRule:{allowed:CEILING_RULE_M/m,radius:CEILING_RULE_M/m,highest:site.ceiling}}:{})};
+  const began=performance.now(),grid=heightGrid(view,box,cell,{wall}),gridMs=performance.now()-began;
+  const options={levels,ceiling:site.ceiling,floor};
+  const fly=path=>path&&{...flownCost(path,prices,prices),top:Math.max(...path.map(p=>p.y))*m};
+  const cruise=todayCruise(space,from,to),clearTop=lineTop(grid,from,to);
+  const today=cruise===null?null:overTheTop(from,to,Math.max(cruise,floor));
+  const planned=cruise===null?null:overTheTop(from,to,Math.max(cruise,floor,clearTop));
+  const fastest=searchPath(grid,from,to,prices,"seconds",options),cheapest=searchPath(grid,from,to,prices,"joules",options);
+  const sliced=slice?slicedSearch(view,box,cell,from,to,prices,"seconds",{...options,wall,sliceMs:4}):null;
+  return {name:leg.name,lengthMetres:length*m,
+    planner:planned&&{...fly(planned),breaksCeiling:breaksCeiling(planned,grid)},
+    today:today&&{...fly(today),raisedMetres:(planned[1].y-today[1].y)*m},
+    fastest:fastest.path&&{...fly(fastest.path),ms:fastest.ms+gridMs,expanded:fastest.expanded,path:fastest.path},
+    cheapest:cheapest.path&&{...fly(cheapest.path),ms:cheapest.ms+gridMs},
+    sliced:sliced&&{slices:sliced.slices,longestSliceMs:sliced.longestSliceMs,totalMs:sliced.totalMs,frames:sliced.slices,latencyMs:sliced.slices*FRAME_MS},
+    sharedClimbSeconds:Math.max(0,floorM-from.y*m)/prices.up.speed};
+}
+
+const FLOORS=[0,46,60,90,120],WALLS=[TODAY_WALL_UNITS*4,5,10];
+
+function summarise(rows){
+  const ok=rows.filter(r=>r.planner&&r.fastest&&r.cheapest),sum=(k,p)=>ok.reduce((t,r)=>t+r[k][p],0);
+  const med=values=>{const s=[...values].sort((a,b)=>a-b);return s.length?s[Math.floor(s.length/2)]:null;};
+  return {legs:rows.length,compared:ok.length,unreachable:rows.length-ok.length,plannerBreaksCeiling:ok.filter(r=>r.planner.breaksCeiling).length,
+    planner:{seconds:sum("planner","seconds"),wh:sum("planner","wh"),top:med(ok.map(r=>r.planner.top))},
+    today:{seconds:sum("today","seconds"),wh:sum("today","wh"),top:med(ok.map(r=>r.today.top)),raised:ok.filter(r=>r.today.raisedMetres>1e-6).length,raisedMedian:med(ok.filter(r=>r.today.raisedMetres>1e-6).map(r=>r.today.raisedMetres))},
+    fastest:{seconds:sum("fastest","seconds"),wh:sum("fastest","wh"),top:med(ok.map(r=>r.fastest.top)),turns:med(ok.map(r=>r.fastest.turns))},
+    cheapest:{seconds:sum("cheapest","seconds"),wh:sum("cheapest","wh")},
+    searchMs:{median:med(ok.map(r=>r.fastest.ms)),max:Math.max(0,...ok.map(r=>r.fastest.ms))},
+    sliced:ok[0]?.sliced?{latencyMs:{median:med(ok.map(r=>r.sliced.latencyMs)),max:Math.max(...ok.map(r=>r.sliced.latencyMs))},workerMs:{max:Math.max(...ok.map(r=>r.sliced.totalMs))},longestSliceMs:Math.max(...ok.map(r=>r.sliced.longestSliceMs)),sharedClimbSeconds:med(ok.map(r=>r.sharedClimbSeconds))}:null};
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const flags=Object.fromEntries(process.argv.slice(2).map((a,k,all)=>a.startsWith("--")?[a.slice(2),all[k+1]]:null).filter(Boolean));
-  const energyPath=flags.energy,legs=JSON.parse(readFileSync(flags.legs)),out=flags.out??"data/q0-drone/chicago-legs.json";
+  const energyPath=flags.energy,city=flags.city??"chicago-downtown";
+  const floors=(flags.floors??FLOORS.join(",")).split(",").map(Number),walls=(flags.walls??WALLS.join(",")).split(",").map(Number),plain=flags.plain==="1";
+  const out=flags.out??"data/q0-drone/"+city+"-rules-f"+floors.join("_")+"-w"+walls.join("_")+(plain?"-plain":"")+".json";
   const energy=await import(pathToFileURL(energyPath).href);
-  const world=droneWorld({layer:readCity(legs.world),seed:legs.seed,manifest:readJson("assets/models/manifest.json")});
-  const payload=Number(flags.payload??0),prices={...dronePrices(energy,{payload}),metresPerUnit:1/world.site.city.scale};
-  const reports=legs.legs.map(leg=>legReport(world,leg,prices,{}));
+  const world=droneWorld({layer:readCity(city),seed:Number(flags.seed??1),manifest:readJson("assets/models/manifest.json")});
+  const prices={...dronePrices(energy,{payload:Number(flags.payload??0)}),metresPerUnit:1/world.site.city.scale};
+  const legs=flags.legs?tracedLegs(JSON.parse(readFileSync(flags.legs))):drawnLegs(world);
+  const headline={floorM:46,wallM:Number(flags.wall??5),ruled:true};
+  const configs=[...(plain?[{floorM:0,wallM:WALLS[0],ruled:false}]:[]),...floors.flatMap(floorM=>walls.map(wallM=>({floorM,wallM,ruled:true})))];
+  const table=configs.map(c=>{
+    const isHeadline=c.floorM===headline.floorM&&c.wallM===headline.wallM&&c.ruled;
+    const rows=legs.map(leg=>legRules(world,leg,prices,{...c,slice:isHeadline}));
+    return {...c,headline:isHeadline,summary:summarise(rows),rows};
+  });
   mkdirSync(dirname(out),{recursive:true});
-  writeFileSync(out,JSON.stringify({energy:{path:energyPath,sha256:createHash("sha256").update(readFileSync(energyPath)).digest("hex")},payload,prices,legs:reports},null,1));
-  const ok=reports.filter(r=>r.planner&&r.fastest&&r.cheapest),sum=(key,part)=>ok.reduce((t,r)=>t+r[key][part],0);
-  console.log(JSON.stringify({legs:reports.length,compared:ok.length,noPlannerPath:reports.filter(r=>!r.planner).length,
-    planner:{seconds:sum("planner","seconds"),wh:sum("planner","wh")},fastest:{seconds:sum("fastest","seconds"),wh:sum("fastest","wh")},cheapest:{seconds:sum("cheapest","seconds"),wh:sum("cheapest","wh")},
-    searchMs:ok.reduce((t,r)=>t+r.fastest.ms+r.cheapest.ms+r.gridMs,0)}));
+  writeFileSync(out,JSON.stringify({city,energy:{path:energyPath,sha256:createHash("sha256").update(readFileSync(energyPath)).digest("hex")},prices,table},null,1));
+  for(const t of table)console.log(JSON.stringify({floor:t.floorM,wall:t.wallM,ruled:t.ruled,...t.summary}));
+  console.error("seconds "+(performance.now()/1000).toFixed(1));
 }

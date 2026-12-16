@@ -34,3 +34,74 @@ test("a path is priced by climbing, cruising and descending at their own speeds 
   assert.ok(Math.abs(cost.joules-(700*8+400*8+380*8))<1e-9);
   assert.deepEqual([cost.climb,cost.cruise,cost.descent].map(Math.round),[40,120,32]);
 });
+
+import {flownCost,slicedSearch} from "../../scripts/drone_paths.js";
+
+test("en route the path keeps above the floor and under the ceiling, and goes below the floor only straight up and down at its ends",()=>{
+  const from={x:0,y:2,z:0},to={x:100,y:2,z:0};
+  const grid=heightGrid({...space(tower),ceilingAt:()=>40},{x0:-20,x1:120,z0:-60,z1:60},2);
+  const found=searchPath(grid,from,to,prices,"seconds",{levels:2,ceiling:120,floor:30});
+  const p=found.path;
+  for(let k=1;k<p.length;k++){
+    const flat=Math.hypot(p[k].x-p[k-1].x,p[k].z-p[k-1].z)>1e-9;
+    if(flat)assert.ok(p[k].y>=30&&p[k].y<=40,JSON.stringify([p[k-1],p[k]]));
+    else assert.ok(Math.abs(p[k].x-p[k-1].x)<1e-9&&Math.abs(p[k].z-p[k-1].z)<1e-9);
+  }
+  assert.ok(p.every(q=>q.y<=40));
+});
+
+test("a wider distance to walls makes a gap between two buildings too narrow to fly through",()=>{
+  const gap=(x,z)=>Math.abs(x-50)<=5&&Math.abs(z)>=4?60:0;
+  const box={x0:-20,x1:120,z0:-60,z1:60},from={x:0,y:2,z:0},to={x:100,y:2,z:0};
+  const narrow=searchPath(heightGrid(space(gap),box,1),from,to,prices,"seconds",{levels:2,ceiling:120});
+  const wide=searchPath(heightGrid(space(gap),box,1,{wall:5}),from,to,prices,"seconds",{levels:2,ceiling:120});
+  assert.ok(Math.max(...narrow.path.map(q=>q.y))<60);
+  assert.ok(Math.max(...wide.path.map(q=>q.y))>=60);
+});
+
+test("flying a path brakes into each turn and speeds up out of it, at the given rates, and starts and ends each run at rest",()=>{
+  const p={...prices,metresPerUnit:1};
+  const straight=flownCost([{x:0,y:10,z:0},{x:300,y:10,z:0}],p,{speedUp:4,braking:5});
+  assert.ok(Math.abs(straight.seconds-(300/15+15/(2*4)+15/(2*5)))<1e-9,String(straight.seconds));
+  const corner=flownCost([{x:0,y:10,z:0},{x:150,y:10,z:0},{x:150,y:10,z:150}],p,{speedUp:4,braking:5});
+  assert.ok(Math.abs(corner.seconds-(straight.seconds+15/(2*4)+15/(2*5)))<1e-9,String(corner.seconds));
+  assert.equal(corner.turns,1);
+  const gentle=flownCost([{x:0,y:10,z:0},{x:150,y:10,z:0},{x:300,y:10,z:30}],p,{speedUp:4,braking:5});
+  assert.ok(gentle.seconds>Math.hypot(150,30)/15+150/15&&gentle.seconds<corner.seconds);
+});
+
+test("a search cut into slices of a few milliseconds finds the same path as one run",()=>{
+  const from={x:0,y:2,z:0},to={x:100,y:2,z:0},box={x0:-20,x1:120,z0:-60,z1:60};
+  const whole=searchPath(heightGrid(space(tower),box,2),from,to,prices,"seconds",{levels:2,ceiling:120});
+  const sliced=slicedSearch(space(tower),box,2,from,to,prices,"seconds",{levels:2,ceiling:120,sliceMs:.05});
+  assert.deepEqual(sliced.path,whole.path);
+  assert.ok(sliced.slices>1);
+  assert.ok(sliced.longestSliceMs<5);
+});
+
+test("the ceiling over open ground is the allowed height, and near a tall building it is that height above the building's top",()=>{
+  const roofAt=(x,z)=>Math.abs(x-100)<=10&&Math.abs(z)<=10?80:0;
+  const view={height:()=>0,inside:()=>true,roofAt,ceilingRule:{allowed:30,radius:40,highest:200}};
+  const grid=heightGrid(view,{x0:0,x1:200,z0:-100,z1:100},2);
+  const at=(x,z)=>{const [i,j]=grid.cellOf(x,z);return grid.roof[j*grid.nx+i];};
+  assert.equal(at(0,90),30);
+  assert.equal(at(100,0),110);
+  assert.equal(at(100,45),110);
+  assert.equal(at(100,60),30);
+});
+
+test("with a wall distance, a street wider than twice that distance stays open even when it is narrower than two search cells",()=>{
+  const street=(x,z)=>Math.abs(x-50)<=20&&Math.abs(z)>=7?60:0;
+  const box={x0:-20,x1:120,z0:-60,z1:60},from={x:0,y:2,z:0},to={x:100,y:2,z:0};
+  const found=searchPath(heightGrid(space(street),box,4,{wall:5}),from,to,prices,"seconds",{levels:2,ceiling:120});
+  assert.ok(Math.max(...found.path.map(q=>q.y))<60,JSON.stringify(found.path));
+  for(const q of found.path)if(Math.abs(q.x-50)<=20)assert.ok(Math.abs(q.z)<=2+1e-9,JSON.stringify(q));
+});
+
+test("with a floor, the short level legs from the pad to the grid and from the grid to the drop are flown at or above the floor too",()=>{
+  const from={x:1,y:2,z:1.3},to={x:99,y:2,z:-.7};
+  const grid=heightGrid(space(tower),{x0:-20,x1:120,z0:-60,z1:60},2);
+  const found=searchPath(grid,from,to,prices,"seconds",{levels:2,ceiling:120,floor:30});
+  const p=found.path;
+  for(let k=1;k<p.length;k++)if(Math.hypot(p[k].x-p[k-1].x,p[k].z-p[k-1].z)>1e-9)assert.ok(p[k].y>=30&&p[k-1].y>=30,JSON.stringify([p[k-1],p[k]]));
+});
