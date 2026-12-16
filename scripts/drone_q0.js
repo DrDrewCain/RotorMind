@@ -10,7 +10,11 @@ import {heightGrid,searchPath,flownCost,overTheTop,slicedSearch,steppedLine} fro
 
 const root=new URL("../",import.meta.url);
 const readJson=path=>JSON.parse(readFileSync(new URL(path,root)));
-export const TODAY_WALL_UNITS=.45,CEILING_RULE_M=122,FRAME_MS=1000/60;
+export const TODAY_WALL_UNITS=.45,TODAY_ROOF_UNITS=.5,CEILING_RULE_M=122,FRAME_MS=1000/60;
+
+export function roofLift(roofM,metresPerUnit){
+  return Math.max(0,roofM/metresPerUnit-TODAY_ROOF_UNITS);
+}
 
 export function dronePrices(energy,{payload=0,temperature=15}={}){
   const {quad,flightPower,airDensity,FLIGHT_LIMITS}=energy,density=airDensity(temperature,0);
@@ -52,21 +56,21 @@ function breaksCeiling(path,grid){
   return false;
 }
 
-export function legRules(world,leg,prices,{floorM,wallM,ruled,cell=2,levels=1,margin=40,slice=false,units=4000}){
+export function legRules(world,leg,prices,{floorM,wallM,roofM=wallM,ruled,cell=2,levels=1,margin=40,slice=false,units=4000}){
   const {space,site}=world,m=prices.metresPerUnit,{from,to}=leg,[x0,x1,z0,z1]=site.extent;
   const length=Math.hypot(to.x-from.x,to.z-from.z),pad=Math.max(margin,.6*length);
   const box={x0:Math.max(x0,Math.min(from.x,to.x)-pad),x1:Math.min(x1,Math.max(from.x,to.x)+pad),z0:Math.max(z0,Math.min(from.z,to.z)-pad),z1:Math.min(z1,Math.max(from.z,to.z)+pad)};
-  const wall=Math.max(0,wallM/m-TODAY_WALL_UNITS),floor=floorM/m;
+  const wall=Math.max(0,wallM/m-TODAY_WALL_UNITS),lift=roofLift(roofM,m),floor=floorM/m;
   const view={height:space.height,inside:(x,z)=>x>=x0&&x<=x1&&z>=z0&&z<=z1,
     ...(ruled?{roofAt:site.city.roofAt,ceilingRule:{allowed:CEILING_RULE_M/m,radius:CEILING_RULE_M/m-2*site.city.world.heights.cell,highest:site.ceiling}}:{})};
-  const began=performance.now(),grid=heightGrid(view,box,cell,{wall}),gridMs=performance.now()-began;
+  const began=performance.now(),grid=heightGrid(view,box,cell,{wall,lift}),gridMs=performance.now()-began;
   const options={levels,ceiling:site.ceiling,floor};
   const fly=path=>path&&{...flownCost(path,prices,prices),top:Math.max(...path.map(p=>p.y))*m};
   const cruise=todayCruise(space,from,to),clearTop=lineTop(grid,from,to);
   const today=cruise===null?null:overTheTop(from,to,Math.max(cruise,floor));
   const planned=cruise===null?null:overTheTop(from,to,Math.max(cruise,floor,clearTop));
   const fastest=searchPath(grid,from,to,prices,"seconds",options),cheapest=searchPath(grid,from,to,prices,"joules",options);
-  const sliced=slice?slicedSearch(view,box,cell,from,to,prices,"seconds",{...options,wall,units}):null;
+  const sliced=slice?slicedSearch(view,box,cell,from,to,prices,"seconds",{...options,wall,lift,units}):null;
   const stepped=steppedLine(grid,from,to,options);
   const [si,sj]=grid.cellOf(from.x,from.z),[gi,gj]=grid.cellOf(to.x,to.z);
   const padTop=Math.max(grid.topAlong(from,grid.centre(si,sj)),grid.topAlong(grid.centre(gi,gj),to))*m;
@@ -123,8 +127,8 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const world=droneWorld({layer:readCity(city),seed:Number(flags.seed??1),manifest:readJson("assets/models/manifest.json")});
   const prices={...dronePrices(energy,{payload:Number(flags.payload??0)}),metresPerUnit:1/world.site.city.scale};
   const legs=flags.legs?tracedLegs(JSON.parse(readFileSync(flags.legs))):drawnLegs(world);
-  const headline={floorM:46,wallM:Number(flags.wall??5),ruled:true},units=Number(flags.units??4000);
-  const configs=[...(plain?[{floorM:0,wallM:WALLS[0],ruled:false}]:[]),...floors.flatMap(floorM=>walls.map(wallM=>({floorM,wallM,ruled:true})))];
+  const headline={floorM:46,wallM:Number(flags.wall??5),ruled:true},units=Number(flags.units??4000),roof=flags.roof===undefined?{}:{roofM:Number(flags.roof)};
+  const configs=[...(plain?[{floorM:0,wallM:WALLS[0],ruled:false,...roof}]:[]),...floors.flatMap(floorM=>walls.map(wallM=>({floorM,wallM,ruled:true,...roof})))];
   const table=configs.map(c=>{
     const isHeadline=c.floorM===headline.floorM&&c.wallM===headline.wallM&&c.ruled;
     const rows=legs.map(leg=>legRules(world,leg,prices,{...c,slice:isHeadline,units}));

@@ -165,3 +165,21 @@ test("over low ground the straight line flies at the floor itself, not at the ne
   const line=steppedLine(grid,from,to,{levels:2,floor:21,ceiling:200});
   assert.deepEqual(line.path,[from,{x:0,y:21,z:0},{x:300,y:21,z:0},to]);
 });
+
+test("en route every level flight keeps the lift above the roofs below it, and only the climb and the descent at the pads come closer",()=>{
+  const roofs=(x,z)=>Math.abs(z)<=10&&(Math.abs(x)<=10||Math.abs(x-100)<=10)?30:Math.abs(z)<=60&&Math.abs(x-50)<=8?20:0;
+  const box={x0:-20,x1:120,z0:-60,z1:60},from={x:0,y:30.65,z:0},to={x:100,y:30.65,z:0};
+  const plain=heightGrid(space(roofs),box,2),lifted=heightGrid(space(roofs),box,2,{lift:5});
+  const options={levels:2,ceiling:120};
+  const flights={fastest:searchPath(lifted,from,to,prices,"seconds",options).path,stepped:steppedLine(lifted,from,to,options).path};
+  for(const [name,p] of Object.entries(flights)){
+    assert.ok(p,name+" found no way");
+    assert.deepEqual([p[0],p.at(-1)],[from,to]);
+    assert.ok(Math.abs(p[1].x-from.x)<1e-9&&Math.abs(p[1].z-from.z)<1e-9&&p[1].y>=35,name+" left the pad before climbing clear: "+JSON.stringify(p.slice(0,2)));
+    assert.ok(Math.abs(p.at(-2).x-to.x)<1e-9&&Math.abs(p.at(-2).z-to.z)<1e-9&&p.at(-2).y>=35,name+" reached the drop below the lift: "+JSON.stringify(p.slice(-2)));
+    for(let k=1;k<p.length;k++){
+      if(Math.hypot(p[k].x-p[k-1].x,p[k].z-p[k-1].z)<1e-9)continue;
+      assert.ok(p[k].y>=plain.topAlong(p[k-1],p[k])+5-1e-9,name+" flew level within 5 of a roof: "+JSON.stringify([p[k-1],p[k]]));
+    }
+  }
+});

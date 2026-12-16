@@ -78,7 +78,7 @@ function* coarseCeiling(space,nx,nz,x0,z0,cell){
   return roof;
 }
 
-export function* gridSteps(space,{x0,x1,z0,z1},cell,{wall=0,fine=cell/4}={}){
+export function* gridSteps(space,{x0,x1,z0,z1},cell,{wall=0,lift=0,fine=cell/4}={}){
   const fx=Math.ceil((x1-x0)/fine)+1,fz=Math.ceil((z1-z0)/fine)+1,raw=new Float64Array(fx*fz);
   for(let j=0;j<fz;j++){
     for(let i=0;i<fx;i++){
@@ -89,7 +89,7 @@ export function* gridSteps(space,{x0,x1,z0,z1},cell,{wall=0,fine=cell/4}={}){
   }
   const gap=(di,dj)=>fine*Math.hypot(Math.max(0,di-1),Math.max(0,dj-1));
   const walled=yield* spreadSteps(raw,fx,fz,(di,dj)=>gap(di,dj)<Math.max(wall,Number.EPSILON),Math.max);
-  const view=fineView(walled,fx,fz,x0,z0,fine);
+  const view=fineView(lift>0?walled.map(v=>v+lift):walled,fx,fz,x0,z0,fine);
   const nx=Math.ceil((x1-x0)/cell)+1,nz=Math.ceil((z1-z0)/cell)+1,top=new Float64Array(nx*nz),edge=new Float64Array(nx*nz*4).fill(Infinity);
   const centre=(i,j)=>({x:x0+i*cell,z:z0+j*cell});
   for(let j=0;j<nz;j++){
@@ -312,7 +312,7 @@ export function searchPath(grid,from,to,prices,measure,options){
   return {...found,ms:performance.now()-began};
 }
 
-export function slicedSearch(space,box,cell,from,to,prices,measure,{units=2000,weights=WORK_WEIGHTS,wall=0,...options}){
+export function slicedSearch(space,box,cell,from,to,prices,measure,{units=2000,weights=WORK_WEIGHTS,wall=0,lift=0,...options}){
   const began=performance.now(),times=[];
   let slices=0,total=0,grid=null,found=null;
   const run=steps=>{
@@ -328,7 +328,7 @@ export function slicedSearch(space,box,cell,from,to,prices,measure,{units=2000,w
       if(step.done)return step.value;
     }
   };
-  grid=run(gridSteps(space,box,cell,{wall}));
+  grid=run(gridSteps(space,box,cell,{wall,lift}));
   found=run(searchSteps(grid,from,to,prices,measure,options));
   return {...found,grid,slices,units:total,sliceMs:times,totalMs:performance.now()-began};
 }
