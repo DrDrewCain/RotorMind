@@ -18,8 +18,7 @@ class RidgeFit:
     mean: np.ndarray
     scale: np.ndarray
     level: float
-    rows: np.ndarray
-    alpha: np.ndarray
+    weights: np.ndarray
     chosen: int
 
 
@@ -40,10 +39,27 @@ def standard(x: np.ndarray, mean: np.ndarray, scale: np.ndarray) -> np.ndarray:
     return found
 
 
-def solved(gram: np.ndarray, centred: np.ndarray, delta: float) -> tuple[np.ndarray, float]:
-    inverse = np.linalg.inv(gram + delta * np.eye(len(gram)))
-    alpha: np.ndarray = inverse @ centred
-    return alpha, float(np.mean((alpha / np.diag(inverse)) ** 2))
+def dual_solutions(rows: np.ndarray, centred: np.ndarray, deltas: list[float]) -> list[tuple[np.ndarray, float]]:
+    values, vectors = np.linalg.eigh(rows @ rows.T)
+    projected = vectors.T @ centred
+    found = []
+    for delta in deltas:
+        alpha = vectors @ (projected / (values + delta))
+        diagonal = (vectors ** 2) @ (1 / (values + delta))
+        found.append((rows.T @ alpha, float(np.mean((alpha / diagonal) ** 2))))
+    return found
+
+
+def primal_solutions(rows: np.ndarray, centred: np.ndarray, deltas: list[float]) -> list[tuple[np.ndarray, float]]:
+    values, vectors = np.linalg.eigh(rows.T @ rows)
+    turned = rows @ vectors
+    projected = turned.T @ centred
+    found = []
+    for delta in deltas:
+        weights = vectors @ (projected / (values + delta))
+        leverage = (turned ** 2) @ (1 / (values + delta))
+        found.append((weights, float(np.mean(((centred - rows @ weights) / (1 - leverage)) ** 2))))
+    return found
 
 
 def fit_window(inputs: np.ndarray, targets: np.ndarray, ratios: tuple[float, ...] = RATIOS) -> RidgeFit | None:
@@ -56,13 +72,14 @@ def fit_window(inputs: np.ndarray, targets: np.ndarray, ratios: tuple[float, ...
     rows = standard(inputs, mean, scale)
     level = float(targets.mean())
     varying = max(int((scale > 0).sum()), 1)
-    found = [solved(rows @ rows.T, targets - level, ratio * varying) for ratio in ratios]
+    solve = dual_solutions if rows.shape[0] <= rows.shape[1] else primal_solutions
+    found = solve(rows, targets - level, [ratio * varying for ratio in ratios])
     chosen = min(range(len(found)), key=lambda k: (found[k][1], k))
-    return RidgeFit(mean=mean, scale=scale, level=level, rows=rows, alpha=found[chosen][0], chosen=chosen)
+    return RidgeFit(mean=mean, scale=scale, level=level, weights=found[chosen][0], chosen=chosen)
 
 
 def predict_fit(fit: RidgeFit, x: np.ndarray) -> np.ndarray:
-    found: np.ndarray = fit.level + (standard(x, fit.mean, fit.scale) @ fit.rows.T) @ fit.alpha
+    found: np.ndarray = fit.level + standard(x, fit.mean, fit.scale) @ fit.weights
     return found
 
 
