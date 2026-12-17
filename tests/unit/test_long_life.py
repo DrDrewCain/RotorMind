@@ -7,8 +7,9 @@ import numpy as np
 import pytest
 import torch
 
-from src.world.long_life import (VERSIONS, Hour, Life, LifeConfig, create_life, drawable, kept_pieces, life_losses, load_life, next_hour, pool_windows,
-                                 save_life, watch)
+from src.world.live_learner import inputs_at, layers, mlp
+from src.world.long_life import (VERSIONS, Hour, Life, LifeConfig, create_life, drawable, kept_pieces, life_losses, load_life, next_hour, pool_bytes,
+                                 pool_windows, rolled_out, save_life, scaled_frames, watch)
 from src.world.readouts import AHEAD, HORIZONS
 
 SECONDS, MACHINES, FRAME = 60, 3, 5
@@ -149,19 +150,21 @@ def test_the_pool_keeps_the_last_hours_whole_and_even_pieces_of_every_older_hour
     assert kept_pieces(3, SMALL) == [(0, 0, 20), (0, 30, 20), (1, 0, 20), (1, 30, 20), (2, 0, SECONDS), (3, 0, SECONDS)]
     full = LifeConfig()
     kept = sum(length for _, _, length in kept_pieces(29, full))
-    assert kept == 6 * 3600 + 24 * 6 * 120
-    assert kept * 4 * 96 * 2 * 10 < 300e6
+    assert kept == 6 * 3600 + 24 * 5 * 120
+    assert kept * 4 * (96 * 2 + 2 + len(full.own) * 4) * 10 < 300e6
     life = live(fresh(store=torch.float16), 4)
     assert life.pool.frames.dtype == torch.float16
-    assert life.pool.frames.nbytes == 2 * (4 * 20 + 2 * SECONDS) * MACHINES * FRAME * 2
+    assert pool_bytes(life.pool) == 2 * (4 * 20 + 2 * SECONDS) * MACHINES * (FRAME * 2 + 2 + len(SMALL.own) * 8)
 
 
 def test_the_three_versions_are_named_before_the_run() -> None:
     a, b, c = VERSIONS["A"], VERSIONS["B"], VERSIONS["C"]
-    assert (a.context, a.width, a.latent, a.batch, a.weight, a.mixed, a.spread_all, a.action, a.decode) == (32, 256, 128, 32, 0.5, True, False, 0.0, 0.0)
+    assert (a.context, a.width, a.latent, a.batch, a.weight, a.mixed, a.spread_all, a.action) == (32, 256, 128, 32, 0.5, True, False, 0.0)
+    assert (a.decode, a.decode_future) == (0.5, True)
     assert (b.weight, b.mixed, b.spread_all, b.action, b.decode) == (0.1, False, True, 1.0, 0.0)
     assert b.batch * (1 + len(HORIZONS)) >= 512
-    assert c == replace(b, decode=1.0)
+    assert c == replace(b, decode=0.5) and not c.decode_future
+    assert not any(v.frozen for v in VERSIONS.values())
 
 
 def moments_for(life: Life) -> np.ndarray:
@@ -202,3 +205,23 @@ def test_a_life_runs_on_the_apple_gpu_in_single_precision_with_a_half_precision_
     life = create_life(SMALL, [3, 4], [3e-3, 1e-3], hours(0), torch.float32, torch.device("mps"), store=torch.float16)
     live(life, 2)
     assert np.isfinite(life.forecasts[1]).any() and len(life.health) == 4
+
+
+def test_version_a_decodes_the_predicted_futures_and_the_present_as_before() -> None:
+    life = fresh(replace(SMALL, decode_future=True, action=0.0))
+    watch(life, hours(0), 30, budget=1e9)
+    window, pace, own = pool_windows(life.pool, moments_for(life), life.config)
+    parts = life_losses(life, window, pace, own, 30)
+    x = scaled_frames(life, window)
+    z = mlp(layers(life.params, "encoder"), inputs_at(x, SMALL.context, 0))
+    decoded = mlp(layers(life.params, "decoder"), torch.cat([rolled_out(life, z, pace), z], dim=1))
+    targets = torch.cat([x[:, :, SMALL.context - 1 + k] for k in HORIZONS] + [x[:, :, SMALL.context - 1]], dim=1)
+    assert torch.allclose(parts.decode, ((decoded - targets) ** 2).mean(dim=(1, 2)))
+
+
+def test_the_untrained_copy_sees_and_reads_but_never_learns() -> None:
+    life = fresh(replace(SMALL, frozen=True))
+    start = {k: v.detach().clone() for k, v in life.params.items()}
+    live(life, 2)
+    assert all(torch.equal(life.params[k], start[k]) for k in start)
+    assert int(life.steps.max()) == 0 and np.isfinite(life.forecasts[1]).any() and min(len(b.inputs) for b in life.banks) > 0

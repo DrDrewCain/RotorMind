@@ -29,7 +29,7 @@ class LifeConfig:
     directions: int = 256
     seconds: int = 3600
     full_hours: int = 6
-    pieces: int = 6
+    pieces: int = 5
     piece: int = 120
     own: tuple[int, ...] = (0, 3)
     health_every: int = 300
@@ -37,11 +37,13 @@ class LifeConfig:
     mixed: bool = True
     spread_all: bool = False
     decode: float = 0.0
+    decode_future: bool = False
     action: float = 0.0
+    frozen: bool = False
 
 
-VERSIONS = {"A": LifeConfig(), "B": LifeConfig(batch=86, weight=0.1, mixed=False, spread_all=True, action=1.0)}
-VERSIONS["C"] = replace(VERSIONS["B"], decode=1.0)
+VERSIONS = {"A": LifeConfig(decode=0.5, decode_future=True), "B": LifeConfig(batch=86, weight=0.1, mixed=False, spread_all=True, action=1.0)}
+VERSIONS["C"] = replace(VERSIONS["B"], decode=0.5)
 
 
 @dataclass(frozen=True)
@@ -202,6 +204,10 @@ def pool_windows(pool: Pool, moments: np.ndarray, config: LifeConfig) -> tuple[t
     return spans(pool, moments, config.context - 1, AHEAD), pool.pace[starts, rows, machines].to(pool.own.dtype), own
 
 
+def pool_bytes(pool: Pool) -> int:
+    return sum(t.nbytes for t in (pool.frames, pool.pace, pool.own))
+
+
 def scale_like(total: np.ndarray, squares: np.ndarray, seen: int, like: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     mean, spread = running_scale(total, squares, seen)
     return torch.tensor(mean, dtype=like.dtype, device=like.device), torch.tensor(spread, dtype=like.dtype, device=like.device)
@@ -220,8 +226,14 @@ def own_loss(life: Life, z: torch.Tensor, following: torch.Tensor, own: torch.Te
     return out
 
 
-def decode_present(life: Life, z: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
-    out: torch.Tensor = ((mlp(layers(life.params, "decoder"), z) - x[:, :, life.config.context - 1]) ** 2).mean(dim=(1, 2))
+def decode_loss(life: Life, z: torch.Tensor, predicted: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
+    now = life.config.context - 1
+    if life.config.decode_future:
+        decoded = mlp(layers(life.params, "decoder"), torch.cat([predicted, z], dim=1))
+        targets = torch.cat([x[:, :, now + k] for k in HORIZONS] + [x[:, :, now]], dim=1)
+    else:
+        decoded, targets = mlp(layers(life.params, "decoder"), z), x[:, :, now]
+    out: torch.Tensor = ((decoded - targets) ** 2).mean(dim=(1, 2))
     return out
 
 
@@ -239,13 +251,14 @@ def life_losses(life: Life, window: torch.Tensor, pace: torch.Tensor, own: torch
     x = scaled_frames(life, window)
     z = mlp(encoder, inputs_at(x, config.context, 0))
     goals = mlp(encoder, torch.cat([inputs_at(x, config.context, k) for k in HORIZONS], dim=1))
-    prediction = ((rolled_out(life, z, pace) - goals) ** 2).mean(dim=(1, 2))
+    predicted = rolled_out(life, z, pace)
+    prediction = ((predicted - goals) ** 2).mean(dim=(1, 2))
     directions = unit_directions(config.latent, config.directions, torch.Generator().manual_seed(DIRECTION_SEED + life.hour * config.seconds + second)).to(z)
     sample = torch.cat([z, goals], dim=1) if config.spread_all else z
     sigreg = sigreg_each(sample, directions)
     total = (1 - config.weight) * prediction + config.weight * sigreg if config.mixed else prediction + config.weight * sigreg
     action = own_loss(life, z, goals[:, : z.shape[1]], own) if "action.0.w" in life.params else torch.zeros_like(prediction)
-    decode = decode_present(life, z, x) if "decoder.0.w" in life.params else torch.zeros_like(prediction)
+    decode = decode_loss(life, z, predicted, x) if "decoder.0.w" in life.params else torch.zeros_like(prediction)
     return LossParts(total=total + config.action * action + config.decode * decode, prediction=prediction, sigreg=sigreg, action=action, decode=decode,
                      sample=sample.shape[1], present=z)
 
@@ -355,6 +368,8 @@ def watch_second(life: Life, hour_data: list[Hour], second: int) -> None:
     if second >= life.config.context - 1:
         life.pending[second] = present(life, second)
     read(life, hour_data, second)
+    if life.config.frozen:
+        return
     parts = learn(life, second)
     if parts is not None and (second + 1) % life.config.health_every == 0:
         note_health(life, second, parts.present)

@@ -5,6 +5,7 @@ import json
 import resource
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import torch
@@ -15,7 +16,7 @@ from scripts.live_stage_one import device_now
 from src.world.live_learner import layers, mlp, sigreg_each
 from src.world.jepa import unit_directions
 from src.world.live_streams import SECONDS, episode_events, episode_stream
-from src.world.long_life import VERSIONS, Hour, Life, create_life, life_weights, load_life, save_life, watch
+from src.world.long_life import VERSIONS, Hour, create_life, life_weights, load_life, pool_bytes, save_life, watch
 from src.world.motion import load_motion
 
 KEPT = ("amsterdam", "bangkok", "barcelona", "berlin", "chicago-downtown", "hong-kong", "las-vegas", "los-angeles", "miami", "new-york", "rome",
@@ -51,20 +52,17 @@ def megabytes(count: int) -> float:
     return round(count / 1e6, 1)
 
 
-def pool_bytes(life: Life) -> int:
-    return sum(t.nbytes for t in (life.pool.frames, life.pool.pace, life.pool.own))
-
-
-def time_step(folder: Path, version: str, starts: int, budget: float) -> dict[str, object]:
+def time_step(folder: Path, version: str, starts: int, budget: float, frozen: bool) -> dict[str, object]:
     began = time.monotonic()
-    place, cities, device = folder / "life" / "timing" / version, CHOOSING[:starts], device_now()
+    place, cities, device = folder / "life" / "timing" / ("untrained" if frozen else version), CHOOSING[:starts], device_now()
     hours = Hours(RECORDINGS, cities)
     if (place / "state.pt").exists():
         life = load_life(place, hours, torch.float32, device)
     else:
-        life = create_life(VERSIONS[version], list(range(1, starts + 1)), [RATES[version]] * starts, hours(0), torch.float32, device)
+        config = replace(VERSIONS[version], frozen=frozen)
+        life = create_life(config, list(range(1, starts + 1)), [RATES[version]] * starts, hours(0), torch.float32, device)
     ready, first = time.monotonic(), life.second
-    watch(life, hours(life.hour), SECONDS, budget)
+    watch(life, hours(life.hour), SECONDS, budget - (ready - began))
     if device.type == "mps":
         torch.mps.synchronize()
     watched, done = life.second - first, time.monotonic()
@@ -74,7 +72,7 @@ def time_step(folder: Path, version: str, starts: int, budget: float) -> dict[st
               "hour_loading_seconds": round(hours.loading, 1), "save_seconds": round(time.monotonic() - done, 1),
               "max_resident_mb": megabytes(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),
               "mps_driver_mb": megabytes(torch.mps.driver_allocated_memory()) if device.type == "mps" else 0.0,
-              "pool_mb": megabytes(pool_bytes(life)), "state_mb": megabytes((place / "state.pt").stat().st_size), "health": life.health[-1:]}
+              "pool_mb": megabytes(pool_bytes(life.pool)), "state_mb": megabytes((place / "state.pt").stat().st_size), "health": life.health[-1:]}
     with (place / "timing.jsonl").open("a") as out:
         out.write(json.dumps(record) + "\n")
     return record
@@ -120,10 +118,11 @@ def main() -> None:
     cli.add_argument("--budget", type=float, default=200.0)
     cli.add_argument("--repeats", type=int, default=30)
     cli.add_argument("--folder", type=Path, default=Path("data/live-03"))
+    cli.add_argument("--frozen", action="store_true")
     args = cli.parse_args()
     torch.set_num_threads(3)
     if args.step == "time":
-        print(json.dumps(time_step(args.folder, args.version, args.starts, args.budget)))
+        print(json.dumps(time_step(args.folder, args.version, args.starts, args.budget, args.frozen)))
         return
     print(json.dumps(sigreg_cost_step(args.starts, args.repeats)))
 
