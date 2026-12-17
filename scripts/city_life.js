@@ -12,6 +12,7 @@ const RIDER_SHARE=.3,RIDER_TURN=.04,RIDER_QUEUE=6,ROUTE_M=240,AIM_M=100,ACCESS_M
 const OUT_STEP_M=.7,OUT_SEARCH_M=8,OUT_GAP_S=3,OWED_S=90,OWED_MAX=12;
 const KERB_REACH_M=4,KERB_STEP_M=.1;
 const RAIL_HALF_M=2,RAIL_SIN=.3,RAIL_WARN_M=120;
+const TURN_ROUND_S=4,TURN_SAMPLES=8;
 const SIDE_GAP_M=1.5,TIGHT_GAP_M=1,PASS_SLOW=.5,PASS_LOOK_M=30,SHIFT_RATE_M=1.2,KERB_SPARE_M=.25,GUEST_SPEED_M=1.8;
 
 function hashOf(...parts){
@@ -253,6 +254,11 @@ function buildCrossings(graph,signals,scale){
   return crossings;
 }
 
+function turnPose(from,to,k,out){
+  const ease=k*k*(3-2*k),swing=-(((from.yaw-to.yaw)%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+  out.x=from.x+(to.x-from.x)*ease;out.z=from.z+(to.z-from.z)*ease;out.yaw=from.yaw+swing*ease;
+  return out;
+}
 function projectOn(way,x,z){
   let best=Infinity,at=0;
   for(let i=1;i<way.points.length;i++){
@@ -400,8 +406,8 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
   const trainOn=rail=>trains.vehicles.some(v=>v.active&&v.poses.some((p,i)=>trainCovers(p,v.spec.cars[i],rail,i===0,scale)));
   const random=randomFrom(seed);
   const fleet=[];
-  for(const [kind,count,length,half] of cars)for(let i=0;i<count;i++)fleet.push({kind,length:length*scale,half:half*scale,paint:Math.floor(random()*8),way:null,prev:null,s:0,plan:[],claims:[],amber:new Map(),odo:0,stopped:false,stuck:0,shift:0,pose:{x:0,z:0,yaw:0,hint:1}});
-  const walkers=Array.from({length:people},(_,i)=>({build:i%builds.length,paint:Math.floor(random()*8),pace:WALK_SPEED_M*scale*builds[i%builds.length]*(.8+random()*.4),side:(random()<.5?-1:1)*WALK_SIDE_M*scale*(.4+random()*.6),way:null,s:0,waiting:false,blocked:0,dodging:0,tried:false,lateral:0,aim:0,stride:0,bound:null,route:[],standing:false,waited:0,kerb:false,heldByCar:0,queueWay:null,stopS:0,stopX:0,stopZ:0,pose:{x:0,z:0,yaw:0,hint:1}}));
+  for(const [kind,count,length,half] of cars)for(let i=0;i<count;i++)fleet.push({kind,length:length*scale,half:half*scale,paint:Math.floor(random()*8),way:null,prev:null,s:0,plan:[],claims:[],amber:new Map(),odo:0,stopped:false,stuck:0,tried:0,shift:0,turning:null,placed:0,pose:{x:0,z:0,yaw:0,hint:1}});
+  const walkers=Array.from({length:people},(_,i)=>({build:i%builds.length,paint:Math.floor(random()*8),pace:WALK_SPEED_M*scale*builds[i%builds.length]*(.8+random()*.4),side:(random()<.5?-1:1)*WALK_SIDE_M*scale*(.4+random()*.6),way:null,s:0,waiting:false,blocked:0,dodging:0,tried:false,lateral:0,aim:0,stride:0,bound:null,route:[],standing:false,waited:0,kerb:false,heldByCar:0,queueWay:null,stopS:0,stopX:0,stopZ:0,placed:0,pose:{x:0,z:0,yaw:0,hint:1}}));
   let time=0,focus=[],guests=[],filled=false;
   const onWay=new Map(),holders=new Map(),spans=new Map();
   const nearFocus=(x,z,margin=0)=>focus.some(p=>Math.hypot(p.x-x,p.z-z)<=radius+margin);
@@ -490,12 +496,26 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     if(!onWay.has(way.index))onWay.set(way.index,[]);
     onWay.get(way.index).push(car);
   };
+  const leavesMap=way=>!onward(roads.out,way).length;
+  const openRoad=way=>!leavesMap(way)||hiddenAt(...way.points[way.points.length-1]);
+  const driveOn=way=>{
+    const options=onward(roads.out,way),open=options.filter(openRoad),pick=open.length?open:options;
+    return pick.length?pick[Math.floor(random()*pick.length)]:null;
+  };
+  const avoidEdge=car=>{
+    const i=car.plan.findIndex(w=>!openRoad(w));
+    if(i<0||!onward(roads.out,i?car.plan[i-1]:car.way).some(openRoad))return;
+    if(i===0&&car.s+car.length*AXLE>car.way.length||stretchesOf(car,pathOf(car)).some(z=>z.near<car.length/2&&z.far>-car.length/2))return;
+    release(car);
+    car.plan.length=i;
+  };
   const extend=car=>{
+    avoidEdge(car);
     const reach=PLAN_M*scale+car.length;
     let span=car.way.length-car.s,last=car.way;
     for(const w of car.plan){span+=w.length;last=w;}
     while((span<reach||within(last))&&car.plan.length<PLAN_MAX){
-      const next=chooseNext(roads.out,last);
+      const next=driveOn(last);
       if(!next)break;
       car.plan.push(next);span+=next.length;last=next;
     }
@@ -507,8 +527,10 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     return path;
   };
   const place=(agent,ways,near)=>{
+    if(agent.way)agent.placed++;
     const spot=pick(near,ways,(way,s)=>agent.length?crowded(way,s,agent.length,agent.half):walkerCrowded(way,s));
     if(!spot){agent.way=null;return;}
+    agent.placed++;
     if(agent.length){enter(agent,spot.way,spot.s);agent.plan.length=0;agent.odo=0;agent.shift=0;}
     else{
       agent.way=spot.way;agent.s=spot.s;agent.next=chooseNext(paths.out,spot.way);agent.pose.hint=1;agent.lateral=agent.aim=agent.side;agent.dodging=0;agent.kerb=false;agent.queueWay=null;
@@ -791,14 +813,53 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     if(Math.abs(next-car.shift)<1e-12||!futureClear(car,path,0,crowd,next))return;
     car.shift=next;
   };
+  const turnRound=(car,crowd)=>{
+    const back=car.way.back,sweep=Math.hypot(car.length/2,car.half);
+    if(!back||car.length+GAP_M*scale>back.length||stretchesOf(car,pathOf(car)).some(z=>z.near<sweep&&z.far>-sweep))return false;
+    const s=Math.min(Math.max(back.length-car.s,car.length/2),back.length-car.length/2);
+    if((onWay.get(back.index)??[]).some(o=>Math.abs(o.s-s)<(o.length+car.length)/2+GAP_M*scale))return false;
+    const to=carPose({prev:null,length:car.length},[{way:back,start:-s}],0,{x:0,z:0,yaw:0},0),from={x:car.pose.x,z:car.pose.z,yaw:car.pose.yaw},probe={x:0,z:0,yaw:0};
+    for(let i=0;i<=TURN_SAMPLES;i++){
+      turnPose(from,to,i/TURN_SAMPLES,probe);
+      if(crowd.some(p=>bodyGap(probe,car.length,car.half,p.x,p.z)<p.r)||fleet.some(o=>o!==car&&o.way&&overlaps(probe,car.length,car.half,o)))return false;
+    }
+    release(car);
+    car.turning={t:0,from};
+    car.prev=null;car.plan.length=0;car.shift=0;car.amber.clear();
+    enter(car,back,s);
+    extend(car);
+    return true;
+  };
+  const rethink=(car,crowd)=>{
+    const front=car.length/2;
+    if(car.s+car.length*AXLE>car.way.length||stretchesOf(car,pathOf(car)).some(z=>z.near<front&&z.far>-front))return false;
+    const options=car.tried>=2*STUCK_S?[]:onward(roads.out,car.way).filter(w=>w!==car.plan[0]);
+    if(options.length){release(car);car.plan=[options[Math.floor(random()*options.length)]];return false;}
+    return turnRound(car,crowd);
+  };
+  const turnStep=(car,dt)=>{
+    const turn=car.turning,to=carPose(car,pathOf(car),0,{x:0,z:0,yaw:0});
+    turn.t+=dt;
+    const k=Math.min(1,turn.t/TURN_ROUND_S);
+    turnPose(turn.from,to,k,car.pose);
+    car.stopped=true;car.stuck+=dt;
+    if(k<1)return;
+    car.turning=null;car.stuck=0;car.tried=0;
+    carPose(car,pathOf(car),0,car.pose);
+  };
   function stepCar(car,dt,crowd){
+    if(car.turning){turnStep(car,dt);return;}
     const offMap=car.way&&!car.plan.length&&!onward(roads.out,car.way).length&&car.s+car.length/2>=car.way.length-1e-9;
-    if(!car.way||offMap||!nearFocus(car.pose.x,car.pose.z,BUCKET)||car.stuck>STUCK_S){
+    const done=!car.way||offMap||!nearFocus(car.pose.x,car.pose.z,BUCKET)||car.stuck>STUCK_S;
+    if(done&&(!car.way||hiddenAt(car.pose.x,car.pose.z))){
+      if(car.way)car.placed++;
       leave(car);release(car);
-      car.way=null;car.stuck=0;car.prev=null;place(car,roads.ways,roadNear);
+      car.way=null;car.stuck=0;car.tried=0;car.prev=null;place(car,roads.ways,roadNear);
       if(car.way){extend(car);carPose(car,pathOf(car),0,car.pose);}
       return;
     }
+    if(offMap){if(!turnRound(car,crowd)){car.stopped=true;car.stuck+=dt;}return;}
+    if(car.stuck>=car.tried+STUCK_S){car.tried=car.stuck;if(rethink(car,crowd))return;}
     extend(car);
     const path=pathOf(car),cruise=CAR_SPEED_M*scale,lines=stopLines(car),stretches=stretchesOf(car,path);
     const targets=edgeTargets(car,path,crowd,stretches);
@@ -818,6 +879,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     if(advance>0&&!futureClear(car,path,advance,crowd))advance=0;
     car.stopped=advance<1e-9;
     car.stuck=car.stopped?car.stuck+dt:0;
+    if(!car.stopped)car.tried=0;
     car.s+=advance;car.odo+=advance;
     while(car.s>car.way.length&&car.plan.length){
       const extra=car.s-car.way.length;
@@ -830,7 +892,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     carPose(car,pathOf(car),0,car.pose);
   }
   function stepWalker(w,dt){
-    if(!w.way||!nearFocus(w.pose.x,w.pose.z,BUCKET)){
+    if(!w.way||!nearFocus(w.pose.x,w.pose.z,BUCKET)&&hiddenAt(w.pose.x,w.pose.z)){
       place(w,paths.ways,pathNear);
       if(w.way)alongLine(w.way,w.s,w.pose);
       return;
@@ -999,7 +1061,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     const spot=outSpot(a,w);
     if(!spot)return;
     a.owed.shift();a.out=time;
-    w.way=spot.way;w.s=spot.s;w.next=chooseNext(paths.out,spot.way);
+    w.way=spot.way;w.s=spot.s;w.next=chooseNext(paths.out,spot.way);w.placed++;
     w.pose.hint=1;w.lateral=w.aim=w.side;w.dodging=0;w.blocked=0;w.tried=false;w.waiting=false;
     alongLine(w.way,w.s,w.pose);
     w.pose.x-=Math.sin(w.pose.yaw)*w.lateral;w.pose.z+=Math.cos(w.pose.yaw)*w.lateral;
@@ -1048,7 +1110,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
       for(const w of walkers){
         if(n>=room)break;
         if(!w.standing||w.bound.access.id!==id||!hiddenAt(w.pose.x,w.pose.z))continue;
-        w.way=null;unbind(w);n++;
+        w.way=null;unbind(w);n++;w.placed++;
       }
       return n;
     },
