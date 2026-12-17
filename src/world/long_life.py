@@ -292,9 +292,9 @@ def create_life(config: LifeConfig, seeds: list[int], rates: list[float], first:
     starts, machines = len(seeds), first[0].frames.shape[1]
     params = life_weights(config, seeds, dtype, device)
     moments = health_moments(config, seeds, machines)
+    kept = 0 if config.frozen else flat_size(params)
     return Life(config=config, seeds=list(seeds), rates=torch.tensor(rates, dtype=dtype, device=device), params=params,
-                momentum=torch.zeros((starts, flat_size(params)), dtype=dtype, device=device),
-                velocity=torch.zeros((starts, flat_size(params)), dtype=dtype, device=device),
+                momentum=torch.zeros((starts, kept), dtype=dtype, device=device), velocity=torch.zeros((starts, kept), dtype=dtype, device=device),
                 steps=np.zeros(starts, dtype=np.int64), total=np.zeros((starts, config.frame)), squares=np.zeros((starts, config.frame)), seen=0,
                 hour=0, second=0, pool=blank_pool(starts, machines, placed(kept_pieces(0, config)), config, store, dtype, device),
                 readouts=create_readouts(config.learners, feature_sizes(config), list(seeds), machines, config.seconds, config.hidden, config.table, dtype,
@@ -393,11 +393,15 @@ def simple_keys(hour_data: list[Hour], second: int) -> tuple[np.ndarray, np.ndar
     return signal, closed
 
 
+def refit_draw(life: Life, start: int, now: int) -> np.ndarray:
+    return refit_moments(life.pool.labels[start], life.config.cap, np.random.default_rng([life.seeds[start], now, 3]))
+
+
 def refit(life: Life, now: int) -> None:
     pool, config, readouts = life.pool, life.config, life.readouts
     times = pool_times(pool.pieces, config.seconds)
     for start, seed in enumerate(life.seeds):
-        moments = refit_moments(pool.labels[start], config.cap, np.random.default_rng([seed, now, 3]))
+        moments = refit_draw(life, start, now)
         if not len(moments):
             continue
         windows = start_windows(pool, start, moments, config.context)
