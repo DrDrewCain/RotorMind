@@ -283,7 +283,7 @@ def see(life: Life, hour_data: list[Hour], second: int) -> None:
     life.seen += values.shape[1]
     if second == 0:
         return
-    own = np.stack([h.frames[second, :, list(config.own)] - h.frames[second - 1, :, list(config.own)] for h in hour_data]).astype(np.float64)
+    own = np.stack([h.frames[second][:, list(config.own)] - h.frames[second - 1][:, list(config.own)] for h in hour_data]).astype(np.float64)
     life.own_total += own.sum(axis=1)
     life.own_squares += (own ** 2).sum(axis=1)
     life.own_seen += own.shape[1]

@@ -11,7 +11,7 @@ from src.world.long_life import (VERSIONS, Hour, Life, LifeConfig, create_life, 
                                  save_life, watch)
 from src.world.readouts import AHEAD, HORIZONS
 
-SECONDS, MACHINES, FRAME = 60, 2, 5
+SECONDS, MACHINES, FRAME = 60, 3, 5
 SMALL = LifeConfig(context=4, frame=FRAME, width=8, latent=4, batch=6, directions=8, seconds=SECONDS, full_hours=2, pieces=2, piece=20, own=(0, 2),
                    health_every=30, decode=0.5, action=1.0)
 CPU = torch.device("cpu")
@@ -185,3 +185,6 @@ def test_the_own_change_and_the_decoder_add_with_their_weights() -> None:
     rows, machines = moments[0, :, 0], moments[0, :, 1]
     raw = hours(0)[0].frames[:, :, list(SMALL.own)]
     assert np.allclose(own[0].numpy(), raw[rows + 1, machines] - raw[rows, machines])
+    changes = np.diff(raw[:30], axis=0)
+    assert life.own_seen == 29 * MACHINES
+    assert np.allclose(life.own_total[0], changes.sum(axis=(0, 1))) and np.allclose(life.own_squares[0], (changes.astype(np.float64) ** 2).sum(axis=(0, 1)))
