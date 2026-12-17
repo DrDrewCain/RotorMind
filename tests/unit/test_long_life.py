@@ -410,8 +410,8 @@ def test_the_untrained_copy_refits_and_trains_its_readouts_on_the_very_moments_t
             mine, theirs = refit_draw(watched, start, now), refit_draw(untrained, start, now)
             assert len(mine) > 0 and np.array_equal(mine, theirs)
     for second in (20, 37, SECONDS - 1):
-        mine, theirs = net_batch(watched, second), net_batch(untrained, second)
-        assert mine is not None and theirs is not None and np.array_equal(mine, theirs)
+        batch, other = net_batch(watched, second), net_batch(untrained, second)
+        assert batch is not None and other is not None and np.array_equal(batch, other)
     assert np.array_equal(watched.readouts.steps, untrained.readouts.steps)
 
 
