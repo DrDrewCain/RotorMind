@@ -148,7 +148,7 @@ function hiddenJunctions(carEdges,scale){
       const p=segmentHit(g.a,g.b,h.a,h.b);
       if(!p)continue;
       seen.add(key);
-      found.push({node:"cut:"+key,x:p[0],z:p[1],edges:[a.edge,b.edge]});
+      found.push({node:"cut:"+key,x:p[0],z:p[1],edges:[a.edge,b.edge],level:level(a)});
     }
   }
   const degree=new Map();
@@ -163,9 +163,28 @@ function hiddenJunctions(carEdges,scale){
       const x=g.a[0]+dx*t,z=g.a[1]+dz*t,d=Math.hypot(x-end[0],z-end[1]);
       if(d<=(o.width??0)/2+DANGLE_M*scale&&(!best||d<best.d))best={d,x,z,o};
     }
-    if(best)found.push({node:"end:"+node,x:best.x,z:best.z,edges:[e.edge,best.o.edge]});
+    if(best)found.push({node:"end:"+node,x:best.x,z:best.z,edges:[e.edge,best.o.edge],level:level(e)});
   }
   return found;
+}
+
+function mergeBoxes(spots,room){
+  const near=bucketIndex(spots,p=>[p.x,p.z]),parent=spots.map((_,i)=>i),widest=Math.max(0,...spots.map(p=>p.r))+room;
+  const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+  spots.forEach((p,i)=>{
+    for(const k of near(p.x,p.z,p.r+widest)){
+      const q=spots[k];
+      if(k!==i&&Math.hypot(q.x-p.x,q.z-p.z)<p.r+q.r+room&&[...p.levels].some(l=>q.levels.has(l)))parent[find(k)]=find(i);
+    }
+  });
+  const key=new Map(),members=new Map();
+  spots.forEach((p,i)=>{
+    const root=spots[find(i)].node;
+    key.set(p.node,root);
+    if(!members.has(root))members.set(root,[]);
+    members.get(root).push(p.node);
+  });
+  return {key,members};
 }
 
 function layTracks(ways,rails,scale){
@@ -405,6 +424,23 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
   const junction=node=>(carDegree.get(node)??0)>=3;
   const crowdOf=()=>[...walkers.filter(w=>w.way).map(w=>({x:w.pose.x,z:w.pose.z,r:WALKER_M*scale,road:LIFE_CLASSES.car.has(w.way.edge.class)})),...guests.map(g=>({x:g.x,z:g.z,r:GUEST_M*scale,road:true}))];
   const box=node=>{const signal=signalAt.get(node);return Math.max(JUNCTION_M*scale,signal?signal.width/2+STOP_M*scale:0);};
+  const levelsAt=new Map(),bearingsAt=new Map();
+  for(const e of carEdges)for(const [n,atStart] of [[e.from,true],[e.to,false]]){
+    if(!levelsAt.has(n)){levelsAt.set(n,new Set());bearingsAt.set(n,[]);}
+    levelsAt.get(n).add(levelOf(e));bearingsAt.get(n).push([e.edge,bearingFrom(e.points,atStart)]);
+  }
+  const merged=mergeBoxes([
+    ...[...carDegree.keys()].filter(junction).map(n=>({node:n,x:graph.nodes[n].x,z:graph.nodes[n].z,r:box(n),levels:levelsAt.get(n)})),
+    ...cuts.map(c=>({node:c.node,x:c.x,z:c.z,r:JUNCTION_M*scale,levels:new Set([c.level])}))
+  ],cars.length?(Math.min(...cars.map(c=>c[2]))+GAP_M)*scale:0);
+  const keyOf=node=>merged.key.get(node)??node;
+  const within=way=>(merged.members.get(keyOf(way.to))?.length??0)>1;
+  const gateAt=new Map(signalAt);
+  for(const list of merged.members.values()){
+    const lead=list.map(n=>signalAt.get(n)).find(Boolean);
+    if(!lead||list.length<2)continue;
+    for(const n of list)if(bearingsAt.has(n))gateAt.set(n,{...lead,node:n,groups:new Map(bearingsAt.get(n).map(([id,b])=>[id,axisGap(b,lead.axis)<Math.PI/4?0:1]))});
+  }
   const insideCar=(c,x,z,r)=>{
     const dx=x-c.pose.x,dz=z-c.pose.z,cs=Math.cos(c.pose.yaw),sn=Math.sin(c.pose.yaw);
     return Math.abs(dx*cs+dz*sn)<=c.length/2+r&&Math.abs(-dx*sn+dz*cs)<=c.half+r;
@@ -458,7 +494,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     const reach=PLAN_M*scale+car.length;
     let span=car.way.length-car.s,last=car.way;
     for(const w of car.plan){span+=w.length;last=w;}
-    while(span<reach&&car.plan.length<PLAN_MAX){
+    while((span<reach||within(last))&&car.plan.length<PLAN_MAX){
       const next=chooseNext(roads.out,last);
       if(!next)break;
       car.plan.push(next);span+=next.length;last=next;
@@ -501,10 +537,11 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     const lines=[],path=pathOf(car);
     let passed=-Infinity;
     for(const {way,start} of path){
-      const signal=signalAt.get(way.to);
+      if(keyOf(way.from)===keyOf(way.to)){passed=start+way.length;continue;}
+      const signal=gateAt.get(way.to);
       if(!signal)continue;
       const node=start+way.length,reach=SIGNAL_REACH_M*scale;
-      let line=node-(signal.width/2+STOP_M*scale);
+      let line=node-(signalAt.has(way.to)?signal.width/2+STOP_M*scale:box(way.to));
       for(const leg of path){
         for(const s of leg.way.walks){
           const d=leg.start+s-CROSS_HALF_M*scale;
@@ -605,7 +642,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     const anchors=[];
     for(const part of stretches.flatMap(z=>z.parts)){
       if(part.node===undefined||part.near<zone.near-1e-9)continue;
-      const holder=holders.get(part.node);
+      const holder=holders.get(keyOf(part.node));
       if(holder&&holder!==car)anchors.push(part.near);
     }
     for(const p of crowd){
@@ -649,12 +686,14 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
   };
   const claimAhead=(car,path,advance,stretches)=>{
     const ahead=[],opening=new Map();
-    for(const zone of stretches){const first=zone.parts.find(part=>part.node!==undefined);if(first)opening.set(first.node,zone.near);}
+    for(const zone of stretches){const first=zone.parts.find(part=>part.node!==undefined);if(first)opening.set(keyOf(first.node),zone.near);}
     for(const {way,start} of path){
-      for(const cut of way.cuts)ahead.push({node:cut.node,d:start+cut.s,r:JUNCTION_M*scale});
-      if(junction(way.to))ahead.push({node:way.to,d:start+way.length,r:box(way.to)});
+      for(const cut of way.cuts)ahead.push({node:keyOf(cut.node),d:start+cut.s,r:JUNCTION_M*scale});
+      if(junction(way.to))ahead.push({node:keyOf(way.to),d:start+way.length,r:box(way.to)});
     }
     ahead.sort((a,b)=>a.d-b.d);
+    const last=new Map();
+    for(const n of ahead)last.set(n.node,Math.max(last.get(n.node)??-Infinity,n.d+n.r));
     for(let i=0;i<ahead.length;i++){
       const first=ahead[i];
       if(first.d+car.length/2+first.r<0||car.claims.some(c=>c.node===first.node))continue;
@@ -665,7 +704,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
       for(const n of group){
         if(car.claims.some(c=>c.node===n.node))continue;
         holders.set(n.node,car);
-        car.claims.push({node:n.node,until:car.odo+n.d+car.length/2+n.r});
+        car.claims.push({node:n.node,until:car.odo+last.get(n.node)+car.length/2});
       }
     }
     return advance;
