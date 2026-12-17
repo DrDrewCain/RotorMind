@@ -718,6 +718,17 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     }
     return false;
   };
+  const sweepsLane=(car,lane,r,seconds)=>{
+    if(!car.way)return false;
+    const ahead=Math.min(CAR_SPEED_M*scale*seconds,Math.max(0,...car.claims.map(c=>c.until-car.odo))),reach=ahead+car.length+r;
+    if(!lane.some(([x,z])=>Math.abs(x-car.pose.x)<reach&&Math.abs(z-car.pose.z)<reach))return false;
+    const path=pathOf(car),pose={x:0,z:0,yaw:0},step=SAMPLE_M*scale/2;
+    for(let d=0;d<=ahead+1e-9;d+=step){
+      carPose(car,path,d,pose);
+      if(lane.some(([x,z])=>bodyGap(pose,car.length,car.half,x,z)<r))return true;
+    }
+    return false;
+  };
   const keepClear=(car,path,advance,lines,stretches,crowd)=>{
     const front=car.length/2;
     for(const zone of stretches){
@@ -1101,6 +1112,13 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
   function personAt(x,z,r){
     return walkers.some(w=>w.way&&Math.abs(w.pose.x-x)<r+WALKER_M*scale&&Math.abs(w.pose.z-z)<r+WALKER_M*scale&&Math.hypot(w.pose.x-x,w.pose.z-z)<r+WALKER_M*scale);
   }
+  function mayStep(node,lane,beyond,r,seconds,self){
+    if(!crossings.has(node)||!lane.length)return true;
+    if(fleet.some(car=>sweepsLane(car,lane,r,seconds)))return false;
+    const other=(x,z)=>guests.some(g=>g!==self&&Math.hypot(g.x-x,g.z-z)<r+GUEST_M*scale);
+    if(!lane.some(([x,z])=>other(x,z)))return true;
+    return beyond.every(([x,z])=>!other(x,z)&&!carAt(x,z,r)&&!personAt(x,z,r));
+  }
   function personNearer(x0,z0,x1,z1,r){
     const reach=r+(WALKER_M+SPARE_M)*scale;
     return walkers.some(w=>{
@@ -1133,7 +1151,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     signals,crossings,rails,cars:fleet,walkers,roads:roads.ways,paths:paths.ways,radius,
     get time(){return time;},
     mayCross,crossingWait,carsNear,clearFor,stopLines,cuts,
-    bodyAt:(x,z,r)=>carAt(x,z,r),personAt,personNearer,
+    bodyAt:(x,z,r)=>carAt(x,z,r),personAt,personNearer,mayStep,
     stations:access,
     waitingAt:id=>walkers.filter(w=>w.standing&&w.bound.access.id===id).length,
     board(id,room){

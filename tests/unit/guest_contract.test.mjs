@@ -85,7 +85,7 @@ for(const kind of ["rover","walker"]){
     assert.equal(JSON.stringify(trip(quiet)),plain);
     assert.equal(JSON.stringify(trip(make({steer:()=>{throw Error("no answer");},routes:()=>{throw Error("no answer");}}))),plain);
     assert.equal(JSON.stringify(trip(make({steer:()=>1.5,routes:()=>-1}))),plain);
-    const life={mayCross:(node,time)=>crossingOpen(net,node,time),crossingWait:()=>0,bodyAt:()=>false,personNearer:()=>false};
+    const life={mayCross:(node,time)=>crossingOpen(net,node,time),crossingWait:()=>0,bodyAt:()=>false,personNearer:()=>false,mayStep:()=>true};
     const street=extra=>{const fleet=streetFleet(net,()=>life,{home:streets.home,count:1,seed:1,source,...extra});return {guest:fleet.vehicles[0],step:dt=>fleet.step(dt)};};
     const heard={steer:0,routes:0},streetPlain=JSON.stringify(trip(street({})));
     assert.equal(JSON.stringify(trip(street({steer:()=>{heard.steer++;return null;},routes:()=>{heard.routes++;return null;}}))),streetPlain);
