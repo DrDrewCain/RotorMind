@@ -12,7 +12,7 @@ export const chargerKinds={
   mast:{name:"delivery_mast_charger",w:.92,d:.92,height:4.21,landing:4.202,bays:[0],supply:"lowMains",
     parts:[[0,0,.56,.56,1.03,false],[0,0,.2,.2,4,true],[0,0,.916,.916,4.202,true]]}
 };
-export const skids=.19;
+export const skids=.19,groundGap=.05;
 const coverReach=150,clearOfStart=4,cabinetsPerSite=3,airGap=.5;
 export const policy={reserve:12,rotateAt:34,fullAt:90,maxAway:1,every:.25};
 export const ASSUMPTIONS=Object.freeze({
@@ -290,6 +290,7 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
   const densityAt=y=>airDensity(temperature(),elevation+Math.max(0,metres(y)));
   const percentOf=joules=>100*joules/(capacity*batteryFactor(temperature()));
   const loadOf=i=>({payload:carried[i]});
+  const onGround=at=>at.y-space.height(at.x,at.z)<=groundGap;
   const docked=(i,pose)=>Boolean(holding.get(i)?.bay)&&gap(pose,holding.get(i).bay)<.02;
   const parked=(i,pose)=>Boolean(holding.get(i)?.spot)&&gap(pose,holding.get(i).spot)<.02;
   function highest(from,to){
@@ -522,7 +523,7 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
       const still=gap(at,from)<1e-9;
       if(docked(i,at)&&still)service(i,entry,dt);
       else if(parked(i,at)&&still)waiting[i]+=dt;
-      else spend(i,from,at,dt,options.payload?.[i]??0,windFor(i,at,options));
+      else if(!(still&&options.down?.[i]&&onGround(at)))spend(i,from,at,dt,options.payload?.[i]??0,windFor(i,at,options));
       if(entry?.done&&gap(at,entry.bay)>.6){entry.bay.holder=-1;holding.delete(i);}
       from.x=at.x;from.y=at.y;from.z=at.z;
     });
@@ -594,6 +595,15 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
     if(!(blowing>craft.windLimit))return null;
     return {wind:blowing,height,limit:craft.windLimit,reason:"too windy: "+blowing.toFixed(1)+" m/s at "+Math.round(height)+" m, above the "+craft.windLimit+" m/s the drone is rated for"};
   }
+  function descentCost(i,from,to){
+    const height=metres(from.y),payload=carried[i];
+    const seconds=metres(from.y-to.y)/limits.descent+limits.descent/(2*limits.speedUp)+limits.descent/(2*limits.braking);
+    return percentOf(Math.max(expectedPower(height,0,payload,0,-limits.descent),expectedPower(height,0,payload,0))*seconds);
+  }
+  function setsDown(i,from,to){
+    const above={x:to.x,y:from.y,z:to.z},across=to.x===from.x&&to.z===from.z?0:pathCost(from,[above],loadOf(i));
+    return charge[i]-across-descentCost(i,above,to)-returnCost(to,loadOf(i))<=policy.reserve;
+  }
   function margin(i,from,path,options){
     payloadOf(options);
     if(!bays.length||tooWindy(from,path))return -Infinity;
@@ -627,7 +637,7 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
   const cruisePower=flightPower(craft,{airspeed:{x:limits.cruise},density:airDensity(CALM.temperature,elevation)});
   const rangeMetres=capacity/cruisePower*limits.cruise;
   const recharging=i=>holding.has(i)&&!holding.get(i).done;
-  return {step,due,margin,tooWindy,held,request,release,recharging,snapshot,legCost,pathCost,expectedCost,returnCost,
+  return {step,due,margin,setsDown,tooWindy,held,request,release,recharging,snapshot,legCost,pathCost,expectedCost,returnCost,
     range:rangeMetres*perMetre,batteryWh:craft.batteryWh,whPerKm:craft.batteryWh/(rangeMetres/1000),
     windAt:(i,at)=>windFor(i,at,{}),weather:next=>{air=next;},get air(){return air;},
     charge:i=>charge[i],get used(){return [...used];},get chargers(){return chargers;}};

@@ -284,6 +284,48 @@ Property test: over 60 seeded scenarios, no drone that passes the margin runs ou
 - −20 to 40 °C;
 - both scales.
 
+## Waiting in the air, setting down, and running out
+
+A drone can be held in the air with nowhere to go: the planner has not found it a way yet, or the wind is above its rating. It pays hover power the whole time, so waiting eats the charge it needs to reach a charger.
+
+**What the fleet does.**
+- A drone is called back to charge when its charge falls to `returnCost` with what it carries plus the 12% reserve. Usually it then flies to its charger at once. A carrier waiting for the wind does the same, with its parcel aboard.
+- If it is called back but stands still in the air, because no way has been found yet, every energy tick (0.25 s) compares its charge, less the way down, less `returnCost` from the ground with what it carries, against the 12% reserve.
+- Before waiting would eat into the reserve, it sets down with its motors off. A drone on the ground with the set-down mark spends nothing while it stands still.
+- It sets down straight below if the ground there is clear. Clear means: street level, no building, tree, lamp, water or carriageway within 1.2 m, inside the outline, safe from the airspace's own rules, no other drone or claimed place within 1.3 m, and no person or ground machine the fleet is told of within 1.2 m. In the camp, ground is clear when it is flat and low in a ring of 1.2 m.
+- People: the fleet is told of nobody on the ground yet. The walkers live in the scene's traffic and the people layer, and neither reaches the fleet. The ordinary delivery has no rule for anyone below its winch either. So the check for people is in place but has nothing to check against until the scene passes its walkers and machines in. Stopping above a person on the way down is not built.
+- If the ground below is not clear, it takes the nearest clear place on rings of 1.2 m around it, out to 24 m. It flies there in a straight line at its height and then straight down, and only if every frame of that way is safe: a lamp post in the way rules that place out. The way across is priced as a leg, and counts against the reserve.
+- It does not start down while the way down crosses another drone's planned track. It tries again at the next energy tick.
+- The descent is its own straight move, not a planned route. It does not wait for the planner: if a search is running, the search is stopped and every other drone brakes, as for any new plan.
+- It keeps its charger, and its parcel and order if it has them. Once on the ground it flies to the charger when a way is found. It is on its way to charge the whole time, so its time on the ground counts as charging and the trip does not teach.
+- The status line, ahead of every other, says "D4 set down on the ground to save its battery: it goes to charge once its way is clear". It says "ground", not "pavement", because the city grid does not tell pavement from lawn.
+
+**At 0%.** A drone at 0% in the air sinks straight down where it is and stays there. A row in the log says it ran out. It is never sent anywhere again, not even to a charger, and it gets no charge. Tests fail on any such row.
+
+**How PX4 orders its battery failsafes** ([PX4 safety configuration](https://docs.px4.io/main/en/config/safety.html)). PX4 has three battery levels:
+- `BAT_LOW_THR` warns.
+- `BAT_CRIT_THR` starts the action set in `COM_LOW_BAT_ACT`.
+- `BAT_EMERGEN_THR` lands at once.
+
+With `COM_LOW_BAT_ACT` set to 3, it returns at the critical level and lands at the emergency level. It also has a failsafe that compares the flight time left with the time to return, using `RTL_TIME_FACTOR` and `RTL_TIME_MARGIN`. Once a battery failsafe starts, it is not cancelled. The default values were not read for this.
+
+**What we do differently.**
+- Our levels are not fixed percentages. The call back to charge is `returnCost` with the load aboard plus 12%, like PX4's time-to-return failsafe but in energy. The set-down level is the same comparison made from the ground, after the way down.
+- PX4 returns first and lands only at emergency. A drone of ours that waits in the air cannot return, because no route has been found. So it sets down early, while the way to the charger is still covered.
+- PX4 lands where it is at the emergency level. Ours sets down only on clear ground, and moves to the nearest clear place if the ground below is a road, water, a roof or near a body.
+- PX4 does not resume a mission once the failsafe starts. Ours waits on the ground with its motors off and flies to a charger once it can, keeping its parcel and its order.
+- We have nothing between the set-down and 0%. If a drone still reaches 0%, it sinks where it is.
+
+**Tests:** `tests/unit/battery.test.mjs`
+- A drone in the air with the search held and its charge falling goes straight down above the reserve, spends nothing on the ground, says so, and reaches a charger above the reserve once the search is free.
+- A drone above ground that is not clear, or above the place another drone is sent to, sets down on the nearest clear ground, above the reserve.
+- A drone low in the air with a lamp post between it and the nearest clear ground goes to clear ground it reaches without passing the post.
+- A drone above a person sets down at least 1.2 m from them.
+- A drone above a wide roof whose clear ground is about 24 units away still has its way to a charger and the reserve when it lands.
+- A drone whose search runs on and on does not wait for it: it goes straight down without stopping in the air.
+- A drone at 0% over a roof only goes down, even when told to charge.
+- A carrier waiting for the wind whose call back can fly does not set down: it reaches the charger with its parcel aboard.
+
 ## Charging
 
 | Charger | Supply | Time |
