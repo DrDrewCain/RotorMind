@@ -5,13 +5,15 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 
-from scripts.live_long import CHOOSING, CHOOSING_HOURS, CHOOSING_SCORED, CONFIRMING, EPISODES, KEPT, OPENS, RATES, RECORDINGS, UNTRAINED, hour_from
+from scripts.live_long import CHOOSING, CHOOSING_HOURS, CHOOSING_SCORED, CONFIRMING, EPISODES, KEPT, OPENS, RATES, RECORDINGS, UNTRAINED, hour_from, piece_record
 from src.world.life_readouts import LEARNERS
 from src.world.live_streams import SECONDS, episode_closed, episode_events, episode_stream
 from src.world.live_tuning import MOVING_STAGES
-from src.world.long_life import VERSIONS
+from src.world.long_life import VERSIONS, create_life, next_hour, save_life, watch
 from src.world.motion import load_motion
+from tests.unit.test_long_life import SMALL, hours
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -47,3 +49,15 @@ def test_an_hour_asks_only_valid_moving_moments_and_carries_the_signal_and_the_c
     column = motion.fields.index("crossing_signal")
     assert np.array_equal(hour.signal, np.stack([r[:SECONDS, column] > 0.5 for r in rows], axis=1))
     assert hour.closed is not None and np.array_equal(hour.closed, episode_closed(rows, motion.fields, SECONDS))
+
+
+def test_a_piece_record_logs_the_seconds_watched_and_the_frames_seen_in_every_city(tmp_path: Path) -> None:
+    life = create_life(SMALL, [3, 4], [3e-3, 1e-3], hours(0), torch.float64, torch.device("cpu"), store=torch.float64)
+    watch(life, hours(0), SMALL.seconds, budget=1e9)
+    next_hour(life, hours(1))
+    watch(life, hours(1), 10, budget=1e9)
+    save_life(life, tmp_path)
+    record = piece_record("A", ("x", "y"), [0, 50], life, 2.0, 0.5, tmp_path, torch.device("cpu"))
+    machines = life.pool.frames.shape[2]
+    assert record["to"] == [1, 10] and record["watched"] == SMALL.seconds - 40 and record["frames_seen"] == (SMALL.seconds + 10) * machines * 2
+    assert record["ms_per_watched_second"] == 100.0 and record["hour_loading_seconds"] == 0.5 and record["health"] == life.health[-1:]

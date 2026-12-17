@@ -64,6 +64,16 @@ def megabytes(count: int) -> float:
     return round(count / 1e6, 1)
 
 
+def piece_record(version: str, cities: tuple[str, ...], before: list[int], life: Life, taken: float, loading: float, place: Path,
+                 device: torch.device) -> dict[str, object]:
+    watched = (life.hour - before[0]) * life.config.seconds + life.second - before[1]
+    return {"version": version, "cities": list(cities), "from": before, "to": [life.hour, life.second], "watched": watched,
+            "frames_seen": life.seen * len(cities), "ms_per_watched_second": round(1000 * taken / max(watched, 1), 1),
+            "hour_loading_seconds": round(loading, 1), "max_resident_mb": megabytes(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),
+            "mps_driver_mb": megabytes(torch.mps.driver_allocated_memory()) if device.type == "mps" else 0.0,
+            "pool_mb": megabytes(pool_bytes(life.pool)), "state_mb": megabytes((place / "state.pt").stat().st_size), "health": life.health[-1:]}
+
+
 def run_step(folder: Path, version: str, starts: int, hours_total: int, budget: float, end_second: int = SECONDS) -> dict[str, object]:
     began, device, cities = time.monotonic(), device_now(), CHOOSING[:starts]
     place, hours = folder / "life" / "run" / version, Hours(RECORDINGS, cities)
@@ -75,12 +85,7 @@ def run_step(folder: Path, version: str, starts: int, hours_total: int, budget: 
         return create_life(config, list(range(1, starts + 1)), [RATES.get(version, 1e-4)] * starts, hours(0), torch.float32, device)
 
     life = advance_life(place, make, hours, (hours_total - 1, end_second), budget, torch.float32, device)
-    watched = (life.hour - before[0]) * SECONDS + life.second - before[1]
-    record = {"version": version, "cities": list(cities), "from": before, "to": [life.hour, life.second], "watched": watched,
-              "ms_per_watched_second": round(1000 * (time.monotonic() - began) / max(watched, 1), 1), "hour_loading_seconds": round(hours.loading, 1),
-              "max_resident_mb": megabytes(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),
-              "mps_driver_mb": megabytes(torch.mps.driver_allocated_memory()) if device.type == "mps" else 0.0,
-              "pool_mb": megabytes(pool_bytes(life.pool)), "state_mb": megabytes((place / "state.pt").stat().st_size), "health": life.health[-1:]}
+    record = piece_record(version, cities, before, life, time.monotonic() - began, hours.loading, place, device)
     place.mkdir(parents=True, exist_ok=True)
     with progress.open("a") as out:
         out.write(json.dumps(record) + "\n")
