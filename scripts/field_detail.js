@@ -1,6 +1,7 @@
 import {cityTraffic,onStreet,stepTraffic,signalLight,floorTraffic,stepFloor,floorFixtures,fieldRows,waterLoops,
   packagesFor} from "./flight.js";
 import {skyUniforms,SKY_COLOURS} from "./sky.js";
+import {gather} from "./ground_bodies.js";
 
 const glslColour=rgb=>"vec3("+rgb.map(v=>v.toFixed(3)).join(",")+")";
 const cssColour=(rgb,alpha)=>"rgba("+rgb.map(v=>Math.round(255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055))).join(",")+","+alpha+")";
@@ -510,7 +511,7 @@ export function actorMaterial(T,{basic=false,opacity=1,walk=null,lamps=false,lig
 }
 
 export function actorKit(T,assets){
-  const group=new T.Group(),updates=[],release=[],meshes=[],missing=[];
+  const group=new T.Group(),updates=[],release=[],meshes=[],missing=[],bodies=[];
   const transform=new T.Object3D(),color=new T.Color();
   group.name="Moving actors";
   function batch(label,model,count,material,{hidden=false,stride=false,far=false}={}){
@@ -567,12 +568,36 @@ export function actorKit(T,assets){
     group.removeFromParent();
     for(const fn of release)fn();
   }
-  return {group,updates,release,batch,paint,place,pose,summary,dispose,color};
+  return {group,updates,release,batch,paint,place,pose,summary,dispose,color,bodies};
 }
 
 function heading(route,distance,span){
   const a=onStreet(route,distance-span),b=onStreet(route,distance+span);
   return -Math.atan2(b.z-a.z,b.x-a.x);
+}
+
+function streetBodies(traffic){
+  const at={x:0,z:0,dx:1,dz:0,hidden:false};
+  return (x,z,reach,out)=>{
+    for(const walker of traffic.walkers){
+      onStreet(traffic.routes[walker.route],walker.distance,at);
+      if(!at.hidden)gather(out,x,z,reach,at.x,at.z);
+    }
+    for(const car of traffic.cars)for(const along of [-car.length/2,0,car.length/2]){
+      onStreet(traffic.routes[car.route],car.distance+along,at);
+      if(!at.hidden)gather(out,x,z,reach,at.x,at.z);
+    }
+  };
+}
+
+function moverBodies(movers,routeOf){
+  const at={x:0,z:0,dx:1,dz:0,hidden:false};
+  return (x,z,reach,out)=>{
+    for(const mover of movers){
+      onStreet(routeOf(mover),mover.distance,at);
+      gather(out,x,z,reach,at.x,at.z);
+    }
+  };
 }
 
 function substeps(dt,step){
@@ -627,6 +652,7 @@ function streetLife(T,kit,site,random,parcels,clock){
   });
   if(lamps){lamps.instanceColor.needsUpdate=true;lamps.instanceMatrix.needsUpdate=true;}
   const p={x:0,z:0,dx:1,dz:0,hidden:false};
+  kit.bodies.push(streetBodies(traffic));
   kit.updates.push((time,dt)=>{
     if(lamps)lamps.visible=skyUniforms.skyNight.value>.12;
     substeps(dt,step=>stepTraffic(traffic,time,step));
@@ -897,6 +923,7 @@ function farmWork(T,kit,site,random,parcels){
   const tractors=fieldRows(site,random,parcels);
   const mesh=kit.batch("Tractors","field_tractor",tractors.length,actorMaterial(T));
   if(!mesh)return;
+  kit.bodies.push(moverBodies(tractors,tractor=>tractor.route));
   kit.updates.push((time,dt)=>{
     tractors.forEach((t,i)=>{
       t.distance+=t.speed*dt;
@@ -971,7 +998,8 @@ function motion(kit,clock,extra=()=>{}){
     clock.value+=dt;
     for(const update of kit.updates)update(clock.value,dt);
   }
-  return {tick,summary:kit.summary,dispose:()=>{kit.dispose();extra();}};
+  const bodies=(x,z,reach,out)=>{for(const lister of kit.bodies)lister(x,z,reach,out);};
+  return {tick,summary:kit.summary,bodies,dispose:()=>{kit.dispose();extra();}};
 }
 
 export function fieldMotion(T,root,site,assets,random,parcelRandom){
@@ -1003,6 +1031,7 @@ export function floorMotion(T,root,site,assets,random,parcelRandom){
   const clock={value:0},kit=actorKit(T,assets);
   const parcels=packagesFor(site,parcelRandom);
   const traffic=floorTraffic(site,random,parcels);
+  kit.bodies.push(moverBodies(traffic.movers,mover=>traffic.routes[mover.route]));
   const groups=new Map();
   traffic.movers.forEach(mover=>{
     if(!groups.has(mover.kind))groups.set(mover.kind,[]);
