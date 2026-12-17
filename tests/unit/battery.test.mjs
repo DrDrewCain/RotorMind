@@ -6,11 +6,12 @@ import * as energyModel from "../../scripts/energy.js";
 import {placeDeliveryPoints} from "../../scripts/delivery.js";
 import {openGround} from "../../scripts/city_layer.js";
 import * as LW from "../../scripts/living_world.js";
-import {trappedGroup,tokyo} from "./rest_groups.mjs";
+import {droneLimits} from "../../scripts/drone_limits.js";
+import {trappedGroup,tokyo,chicago,bayAt439,bayAt1942} from "./rest_groups.mjs";
 
 const {placeChargers,createEnergy,policy,hoverAllowance}=energyModel;
 const floor=policy.reserve-hoverAllowance;
-const {expedition,airspace,packagesFor,createFleet,SETTLE_EFFORT,SET_DOWN,straightTrack,clearGround,regions}=flight;
+const {expedition,airspace,packagesFor,createFleet,SETTLE_EFFORT,SET_DOWN,STAND_BY_S,straightTrack,clearGround,regions}=flight;
 const manifest=JSON.parse(readFileSync(new URL("../../assets/models/manifest.json",import.meta.url)));
 const frame=1/60;
 
@@ -388,4 +389,141 @@ test("the page draws water, roads and trails at generated sites with biomeGround
   assert.match(source,/const ground=biomeGround\(site\.kind,site\.biome,x,z\);\s*if\(ground==="water"\)continue;\s*const bare=ground==="road"\|\|ground==="trail";/);
   assert.match(source,/\[\[KERB,"#d9d3c6"\]/);
   assert.doesNotMatch(source,/riverX|islands\.some|Math\.abs\(x\)<1\.9/);
+});
+
+function bayScene(scene,called,{looks,effort=null,calm=false,seconds,sendRest=true,levelOf=null}){
+  const site=chicago(3),space=airspace(site,packagesFor(site,LW.rng(LW.hash(site.seed,"parcels"))));
+  const poses=scene.map(({at:[x,y,z]})=>({x,y,z,yaw:0})),rows=[],lines=[];
+  const probe=createEnergy(space,scene.length,{});
+  const levels=scene.map((_,i)=>called.includes(i)?levelOf?.(probe,poses[i])??probe.returnCost(poses[i],{payload:0})+policy.reserve:90);
+  const energy=createEnergy(space,scene.length,{levels}),flown=calm?Object.create(energy,{setsDown:{value:()=>false}}):energy;
+  let ticks=0,n=0;
+  const fleet=createFleet(space,poses,row=>rows.push({...row,frame:n}),(title,line)=>lines.push(line),{energy:flown,timer:()=>ticks+=12/looks,sliceMs:12,...(effort?{settleEffort:()=>effort}:{})});
+  if(sendRest)scene.forEach(({to},i)=>{if(!called.includes(i))assert.equal(fleet.sendTo([i],to[0],to[2],"T"+(i+1)),null);});
+  const target=rows.find(row=>row.event==="dispatch"&&row.drone===1)?.to;
+  const onGround=i=>poses[i].y-space.height(poses[i].x,poses[i].z)<=.05;
+  const lifts=scene.map(()=>[]),touches=scene.map(()=>[]),emptyInAir=[],charging=scene.map(()=>null);
+  let was=scene.map((_,i)=>onGround(i)),arrived=null;
+  const run=more=>{
+    for(const last=n+more*60;n<last;n++){
+      fleet.tick(frame);
+      poses.forEach((_,i)=>{
+        const down=onGround(i);
+        if(was[i]&&!down)lifts[i].push(n*frame);
+        if(!was[i]&&down)touches[i].push(n*frame);
+        was[i]=down;
+        if(!down&&!(energy.charge(i)>0)&&!emptyInAir.includes("D"+(i+1)))emptyInAir.push("D"+(i+1));
+      });
+      if(n%60===0)energy.snapshot(poses).drones.forEach((what,i)=>{if(what==="charging")charging[i]??=n*frame;});
+      if(arrived===null&&target&&Math.hypot(poses[0].x-target[0],poses[0].y-target[1],poses[0].z-target[2])<.05)arrived=n*frame;
+    }
+  };
+  run(seconds);
+  const downs=()=>scene.map((_,i)=>rows.filter(row=>row.event==="setDown"&&row.drone===i+1).map(row=>row.frame*frame));
+  return {rows,lines,fleet,energy,poses,downs:downs(),lifts,touches,emptyInAir,charging,get arrived(){return arrived;},run,onGround};
+}
+
+function unsettled(run,called){
+  const states=run.energy.snapshot(run.poses).drones;
+  return called.filter(i=>run.charging[i]===null&&states[i]!=="queued"&&!run.rows.some(row=>row.event==="staysDown"&&row.drone===i+1)).map(i=>"D"+(i+1));
+}
+
+for(const looks of [1,2,6]){
+  test("Chicago seed 3 at 1942 s, D2, D4 and D6 called back together and the rest sent to their places, "+looks+" look"+(looks>1?"s":"")+" a frame: a drone sets down at most once for each way it is given, each reaches its charger or its queue there, nobody is at 0% in the air, and D1 arrives within a fifth of the time it needs when nobody sets down",()=>{
+    const called=[1,3,5],calm=bayScene(bayAt1942,called,{looks,calm:true,seconds:400});
+    const run=bayScene(bayAt1942,called,{looks,seconds:400});
+    assert.deepEqual(called.flatMap(i=>run.downs[i].slice(1).filter((t,k)=>!run.lifts[i].some(lift=>lift>run.downs[i][k]&&lift<t)).map(t=>"D"+(i+1)+" set down again at "+t.toFixed(1)+" s without having left the ground")),[]);
+    assert.deepEqual(run.emptyInAir,[]);
+    assert.deepEqual(unsettled(run,called),[],"never reached a charger and never said it stays down");
+    assert.ok(calm.arrived!==null,"D1 never arrived when nobody set down");
+    assert.ok(run.arrived!==null&&run.arrived<=1.2*calm.arrived,"D1 arrived at "+run.arrived+" s, against "+calm.arrived.toFixed(1)+" s when nobody set down");
+  });
+}
+
+for(const [name,scene,i,lookCounts] of [["439 s",bayAt439,2,[1]],["1942 s",bayAt1942,0,[1,2]],["1942 s",bayAt1942,1,[1,2,6]]]){
+  for(const looks of lookCounts){
+    test("Chicago seed 3 at "+name+", D"+(i+1)+" alone called back with no way found at all, "+looks+" look"+(looks>1?"s":"")+" a frame: once it has set down it never lifts off",()=>{
+      const run=bayScene(scene,[i],{looks,effort:{each:0,all:0},seconds:120,sendRest:false});
+      assert.equal(run.downs[i].length,1,"D"+(i+1)+" set down "+run.downs[i].length+" times");
+      assert.deepEqual(run.lifts[i].filter(t=>t>(run.downs[i][0]??Infinity)).map(t=>"lifted off at "+t.toFixed(1)+" s"),[]);
+      assert.deepEqual(run.emptyInAir,[]);
+    });
+  }
+}
+
+test("a drone on the ground whose way is not found asks for it 10 s after landing, then after 20, 40 and 80 s, and every 80 s after that",()=>{
+  const run=bayScene(bayAt439,[2],{looks:1,effort:{each:0,all:0},seconds:400,sendRest:false});
+  assert.equal(run.downs[2].length,1,"D3 set down "+run.downs[2].length+" times");
+  const asks=run.rows.filter(row=>row.event==="waitsOnGround"&&row.drone===3).map(row=>row.frame*frame);
+  const gaps=[run.touches[2][0],...asks].slice(0,6).map((t,k,times)=>k?Math.round(t-times[k-1]):null).slice(1);
+  assert.deepEqual(gaps,[STAND_BY_S,2*STAND_BY_S,4*STAND_BY_S,8*STAND_BY_S,8*STAND_BY_S]);
+});
+
+test("a drone on the ground whose way needs more than the planning limit asks with twice the limit each time and leaves the ground at the ask that finds it",()=>{
+  const run=bayScene(bayAt439,[2],{looks:1,effort:{each:1e5,all:1.5e5},seconds:400,sendRest:false});
+  assert.equal(run.downs[2].length,1,"D3 set down "+run.downs[2].length+" times");
+  const asks=run.rows.filter(row=>row.event==="waitsOnGround"&&row.drone===3).map(row=>row.frame*frame);
+  assert.ok(run.charging[2]!==null,"D3 never reached its charger after "+asks.length+" asks");
+  assert.deepEqual(run.lifts[2].filter(t=>t>run.touches[2][0]).map(t=>asks.some(ask=>ask<=t&&t-ask<10)?null:"lifted off at "+t.toFixed(1)+" s, not at an ask").filter(Boolean),[]);
+  assert.ok(asks.length>1,"its way was found at its first ask, so this scene does not need a wider limit");
+});
+
+test("a drone that sets down with less charge than its way to a charger costs stays on the ground, says so, gives its bay back, and no command lifts it",()=>{
+  const run=bayScene(bayAt439,[2],{looks:6,effort:{each:0,all:0},seconds:120,sendRest:false,levelOf:(probe,at)=>probe.returnCost(at,{payload:0})/2});
+  assert.equal(run.downs[2].length,1,"D3 set down "+run.downs[2].length+" times");
+  assert.ok(run.rows.some(row=>row.event==="staysDown"&&row.drone===3),"no row says it stays down");
+  assert.equal(run.energy.recharging(2),false,"it still holds a bay");
+  assert.equal(run.fleet.send("D3 home"),"Nothing was changed: D3 stays on the ground: not enough charge to reach a charger.");
+  run.fleet.status();
+  assert.equal(run.lines.at(-1)?.split(" · ")[0],"D3 stays on the ground: not enough charge to reach a charger");
+  for(const command of ["all home","all back to survey","everyone go recharge"]){
+    run.fleet.send(command);
+    run.run(30);
+  }
+  assert.deepEqual(run.lifts[2].filter(t=>t>run.downs[2][0]).map(t=>"lifted off at "+t.toFixed(1)+" s"),[]);
+  assert.equal(run.energy.recharging(2),false,"it holds a bay after the commands");
+  assert.deepEqual(run.emptyInAir,[]);
+});
+
+test("a drone on the ground asking for its way leaves the drones standing by in the air on their stand-by: once the search is free they reach their places",()=>{
+  const low=4,{poses,rows,run,release,aloft}=heldSearch(trappedGroup,low);
+  const landed=()=>rows.some(row=>row.event==="setDown"&&row.drone===low+1)&&!aloft(low);
+  assert.ok(run(600,landed),"D"+(low+1)+" never came down");
+  run(STAND_BY_S+5,()=>false);
+  release();
+  const sent=trappedGroup.map(({to},i)=>to&&i!==low?i:null).filter(i=>i!==null);
+  const target=i=>rows.findLast(row=>row.event==="dispatch"&&row.drone===i+1).to;
+  const there=i=>Math.hypot(poses[i].x-target(i)[0],poses[i].y-target(i)[1],poses[i].z-target(i)[2])<.05;
+  assert.ok(run(300,()=>sent.every(there)),"not at their places 300 s after the search was freed: "+sent.filter(i=>!there(i)).map(i=>"D"+(i+1)).join(", "));
+});
+
+test("the Flight Record words a set-down, a wait on the ground, a drone that stays down and one that ran out of charge",async()=>{
+  const {describeEvent}=await import("../../scripts/lab_controls.js");
+  assert.equal(describeEvent({event:"setDown",drone:2,charge:11,at:[1,.87,2]}),"D2 at 11%, setting down to save charge while it waits for its way to the charger");
+  assert.equal(describeEvent({event:"waitsOnGround",drone:2,again:20}),"D2 waits on the ground for its way to the charger · it asks again in 20 s");
+  assert.equal(describeEvent({event:"staysDown",drone:3,charge:6}),"D3 at 6%"+flight.STAYS_DOWN);
+  assert.equal(describeEvent({event:"empty",drone:4,at:[1,.87,2]}),"D4 ran out of charge and came down where it was");
+});
+
+test("a drone in Chicago seed 3 called back to charge at 0.5% that runs out of charge while it climbs away brakes within its limits, then comes down and stays down",()=>{
+  const site=chicago(3),space=airspace(site,packagesFor(site,LW.rng(LW.hash(site.seed,"parcels")))),perMetre=site.city.scale;
+  const poses=bayAt439.map(({at:[x,y,z]})=>({x,y,z,yaw:0})),rows=[];
+  const energy=createEnergy(space,poses.length,{levels:poses.map((_,i)=>i===0?.5:90)});
+  let n=0,ticks=0;
+  const fleet=createFleet(space,poses,row=>rows.push({...row,frame:n}),()=>{},{energy,timer:()=>ticks+=2,sliceMs:12});
+  const speeds=[];
+  let last={...poses[0]};
+  for(;n<90*60;n++){
+    fleet.tick(frame);
+    const p=poses[0];
+    speeds.push({flat:[(p.x-last.x)/perMetre/frame,(p.z-last.z)/perMetre/frame],up:(p.y-last.y)/perMetre/frame});
+    last={...p};
+  }
+  const at=rows.find(row=>row.event==="empty"&&row.drone===1)?.frame;
+  assert.ok(at!==undefined,"D1 never ran out of charge");
+  const after=speeds.slice(at-1),change=(k,s)=>({flat:Math.hypot(s.flat[0]-after[k].flat[0],s.flat[1]-after[k].flat[1])/frame,up:Math.abs(s.up-after[k].up)/frame});
+  const steps=after.slice(1).map((s,k)=>change(k,s));
+  assert.ok(Math.max(...steps.map(s=>s.flat))<=droneLimits.braking+.02,"D1 stopped across at "+Math.max(...steps.map(s=>s.flat)).toFixed(1)+" m/s²");
+  assert.ok(Math.max(...steps.map(s=>s.up))<=droneLimits.liftBraking+.02,"D1 stopped its climb at "+Math.max(...steps.map(s=>s.up)).toFixed(1)+" m/s²");
+  assert.ok(poses[0].y-space.height(poses[0].x,poses[0].z)<=.05,"D1 is still in the air");
 });
