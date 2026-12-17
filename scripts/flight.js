@@ -1,7 +1,8 @@
 import {bidRow,chooseVehicle,onTime,wattHours} from "./dispatch.js";
 import {hoverOver} from "./delivery.js";
 import {droneLimits} from "./drone_limits.js";
-import {policy} from "./energy.js";
+import {policy,groundGap} from "./energy.js";
+import {openGround} from "./city_layer.js";
 export const parcels = [
   ["red",0xe13a39,45], ["blue",0x2471ef,114], ["green",0x27bc78,153],
   ["yellow",0xf9bf20,198], ["purple",0x9041de,135], ["orange",0xff7325,90]
@@ -1519,6 +1520,38 @@ function* withinEffort(steps,limit){
   }catch(error){return {reason:error.message};}
 }
 
+function straightTrack(from,to,{speed,speedUp,braking},yaw){
+  const length=Math.hypot(to.x-from.x,to.y-from.y,to.z-from.z);
+  if(!(length>0))return stillTrack({...from,yaw});
+  const peak=Math.min(speed,Math.sqrt(2*length*speedUp*braking/(speedUp+braking)));
+  const rising=peak/speedUp,falling=peak/braking,total=rising+falling+(length-peak*peak/(2*speedUp)-peak*peak/(2*braking))/peak;
+  const end=Math.ceil(total/flightStep),data=new Float64Array((end+1)*stride);
+  for(let n=0;n<=end;n++){
+    const t=Math.min(n*flightStep,total),left=total-t;
+    const [along,speedNow]=t<rising?[speedUp*t*t/2,speedUp*t]:left<falling?[length-braking*left*left/2,braking*left]:[peak*peak/(2*speedUp)+peak*(t-rising),peak];
+    const k=along/length,v=speedNow/length;
+    data.set([from.x+(to.x-from.x)*k,from.y+(to.y-from.y)*k,from.z+(to.z-from.z)*k,(to.x-from.x)*v,(to.y-from.y)*v,(to.z-from.z)*v,yaw],n*stride);
+  }
+  return {data,top:-1,end};
+}
+
+function joined(first,second){
+  const data=new Float64Array((first.end+second.end+1)*stride);
+  data.set(first.data.subarray(0,(first.end+1)*stride));
+  data.set(second.data.subarray(stride,(second.end+1)*stride),(first.end+1)*stride);
+  return {data,top:-1,end:first.end+second.end};
+}
+
+function stretched(data,frames){
+  const have=Math.min(data.length/stride,frames+1),out=new Float64Array((frames+1)*stride);
+  out.set(data.subarray(0,have*stride));
+  for(let n=have;n<=frames;n++){
+    out.set(data.subarray((have-1)*stride,have*stride),n*stride);
+    out.fill(0,n*stride+3,n*stride+6);
+  }
+  return out;
+}
+
 function heldFor(track,frames){
   if(!frames)return track;
   const data=new Float64Array((track.end+1+frames)*stride);
@@ -1577,6 +1610,7 @@ export function placeGoesFirst(doneAndGone,holders){
 }
 
 export const SETTLE_EFFORT=Object.freeze({each:8e6,all:12e6});
+export const SET_DOWN=" set down on the ground to save its battery: it goes to charge once its way is clear";
 export const STAND_BY="it waits while the drones around it go first, and plans again once they have moved off",STAND_BY_S=10;
 
 function stoppingFrames(motion){
@@ -1700,7 +1734,7 @@ function flightPhase({tracks},index){
   return phase;
 }
 
-export function createFleet(space,poses,record,report,{energy=null,ledger=null,air=()=>null,sliceMs=sliceTime,timer=now,settleEffort=()=>SETTLE_EFFORT}={}){
+export function createFleet(space,poses,record,report,{energy=null,ledger=null,air=()=>null,sliceMs=sliceTime,timer=now,settleEffort=()=>SETTLE_EFFORT,bodies=()=>[]}={}){
   const count=poses.length;
   const pins=new Map(),errands=new Map(),asked=new Map(),dropped=[];
   let orders=0,clock=0,heard=null;
@@ -1712,7 +1746,8 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   }
   let slots=null,spentAt=null,waiting=[],stalled=false,surveyStalled=false;
   const pinGap=1.3,standReach=[3,4.5,6,8],clickHold=6;
-  const freed=new Set(),sentDuringStop=new Set(),windbound=new Set(),chargerOf=new Map(),said=new Map();
+  const freed=new Set(),sentDuringStop=new Set(),windbound=new Set(),chargerOf=new Map(),said=new Map(),grounded=new Map(),empty=new Set(),clearNear=new Map(),clearRings=20;
+  let sinceBattery=0;
   const homes=poses.map(({x,y,z})=>({x,y,z}));
   const velocities=poses.map(()=>({x:0,y:0,z:0}));
   const checks=new Set();
@@ -2118,9 +2153,13 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     return job?.carrying?job.payload:0;
   }
   function energize(dt){
-    energy.step(poses,dt,{payload:poses.map((_,i)=>aboard(i)),air:air()});
+    energy.step(poses,dt,{payload:poses.map((_,i)=>aboard(i)),air:air(),down:poses.map((_,i)=>grounded.has(i)||empty.has(i))});
+    for(const i of poses.keys())if(!empty.has(i)&&aloft(i)&&!(energy.charge(i)>0))sink(i);
+    sinceBattery+=dt;
+    if(sinceBattery>=policy.every){sinceBattery=0;tendBattery();}
     if(state.kind==="scan")return;
-    const {leave,back,moves,checked}=energy.due(poses,dt,i=>errands.has(i));
+    const due=energy.due(poses,dt,i=>errands.has(i)),{back,checked}=due,[leave,moves]=[due.leave,due.moves].map(entries=>entries.filter(({index})=>!empty.has(index)));
+    for(const {index} of [...due.leave,...due.moves])if(empty.has(index))energy.release(index);
     for(const {index,bay,charger} of [...leave,...moves]){pins.set(index,bay);chargerOf.set(index,charger);}
     for(const index of back){pins.delete(index);asked.delete(index);}
     const backToWork=back.filter(index=>errands.has(index));
@@ -2135,6 +2174,113 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     for(const index of back)log("charged",{drone:index+1,charge:Math.round(energy.charge(index)),...(windbound.has(index)?{waiting:errands.get(index).label}:{})});
     const taken=checked?[...waiting].filter(job=>assignErrand(job)).length:0,windChanged=checked&&tendWindbound();
     if(leave.length||moves.length||taken||backToWork.length||back.length&&state.kind==="station"||checked&&stalled||windChanged)retask();
+  }
+  function tendBattery(){
+    for(const [i,down] of grounded){
+      if(down.landed&&aloft(i))grounded.delete(i);
+      else if(!down.landed&&!aloft(i))landed(i,down);
+    }
+    for(const i of poses.keys()){
+      if(empty.has(i)||!aloft(i)||!standsStill(i))continue;
+      const down=grounded.get(i);
+      if(down){goDown(i,down.place);continue;}
+      if(!waitsToCharge(i))continue;
+      const place=groundBelow(i)??nearestClear(i);
+      if(place&&energy.setsDown(i,here(i),place)&&goDown(i,place))groundToSave(i,place);
+    }
+  }
+  function nearestClear(i){
+    const {x,y,z}=poses[i],kept=clearNear.get(i);
+    if(kept?.x===x&&kept.y===y&&kept.z===z)return kept.place;
+    const taken=takenBesides(i),rings=Array.from({length:clearRings},(_,ring)=>ring+1);
+    const place=rings.flatMap(ring=>Array.from({length:8*ring},(_,k)=>{
+      const turn=2*Math.PI*k/(8*ring),px=x+ring*separation.across*Math.cos(turn),pz=z+ring*separation.across*Math.sin(turn);
+      return {x:px,y:space.height(px,pz)+.02,z:pz};
+    })).find(spot=>clearGround(spot)&&!crowds(spot,taken)&&safeTrack(downTrack(i,spot)))??null;
+    clearNear.set(i,{x,y,z,place});
+    return place;
+  }
+  function takenBesides(i){
+    return poses.filter((_,k)=>k!==i).concat([...pins].filter(([k])=>k!==i).map(([,point])=>point));
+  }
+  function safeTrack({data,end}){
+    for(let n=0;n<=end;n++)if(!space.safe(data[n*stride],data[n*stride+1],data[n*stride+2]))return false;
+    return true;
+  }
+  function aloft(i){
+    return poses[i].y-space.height(poses[i].x,poses[i].z)>groundGap;
+  }
+  function standsStill(i){
+    const v=velocities[i];
+    return !v.x&&!v.y&&!v.z&&!errands.get(i)?.winch;
+  }
+  function waitsToCharge(i){
+    return energy.recharging(i)&&pinOpen(i);
+  }
+  function groundBelow(i){
+    const {x,z}=poses[i],place={x,y:space.height(x,z)+.02,z};
+    return clearGround(place)&&!crowds(place,takenBesides(i))?place:null;
+  }
+  function clearGround({x,y,z}){
+    const ground=space.height(x,z);
+    if(!(ground<1)||!space.safe(x,y,z)||bodies().some(body=>Math.hypot(body.x-x,body.z-z)<separation.across))return false;
+    if(space.site.city)return Boolean(openGround(space.site.city,space.site.city.world,[x,z],separation.across,0));
+    return Array.from({length:8},(_,k)=>[x+separation.across*Math.cos(k*Math.PI/4),z+separation.across*Math.sin(k*Math.PI/4)])
+      .every(([px,pz])=>space.height(px,pz)===ground&&space.safe(px,y,pz));
+  }
+  function downTrack(i,place){
+    const from=here(i),yaw=poses[i].yaw??0,above={x:place.x,y:from.y,z:place.z};
+    const down=straightTrack(above,place,{speed:motion.descent,speedUp:motion.liftUp,braking:motion.liftBraking},yaw);
+    if(place.x===from.x&&place.z===from.z)return down;
+    return joined(straightTrack(from,above,{speed:motion.cruise,speedUp:motion.speedUp,braking:motion.braking},yaw),down);
+  }
+  function goDown(i,place,forced=false){
+    const track=downTrack(i,place);
+    if(state.kind!=="transit"){
+      const tracks=poses.map((p,k)=>k===i?track:stillTrack({...p,yaw:p.yaw??0}));
+      if(!forced&&conflictAt(track,tracks.filter((_,k)=>k!==i))>=0)return false;
+      state={kind:"transit",plan:{tracks,end:track.end,adaptation:null},points:poses.map((_,k)=>k===i?place:here(k)),clock:0,purpose:"energy",held:state};
+      return true;
+    }
+    const index=frameAt(state.clock);
+    if(state.pending||state.next)return downWhileSearching(i,place,track,index,forced);
+    const down=heldFor(track,index);
+    if(!forced&&conflictAt(down,state.plan.tracks.filter((_,k)=>k!==i))>=0)return false;
+    state.plan.tracks[i]=down;state.plan.end=Math.max(state.plan.end,down.end);state.points[i]=place;
+    return true;
+  }
+  function downWhileSearching(i,place,track,index,forced){
+    const stopping=stoppingPrefix(space,{tracks:state.plan.tracks,index}),frames=Math.max(stopping.frames,track.end);
+    const prefix=stopping.prefix.map((data,k)=>stretched(k===i?track.data:data,frames));
+    const others=prefix.filter((_,k)=>k!==i).map(data=>({data,top:-1,end:frames}));
+    if(!forced&&conflictAt({data:prefix[i],top:-1,end:frames},others)>=0)return false;
+    const {label,announce}=state.pending??{label:null,announce:false};
+    state.pending?.steps.return();
+    state.next=null;state.points[i]=place;
+    settle(prefix,frames,label,announce);
+    state.clock-=index*flightStep;
+    return true;
+  }
+  function groundToSave(i,place){
+    grounded.set(i,{place,landed:false,bay:energy.recharging(i)?pins.get(i):null});
+    pins.set(i,place);
+    log("setDown",{drone:i+1,charge:Math.round(energy.charge(i)),at:xyz(place)});
+  }
+  function landed(i,down){
+    down.landed=true;
+    if(down.bay){pins.set(i,down.bay);retask();return;}
+    const leave=energy.request(i,poses[i]);
+    if(!leave)return;
+    pins.set(i,leave.bay);chargerOf.set(i,leave.charger);
+    log("charge",{drone:i+1,charge:Math.round(leave.charge),charger:leave.charger,covering:null,queued:leave.queued,setDown:true});
+    retask();
+  }
+  function sink(i){
+    const place={x:poses[i].x,y:space.height(poses[i].x,poses[i].z)+.02,z:poses[i].z};
+    empty.add(i);
+    goDown(i,place,true);
+    pins.set(i,place);
+    log("empty",{drone:i+1,at:xyz(place)});
   }
   function keepsParcel(index){
     const job=errands.get(index);
@@ -2616,7 +2762,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     if(!energy||!energy.chargers.length)return "There are no chargers on this site";
     const sent=[];
     for(const i of drones){
-      const leave=energy.request(i,poses[i]);
+      const leave=empty.has(i)?null:energy.request(i,poses[i]);
       if(!leave)continue;
       relieve(i,"D"+(i+1)+" to charge","sent to charge by you");
       pins.set(i,leave.bay);
@@ -2792,8 +2938,14 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     if(waits){report("Waiting · "+job.label,job.reason);return true;}
     return flies?errandLine(index,job):askedStatus(index);
   }
+  function groundedStatus(){
+    const index=[...grounded.keys()].at(-1);
+    if(index===undefined)return false;
+    report("Set down · D"+(index+1),["D"+(index+1)+SET_DOWN,others()].join(" · "));
+    return true;
+  }
   function status(){
-    if(heardStatus())return;
+    if(groundedStatus()||heardStatus())return;
     const held=heldState();
     if(stopped()){report(held.message,chargeLine());return;}
     if(errandStatus())return;

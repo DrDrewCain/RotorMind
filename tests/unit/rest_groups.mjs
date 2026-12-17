@@ -11,7 +11,7 @@ import {readCity} from "./city_file.mjs";
 const json=path=>JSON.parse(readFileSync(new URL("../../"+path,import.meta.url)));
 const frame=1/60,separationUnits={across:1.2,above:1};
 
-function tokyo(seed){
+export function tokyo(seed){
   const named=placeIndex(json("assets/places.json"))("Tokyo");
   const request=cityRequest(json("assets/cities/index.json").cities,"Tokyo",named);
   return placeDeliveryPoints(placeChargers(citySite(readCity(request.city.slug),{area:request.city.area??0,seed,label:request.label,manifest:json("assets/models/manifest.json")})));
