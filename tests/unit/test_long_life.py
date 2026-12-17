@@ -7,14 +7,16 @@ import numpy as np
 import pytest
 import torch
 
-from src.world.live_learner import inputs_at, layers, mlp
-from src.world.long_life import (VERSIONS, Hour, Life, LifeConfig, create_life, drawable, kept_pieces, life_losses, load_life, next_hour, pool_bytes,
-                                 pool_windows, rolled_out, save_life, scaled_frames, watch)
+from src.world.jepa import unit_directions
+from src.world.live_learner import DIRECTION_SEED, adam_update, inputs_at, layers, mlp, sigreg_each
+from src.world.long_life import (VERSIONS, Hour, Life, LifeConfig, create_life, drawable, drawn, effective_rank, every_start, fused_adam, kept_pieces, life_losses,
+                                 load_life, next_hour, pool_bytes, pool_windows, present_windows, rolled_out, save_life, scaled_frames, spread_moments, watch)
+from src.world.readout_choice import wait_ids
 from src.world.readouts import AHEAD, HORIZONS
 
 SECONDS, MACHINES, FRAME = 60, 3, 5
-SMALL = LifeConfig(context=4, frame=FRAME, width=8, latent=4, batch=6, directions=8, seconds=SECONDS, full_hours=2, pieces=2, piece=20, own=(0, 2),
-                   health_every=30, decode=0.5, action=1.0)
+SMALL = LifeConfig(context=4, frame=FRAME, width=8, latent=4, batch=6, directions=8, seconds=SECONDS, full_hours=2, pieces=2, piece=20,
+                   health_every=30, health_sample=10, decode=0.5)
 CPU = torch.device("cpu")
 
 
@@ -51,6 +53,8 @@ def same(a: Life, b: Life) -> None:
     for name in a.params:
         assert torch.equal(a.params[name], b.params[name]), name
     assert np.array_equal(a.steps, b.steps) and a.seen == b.seen
+    assert torch.equal(a.momentum, b.momentum) and torch.equal(a.velocity, b.velocity)
+    assert np.array_equal(a.pool.labels, b.pool.labels, equal_nan=True) and np.array_equal(a.pool.waits, b.pool.waits)
     for p, q in zip(a.banks, b.banks, strict=True):
         assert len(p.inputs) == len(q.inputs) and p.targets == q.targets and p.misses == q.misses
         assert all(np.array_equal(x, y) for x, y in zip(p.inputs, q.inputs, strict=True))
@@ -151,18 +155,33 @@ def test_the_pool_keeps_the_last_hours_whole_and_even_pieces_of_every_older_hour
     full = LifeConfig()
     kept = sum(length for _, _, length in kept_pieces(29, full))
     assert kept == 6 * 3600 + 24 * 5 * 120
-    assert kept * 4 * (96 * 2 + 2 + len(full.own) * 4) * 10 < 300e6
+    assert kept * 4 * (96 * 2 + 2 + 4 + 8) * 10 < 300e6
     life = live(fresh(store=torch.float16), 4)
     assert life.pool.frames.dtype == torch.float16
-    assert pool_bytes(life.pool) == 2 * (4 * 20 + 2 * SECONDS) * MACHINES * (FRAME * 2 + 2 + len(SMALL.own) * 8)
+    assert pool_bytes(life.pool) == 2 * (4 * 20 + 2 * SECONDS) * MACHINES * (FRAME * 2 + 2 + 4 + 8)
+
+
+@pytest.mark.parametrize("now", [SECONDS, 25])
+def test_the_pool_keeps_each_kept_second_s_asked_label_and_wait_only_once_the_label_has_joined(now: int) -> None:
+    life = live(fresh(), 4)
+    next_hour(life, hours(4))
+    watch(life, hours(4), now, budget=1e9)
+    for kept, first, length, offset in life.pool.pieces:
+        limit = now if kept == 4 else SECONDS
+        for start in range(2):
+            labels = hours(kept)[start].labels
+            asked = np.isfinite(labels) & (np.arange(SECONDS)[:, None] >= SMALL.context - 1)
+            joined = asked & (np.arange(SECONDS)[:, None] < limit - AHEAD)
+            rows = slice(offset, offset + length)
+            assert np.array_equal(life.pool.labels[start, rows], np.where(joined, labels, np.nan)[first: first + length], equal_nan=True)
+            assert np.array_equal(life.pool.waits[start, rows], np.where(joined, wait_ids(asked, kept), -1)[first: first + length])
 
 
 def test_the_three_versions_are_named_before_the_run() -> None:
     a, b, c = VERSIONS["A"], VERSIONS["B"], VERSIONS["C"]
-    assert (a.context, a.width, a.latent, a.batch, a.weight, a.mixed, a.spread_all, a.action) == (32, 256, 128, 32, 0.5, True, False, 0.0)
-    assert (a.decode, a.decode_future) == (0.5, True)
-    assert (b.weight, b.mixed, b.spread_all, b.action, b.decode) == (0.1, False, True, 1.0, 0.0)
-    assert b.batch * (1 + len(HORIZONS)) >= 512
+    assert (a.context, a.width, a.latent, a.batch, a.weight, a.mixed, a.spread_sample) == (32, 256, 128, 32, 0.5, True, 0)
+    assert (a.decode, a.decode_future, a.health_sample) == (0.5, True, 512)
+    assert b == replace(a, weight=0.1, mixed=False, spread_sample=512, decode=0.0, decode_future=False)
     assert c == replace(b, decode=0.5) and not c.decode_future
     assert not any(v.frozen for v in VERSIONS.values())
 
@@ -172,32 +191,74 @@ def moments_for(life: Life) -> np.ndarray:
     return found
 
 
-def test_version_b_adds_one_tenth_of_sigreg_over_the_present_and_the_goals_to_the_prediction_error() -> None:
-    life = fresh(replace(SMALL, weight=0.1, mixed=False, spread_all=True, decode=0.0, action=0.0))
+def test_version_b_adds_one_tenth_of_sigreg_over_separate_present_moments_to_the_prediction_error() -> None:
+    life = fresh(replace(SMALL, weight=0.1, mixed=False, spread_sample=10, decode=0.0))
     watch(life, hours(0), 30, budget=1e9)
-    parts = life_losses(life, *pool_windows(life.pool, moments_for(life), life.config), 30)
-    assert torch.allclose(parts.total, parts.prediction + 0.1 * parts.sigreg)
-    assert parts.sample == 12 * (1 + len(HORIZONS))
-    mixed = fresh(replace(SMALL, decode=0.0, action=0.0))
+    spread, batch = every_start(life, 30, spread_moments), every_start(life, 30, drawn)
+    assert spread is not None and batch is not None
+    assert spread.shape == (2, 10, 2) and not np.array_equal(spread[:, :6], batch)
+    parts = life_losses(life, *pool_windows(life.pool, moments_for(life), life.config), 30, present_windows(life.pool, spread, life.config))
+    assert torch.allclose(parts.total, parts.prediction + 0.1 * parts.sigreg) and parts.sample == 10
+    z = mlp(layers(life.params, "encoder"), scaled_frames(life, present_windows(life.pool, spread, life.config)).reshape(2, 10, -1))
+    directions = unit_directions(SMALL.latent, SMALL.directions, torch.Generator().manual_seed(DIRECTION_SEED + 30)).to(z)
+    assert torch.allclose(parts.sigreg, sigreg_each(z, directions))
+    mixed = fresh(replace(SMALL, decode=0.0))
     watch(mixed, hours(0), 30, budget=1e9)
     parts = life_losses(mixed, *pool_windows(mixed.pool, moments_for(mixed), mixed.config), 30)
     assert torch.allclose(parts.total, 0.5 * parts.prediction + 0.5 * parts.sigreg) and parts.sample == 12
 
 
-def test_the_own_change_and_the_decoder_add_with_their_weights() -> None:
-    life = fresh(replace(SMALL, weight=0.1, mixed=False, spread_all=True))
+def test_version_c_decodes_the_present_frame_from_the_present_latent_with_weight_one_half() -> None:
+    life = fresh(replace(SMALL, weight=0.1, mixed=False, spread_sample=10))
     watch(life, hours(0), 30, budget=1e9)
-    moments = moments_for(life)
-    window, pace, own = pool_windows(life.pool, moments, life.config)
-    parts = life_losses(life, window, pace, own, 30)
-    assert float(parts.action.min()) > 0 and float(parts.decode.min()) > 0
-    assert torch.allclose(parts.total, parts.prediction + 0.1 * parts.sigreg + 1.0 * parts.action + 0.5 * parts.decode)
-    rows, machines = moments[0, :, 0], moments[0, :, 1]
-    raw = hours(0)[0].frames[:, :, list(SMALL.own)]
-    assert np.allclose(own[0].numpy(), raw[rows + 1, machines] - raw[rows, machines])
-    changes = np.diff(raw[:30], axis=0)
-    assert life.own_seen == 29 * MACHINES
-    assert np.allclose(life.own_total[0], changes.sum(axis=(0, 1))) and np.allclose(life.own_squares[0], (changes.astype(np.float64) ** 2).sum(axis=(0, 1)))
+    window, pace = pool_windows(life.pool, moments_for(life), life.config)
+    spread_at = every_start(life, 30, spread_moments)
+    assert spread_at is not None
+    spread = present_windows(life.pool, spread_at, life.config)
+    parts = life_losses(life, window, pace, 30, spread)
+    x = scaled_frames(life, window)
+    z = mlp(layers(life.params, "encoder"), inputs_at(x, SMALL.context, 0))
+    decoded = mlp(layers(life.params, "decoder"), z)
+    assert torch.allclose(parts.decode, ((decoded - x[:, :, SMALL.context - 1]) ** 2).mean(dim=(1, 2)))
+    assert torch.allclose(parts.total, parts.prediction + 0.1 * parts.sigreg + 0.5 * parts.decode)
+
+
+def test_the_fused_adam_step_gives_what_the_step_for_each_weight_gave() -> None:
+    random = np.random.default_rng(0)
+    shapes = [(2, 5, 3), (2, 3), (2, 3, 4), (2, 4)]
+    params = {f"p{k}": torch.tensor(random.normal(size=s)) for k, s in enumerate(shapes)}
+    alone = {k: v.clone() for k, v in params.items()}
+    firsts, seconds = {k: torch.zeros_like(v) for k, v in alone.items()}, {k: torch.zeros_like(v) for k, v in alone.items()}
+    size = sum(int(np.prod(s[1:])) for s in shapes)
+    momentum, velocity = torch.zeros((2, size), dtype=torch.float64), torch.zeros((2, size), dtype=torch.float64)
+    rates = torch.tensor([3e-3, 1e-3], dtype=torch.float64)
+    for step in range(1, 4):
+        grads = {k: torch.tensor(random.normal(size=v.shape)) for k, v in params.items()}
+        steps = np.array([step, step])
+        for k in alone:
+            alone[k] = adam_update(alone[k], grads[k], firsts[k], seconds[k], rates, steps, np.ones(2, dtype=bool))
+        for k, v in params.items():
+            v.grad = grads[k]
+        fused_adam(params, momentum, velocity, rates, steps)
+    for k in params:
+        assert torch.allclose(params[k], alone[k], rtol=0, atol=1e-12), k
+
+
+def test_health_is_read_every_few_minutes_on_one_fixed_sample_of_present_moments_for_every_version() -> None:
+    for config in (SMALL, replace(SMALL, frozen=True)):
+        life = live(fresh(config), 2)
+        assert [(h["hour"], h["second"]) for h in life.health] == [(0, 29), (0, 59), (1, 29), (1, 59)]
+        assert life.health_windows.shape == (2, SMALL.health_sample, SMALL.context, FRAME)
+        z = mlp(layers(life.params, "encoder"), scaled_frames(life, life.health_windows.to(torch.float64)).reshape(2, SMALL.health_sample, -1))
+        found = z.detach().numpy()
+        last = life.health[-1]
+        assert np.allclose(last["spread_mean"], found.std(axis=1).mean(axis=1))
+        assert np.allclose(last["rank"], [effective_rank(each) for each in found])
+    other = fresh()
+    assert torch.equal(other.health_windows, fresh().health_windows)
+    seconds, machines = other.health_moments[..., 0], other.health_moments[..., 1]
+    assert seconds.min() >= SMALL.context - 1 and seconds.max() < SMALL.health_every
+    assert all(len({(int(a), int(b)) for a, b in zip(seconds[k], machines[k], strict=True)}) == SMALL.health_sample for k in range(2))
 
 
 @pytest.mark.skipif(not torch.backends.mps.is_available(), reason="no Apple GPU")
@@ -208,10 +269,10 @@ def test_a_life_runs_on_the_apple_gpu_in_single_precision_with_a_half_precision_
 
 
 def test_version_a_decodes_the_predicted_futures_and_the_present_as_before() -> None:
-    life = fresh(replace(SMALL, decode_future=True, action=0.0))
+    life = fresh(replace(SMALL, decode_future=True))
     watch(life, hours(0), 30, budget=1e9)
-    window, pace, own = pool_windows(life.pool, moments_for(life), life.config)
-    parts = life_losses(life, window, pace, own, 30)
+    window, pace = pool_windows(life.pool, moments_for(life), life.config)
+    parts = life_losses(life, window, pace, 30)
     x = scaled_frames(life, window)
     z = mlp(layers(life.params, "encoder"), inputs_at(x, SMALL.context, 0))
     decoded = mlp(layers(life.params, "decoder"), torch.cat([rolled_out(life, z, pace), z], dim=1))
@@ -225,3 +286,4 @@ def test_the_untrained_copy_sees_and_reads_but_never_learns() -> None:
     live(life, 2)
     assert all(torch.equal(life.params[k], start[k]) for k in start)
     assert int(life.steps.max()) == 0 and np.isfinite(life.forecasts[1]).any() and min(len(b.inputs) for b in life.banks) > 0
+    assert len(life.health) == 4
