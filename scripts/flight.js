@@ -1315,11 +1315,6 @@ function conflictAt(track,planned){
   return -1;
 }
 
-function parkedAt(track,planned,n){
-  const a=Math.min(n,track.end)*stride,mine=track.data;
-  return planned.some(({data,end})=>n>=end&&tooClose(mine[a],mine[a+1],mine[a+2],data[end*stride],data[end*stride+1],data[end*stride+2]));
-}
-
 function* planDrone(terrain,start,path,lane,cruise,planned,early=true,after=0){
   const {x,y,z}=start.velocity;
   const halt=Math.hypot(x,z)/terrain.motion.braking+Math.abs(y)/terrain.motion.liftBraking+.1;
@@ -1332,7 +1327,7 @@ function* planDrone(terrain,start,path,lane,cruise,planned,early=true,after=0){
       if(!track)break;
       const hit=conflictAt(track,planned);
       if(hit<0)return track;
-      if(variant.early||parkedAt(track,planned,hit))break;
+      if(variant.early)break;
       if(track.top>=0&&hit>track.top)linger+=.25;
       else if(k===variants.length-1)depart+=.25;
       else break;
@@ -1537,30 +1532,14 @@ function heldFor(track,frames){
 
 const onward=(track,from)=>from>=track.end?stillTrack(stateAt(track,track.end).pose):{data:track.data.subarray(from*stride),top:track.top>=from?track.top-from:-1,end:track.end-from};
 
-export function asideSpots(space,poses,i,flyable){
-  const p=poses[i],near=poses.filter((q,k)=>k!==i&&distance(p,q)<6*separation.across);
-  const away=[2,4].flatMap(k=>Array.from({length:8},(_,n)=>({dx:Math.cos(n*Math.PI/4),dz:Math.sin(n*Math.PI/4),k})))
-    .filter(({dx,dz})=>near.every(q=>dx*(p.x-q.x)+dz*(p.z-q.z)>=0))
-    .map(({dx,dz,k})=>({x:p.x+k*separation.across*dx,y:p.y,z:p.z+k*separation.across*dz}));
-  const up=near.some(q=>q.y>p.y)?[]:[2,4].map(k=>({x:p.x,y:p.y+k*separation.above,z:p.z}));
-  return [...away,...up].filter(spot=>space.safe(spot.x,spot.y,spot.z)&&flyable(spot));
-}
-
-export const asideFlyable=(space,energy,i,from,target,payload)=>spot=>{
-  if(!energy)return true;
-  const onwards=flownPath(space,spot,target);
-  return Boolean(onwards)&&energy.margin(i,from,[spot,...onwards],{payload})>=0;
-};
-
-export const NOBODY_LEAVES="No drone can leave this group without coming too close to another";
 export const PLANNING_LIMIT="its way could not be found within the planning limit";
 
-function* oneAtATime(space,prefix,frames,targets,turn,{elapsed,going,flyable},flying=[],asideFirst=[]){
+export function* oneAtATime(space,prefix,frames,targets,{elapsed,going,limit},flying=[]){
   const poses=restingAt(prefix,frames),atRest=poses.map(()=>({x:0,y:0,z:0})),from=effort.units;
   const tracks=poses.map((p,i)=>flying[i]??stillTrack(p)),aims=poses.map((p,i)=>flying[i]?targets[i]:p);
-  const moved=new Set([...poses.keys()].filter(i=>flying[i])),aside=new Set(),reasons=new Map();
-  const left=()=>SETTLE_EFFORT.all-(effort.units-from);
-  const waiting=()=>turn.filter(i=>!moved.has(i)&&!keeps(poses[i],targets[i]));
+  const moved=new Set([...poses.keys()].filter(i=>flying[i])),reasons=new Map();
+  const left=()=>limit.all-(effort.units-from);
+  const waiting=()=>[...poses.keys()].filter(i=>!moved.has(i)&&!keeps(poses[i],targets[i]));
   const planFor=(goals,after)=>routeNow(space,poses,aims.map((aim,k)=>goals.get(k)??aim),atRest,tracks.map((track,k)=>goals.has(k)?null:track),after);
   function* send(goals,cap){
     for(;;){
@@ -1579,36 +1558,22 @@ function* oneAtATime(space,prefix,frames,targets,turn,{elapsed,going,flyable},fl
     return group.some(i=>group.some(k=>k!==i&&distance(poses[i],poses[k])<separation.across));
   }
   function* together(){
-    const {plan,reason}=yield* withinEffort(synchronising(space,poses,targets),Math.min(SETTLE_EFFORT.each,left()));
+    const {plan,reason}=yield* withinEffort(synchronising(space,poses,targets),Math.min(limit.each,left()));
     if(!plan){for(const i of waiting())reasons.set(i,reason);return;}
     const late=frameAt(elapsed());
     poses.forEach((_,i)=>{tracks[i]=heldFor(plan.tracks[i],late);aims[i]=targets[i];moved.add(i);});
     going([...poses.keys()],spliced(flightOf(tracks,aims),prefix,frames));
   }
-  function* stepAside(round){
-    for(const i of round){
-      for(const spot of asideSpots(space,poses,i,flyable(i,poses[i],targets[i]))){
-        if(left()<=0)return false;
-        if(yield* send(new Map([[i,spot]]),SETTLE_EFFORT.each)){aside.add(i);return true;}
-      }
-    }
-    return false;
-  }
-  for(const i of turn.filter(k=>asideFirst.includes(k)))yield* stepAside([i]);
   if(!moved.size&&stacked(waiting()))yield* together();
   for(let round=waiting();round.length&&left()>0;round=waiting()){
-    for(const i of round)yield* send(new Map([[i,targets[i]]]),SETTLE_EFFORT.each);
-    if(waiting().length===round.length&&!(yield* stepAside(round)))break;
+    for(const i of round)yield* send(new Map([[i,targets[i]]]),limit.each);
+    if(waiting().length===round.length)break;
   }
-  const rest=waiting();
-  if(rest.length&&left()>0)yield* send(new Map(rest.map(i=>[i,targets[i]])),Infinity);
-  if(!moved.size)throw Error(NOBODY_LEAVES);
-  return {waiting:waiting(),aside:[...aside],reasons:new Map(waiting().map(i=>[i,reasons.get(i)??PLANNING_LIMIT]))};
+  return {waiting:waiting(),reasons:new Map(waiting().map(i=>[i,reasons.get(i)??PLANNING_LIMIT]))};
 }
 
 export const SETTLE_EFFORT=Object.freeze({each:8e6,all:12e6});
 export const STAND_BY="it waits while the drones around it go first, and plans again once they have moved off",STAND_BY_S=10;
-export const MOVE_ASIDE="it moves aside first, out of the way of the drones around it, and plans again from there";
 
 function stoppingFrames(motion){
   return Math.ceil(Math.max(motion.cruise/motion.braking,motion.climb/motion.liftBraking,motion.descent/motion.liftBraking)/flightStep);
@@ -1731,7 +1696,7 @@ function flightPhase({tracks},index){
   return phase;
 }
 
-export function createFleet(space,poses,record,report,{energy=null,ledger=null,air=()=>null,sliceMs=sliceTime,timer=now}={}){
+export function createFleet(space,poses,record,report,{energy=null,ledger=null,air=()=>null,sliceMs=sliceTime,timer=now,settleEffort=()=>SETTLE_EFFORT}={}){
   const count=poses.length;
   const pins=new Map(),errands=new Map(),asked=new Map(),dropped=[];
   let orders=0,clock=0,heard=null;
@@ -1743,7 +1708,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   }
   let slots=null,spentAt=null,waiting=[],stalled=false,surveyStalled=false;
   const pinGap=1.3,standReach=[3,4.5,6,8],clickHold=6;
-  const freed=new Set(),sentDuringStop=new Set(),windbound=new Set(),chargerOf=new Map(),said=new Map(),steppedAside=new Set();
+  const freed=new Set(),sentDuringStop=new Set(),windbound=new Set(),chargerOf=new Map(),said=new Map();
   const homes=poses.map(({x,y,z})=>({x,y,z}));
   const velocities=poses.map(()=>({x:0,y:0,z:0}));
   const checks=new Set();
@@ -1851,11 +1816,9 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     state.switchAt=window;
     if(announce)log("route",{command:label,headingAfter:later(headingAfter),extraDistance:extraDistance.map(inMetres),arrivalAfter:later(arrivalAfter)});
   }
-  function standBy({waiting,aside,reasons}){
-    state.standing=[...waiting,...aside];
+  function standBy({waiting,reasons}){
+    state.standing=waiting;
     if(state.standing.length)state.again=clock+STAND_BY_S;
-    for(const i of [...steppedAside])if(!aside.includes(i))steppedAside.delete(i);
-    for(const i of aside){steppedAside.add(i);say(i,MOVE_ASIDE);}
     for(const i of waiting)say(i,reasons.get(i)+": "+STAND_BY);
   }
   function say(i,message){
@@ -1871,7 +1834,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     state.clock-=index*flightStep;
     const prefix=current.map(track=>track.data.subarray(0,stride)),flying=current.map((track,i)=>resting.includes(i)?null:track);
     const elapsed=()=>frameAt(state.clock)*flightStep;
-    state.pending={steps:oneAtATime(space,prefix,0,state.points,turnOrder(),{elapsed,going,flyable},flying,resting.filter(i=>!steppedAside.has(i))),window:0,prefix:current,label:null,announce:false,settling:true,moving:true};
+    state.pending={steps:oneAtATime(space,prefix,0,state.points,{elapsed,going,limit:settleEffort()},flying),window:0,prefix:current,label:null,announce:false,settling:true,moving:true};
   }
   function inMetres(length){
     return thousandths(length/perMetre);
@@ -1891,10 +1854,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     state.plan={tracks,end:frames,adaptation:null};
     state.next=null;
     const elapsed=()=>Math.max(0,frameAt(state.clock)-frames)*flightStep;
-    state.pending={steps:oneAtATime(space,prefix,frames,state.points,turnOrder(),{elapsed,going,flyable}),window:frames,prefix:tracks,label,announce,settling:true,moving:false};
-  }
-  function flyable(i,from,target){
-    return asideFlyable(space,energy,i,from,target,carrying(i)?.payload??0);
+    state.pending={steps:oneAtATime(space,prefix,frames,state.points,{elapsed,going,limit:settleEffort()}),window:frames,prefix:tracks,label,announce,settling:true,moving:false};
   }
   function going(group,plan){
     for(const i of group){state.plan.tracks[i]=plan.tracks[i];said.delete(i);}
@@ -1902,10 +1862,6 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const {pending}=state;
     if(!pending.moving&&pending.announce)log("route",{command:pending.label,...metresIn(plan.adaptation)});
     pending.moving=true;
-  }
-  function turnOrder(){
-    const loaded=i=>Number(Boolean(carrying(i))),busy=i=>Number(errands.has(i));
-    return poses.map((_,i)=>i).sort((i,j)=>loaded(j)-loaded(i)||busy(j)-busy(i)||i-j);
   }
   function release(pending){
     pending?.steps.return();
@@ -2100,7 +2056,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       const index=frameAt(state.clock);
       state.plan.tracks.forEach((track,i)=>place(i,track,index));
       if(clock>=state.again&&!state.pending){state.again=Infinity;regroup();return;}
-      if(index<state.plan.end||state.pending)return;
+      if(index<state.plan.end||state.pending||state.again<Infinity)return;
       const {points,purpose,held}=state;
       if(held){state=held;if(held.resumeAsked)resume();else if(poses.some((_,i)=>excused(i)&&pinOpen(i)))retask();return;}
       watch();
