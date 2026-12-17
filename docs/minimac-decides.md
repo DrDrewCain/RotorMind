@@ -44,7 +44,20 @@ Recomputed with this opponent on the recordings used for tuning, drones only, me
 | Tokyo 2 and 3 | 32.0, 29.6 | the same | never |
 | camp 1 to 4, plain part only | 0.87, 1.12, 1.14, 0.94 | 0.66, 1.12, 0.85, 0.91 | 28, never, 14, 56 |
 
-MiniMac's part for the camp on these facts was still being measured. These runs also helped to choose the rule, so they do not confirm it. The recordings on the final physics do, once.
+MiniMac's part for the camp came later: 0.60, 1.15, 0.80 and 0.84 s.
+
+These runs also helped to choose the rule, so they do not confirm it. This did, once, on recordings of the new flight physics made after the rule was fixed:
+
+| place | target | planner, usual miss out | joined, behind this test | opened at delivery |
+|---|---|---|---|---|
+| camp | time | 0.88 s | 0.58 s | 57 |
+| camp | energy | 0.03% | 0.02% | 111 |
+| Tokyo | time | 34.5 s | 33.8 s | 64 |
+| Tokyo | energy | 1.51% | 1.51% | never |
+| Chicago | time | 25.2 s | 23.9 s | 68 |
+| Chicago | energy | 1.53% | 1.48% | 63 |
+
+So the learned number is built. The gains in the cities are small, one run per place is thin, and the Tokyo gain hangs on two trips that were held up: without them the test is shut again at the end. The page runs the same test on every delivery, so it keeps checking itself. Behind the same test, MiniMac's part alone reached 0.60 s in the camp and 24.9 s in Chicago and never opened in Tokyo; the plain part alone never opened in either city.
 
 ### The choice
 
