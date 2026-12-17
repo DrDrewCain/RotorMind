@@ -2156,7 +2156,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const job=errands.get(index);
     if(job.kind!=="deliver"||job.stage!=="drop"){pinErrand(index,job);return;}
     if(outOfReach(index)){giveUp(index,job);return;}
-    if(!marginToDrop(index)){windbound.add(index);pins.set(index,here(index));return;}
+    if(!marginToDrop(index)){holdForWind(index);return;}
     windbound.delete(index);
     pinErrand(index,job);
   }
@@ -2176,7 +2176,18 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       if(marginToDrop(index)){windbound.delete(index);pinErrand(index,errands.get(index));changed=true;continue;}
       if(states[index]==="charged"&&othersQueue(index,states)&&!pinOpen(index))changed=giveWay(index)||changed;
     }
+    for(const index of poses.map((_,i)=>i).filter(dropTooWindy)){holdForWind(index);changed=true;}
     return changed;
+  }
+  function holdForWind(index){
+    windbound.add(index);
+    pins.set(index,here(index));
+  }
+  function dropTooWindy(index){
+    const job=carrying(index);
+    if(job?.stage!=="drop"||job.winch||windbound.has(index)||chargeTrip(index))return false;
+    const leg=dropLeg(index);
+    return Boolean(leg&&energy.tooWindy(leg.from,leg.path));
   }
   function othersQueue(index,states){
     return states.some((state,j)=>j!==index&&state==="queued"&&chargerOf.get(j)===chargerOf.get(index));
@@ -2222,7 +2233,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   function chargeLine(){
     const named=indices=>indices.map(i=>"D"+(i+1)).join(" ");
     const charging=named(poses.map((_,i)=>i).filter(chargeTrip)),waiting=named([...windbound].filter(i=>!chargeTrip(i)));
-    return [charging&&charging+" charging",waiting&&waiting+" waiting at the charger for the wind"].filter(Boolean).join(" · ");
+    return [charging&&charging+" charging",waiting&&waiting+" waiting for the wind"].filter(Boolean).join(" · ");
   }
   function retask(cause=null){
     if(state.purpose==="stop")return;
@@ -2711,7 +2722,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const name="D"+(index+1),parcel=job.parcel.label,charging=chargeTrip(index),waits=windbound.has(index)&&!charging;
     const title=job.winch?(job.winch.stage==="pickup"?"Collecting · ":"Setting down · ")+(job.winch.stage==="pickup"?job.from.name:job.to.name):
       job.stage==="pickup"?"To pickup · "+job.from.name:waits?"Waiting for the wind · "+job.to.name:charging?"Charging on the way · "+job.to.name:"Carrying to "+job.to.name;
-    report(title,[(waits?name+" waits at the charger for the wind":job.stand?besideWords(index,job):name)+" · "+parcel,others()].join(" · "));
+    report(title,[(waits?name+" waits for the wind":job.stand?besideWords(index,job):name)+" · "+parcel,others()].join(" · "));
     return true;
   }
   function place(i,{data,end},index){
