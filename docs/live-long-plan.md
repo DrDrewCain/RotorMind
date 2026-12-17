@@ -106,3 +106,54 @@ Where this differs from the text above, this counts.
    - "Best by hours 6 to 10" means the lowest mean Brier over the 9 cities, through the chosen readout.
    - The curve is "flat" when the interval of the slope over hours 21 to 30 contains zero.
    - Health is measured every 300 s on 512 moments: the spread of the latents and their effective rank, at most 128.
+
+## The readout comparison (2026-12-17, raw inputs, before any scored run)
+
+The comparison used raw inputs only: hours 1, 2, 4 and 5 of the 9 choosing cities, scored from second 31. The Brier score was averaged within each city, then over the cities. Both repairs choose among the four strengths, with the constant not penalised. Results are in `data/live-03/readout-choice`, made by `python -m scripts.readout_choice`.
+
+| | this second's numbers | 32 s given directly | mean of the two |
+|---|---|---|---|
+| plain rate | 0.2199 | 0.2199 | |
+| waits left out | 0.2568 | 0.2314 | 0.2441 |
+| refit from the pool | 0.1991 | 0.1071 | 0.1531 |
+
+**The rule chooses the refit from the pool, for every learner.** This second's numbers through it come in under the plain rate in all 9 cities, so the runs may go ahead.
+
+How often each strength was picked (0.01, 1, 100 and 10,000 times the number of varying inputs):
+
+| | 0.01 | 1 | 100 | 10,000 |
+|---|---|---|---|---|
+| refit, this second | 0 | 144 | 110 | 6 |
+| refit, 32 s | 34 | 220 | 4 | 2 |
+| waits bank, this second | 9,482 | 39,139 | 49,893 | 70,634 |
+| waits bank, 32 s | 68,574 | 53,415 | 11,654 | 35,505 |
+
+Fits whose labels never varied are counted apart: 967 in the bank and 1 in the refit. In the refit, the strongest strength almost never wins, so a line finds something in both inputs.
+
+**Why waits left out lost.** Its groups hold the waits of one machine, but machines wait together:
+- 59% of waits overlap in time with a wait on another machine.
+- 44% of asked moments have another machine asked in the same second.
+- Such pairs agree on the label 64.3% of the time, against 58.6% by chance.
+
+So a left-out wait is still predicted from its twin on another machine. The 32 s bank then picks the weakest strength in 41% of its fits, and that is the same failure the page's ridge had. The bank's other weakness is its window: at most 300 lessons, and only 30 or 100 in two of its three fits.
+
+**The page's ridge would have failed here as well.** The waits bank is the page's ridge with two repairs: whole waits left out, and a fourth, stronger strength. Even with both, it ends above the plain rate on both inputs. Without them, the page's ridge picked the weakest strength in every 300-lesson fit on these inputs. On the live-02 streams it clipped 24 to 34% of its forecasts for this second's numbers, with Brier 0.287 to 0.337 against 0.218 to 0.232 for the plain rate. It was not run again on these exact moments.
+
+## Read while building the runs (2026-12-17)
+
+- **Labels enter the replay pool when they join**, at t + 8, and not before. Refits and networks draw only labelled moments, so they cannot see a label early.
+- **The five groups of a refit never split waits that overlap in time**, on any machine. Overlapping waits form one block, and the blocks are cut in time order into five groups of about equal size.
+- **The fixed health sample** is 512 present moments per start. They are drawn once, without repeats, from seconds 31 to 299 of hour 1, so every reading looks only at seconds already seen. Health is read every 300 s for every version, the untrained copy included.
+- **The untrained copy's life carries every simple learner:**
+  - this second's numbers, 32 s given directly, and the running PCA, each through the refitted ridge and the network;
+  - the plain rate and the table.
+
+  None of these depends on the encoder, so they run once instead of once per version.
+- **The untrained copy draws exactly what the watched versions draw.** Its refits and network batches take the same moments, with the same seeds, as A, B and C, so any difference comes from the encoder alone. The draws depend only on the start's seed, the moment and the labels in the pool.
+- **Inputs.**
+  - Raw inputs are scaled by the running frame statistics before the ridge, the PCA and the network.
+  - The running PCA is computed by a randomised method: 160 columns and four power rounds. It is recomputed at each refit from the same drawn moments.
+  - Until it exists, the PCA learner stands in with the plain rate. Until a ridge has its first fit, it does the same.
+- **The network** has 64 hidden units, a sigmoid and squared error. It is trained on 32 labelled pool moments a second, one Adam step at 3e-4 for every learner. The latent learner's inputs pass through the encoder as it is at that second.
+- **The own-change loss is gone from the code**, together with its weights and statistics.
+- **Asked moments** have a valid label, a moving stage and a second of 31 or later. The life and the scores use this same mask.
