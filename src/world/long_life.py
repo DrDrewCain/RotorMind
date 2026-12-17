@@ -296,7 +296,7 @@ def present(life: Life, second: int) -> np.ndarray:
     x = scaled_frames(life, spans(pool, moments, config.context - 1, 0)).reshape(starts, machines, -1)
     with torch.no_grad():
         z = mlp(layers(life.params, "encoder"), x)
-    found: np.ndarray = z.double().cpu().numpy()
+    found: np.ndarray = z.cpu().double().numpy()
     return found
 
 
@@ -344,7 +344,7 @@ def effective_rank(z: np.ndarray) -> float:
 
 
 def note_health(life: Life, second: int, z: torch.Tensor) -> None:
-    found = z.detach().double().cpu().numpy()
+    found = z.detach().cpu().double().numpy()
     spread = found.std(axis=1)
     life.health.append({"hour": life.hour, "second": second, "spread_mean": spread.mean(axis=1).tolist(), "spread_low": spread.min(axis=1).tolist(),
                         "rank": [effective_rank(each) for each in found]})

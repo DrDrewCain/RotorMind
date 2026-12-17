@@ -188,3 +188,10 @@ def test_the_own_change_and_the_decoder_add_with_their_weights() -> None:
     changes = np.diff(raw[:30], axis=0)
     assert life.own_seen == 29 * MACHINES
     assert np.allclose(life.own_total[0], changes.sum(axis=(0, 1))) and np.allclose(life.own_squares[0], (changes.astype(np.float64) ** 2).sum(axis=(0, 1)))
+
+
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="no Apple GPU")
+def test_a_life_runs_on_the_apple_gpu_in_single_precision_with_a_half_precision_pool() -> None:
+    life = create_life(SMALL, [3, 4], [3e-3, 1e-3], hours(0), torch.float32, torch.device("mps"), store=torch.float16)
+    live(life, 2)
+    assert np.isfinite(life.forecasts[1]).any() and len(life.health) == 4
