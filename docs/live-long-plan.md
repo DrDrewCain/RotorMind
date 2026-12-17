@@ -81,3 +81,28 @@ Where this differs from the text above, this counts.
 - **Health** is measured on 512 separate present moments for every version.
 - **All versions start again at hour 1.** The timing hour is not continued.
 
+
+## How the decisions are read (2026-12-17, before the readout comparison runs)
+1. **Marks and readouts.** In "it learned by watching", the candidate and its opponents (the untrained copy, this second's numbers and the plain rate) are all scored through the chosen ridge. The small network is reported only. In "worth using", each simple learner counts through both readouts, and the best of them sets the bar.
+2. **A wait** is an unbroken run of asked seconds of one machine, the unit `waits_in` counts. Asked moments are those `scored_of` uses: valid, moving stage, label present, second 31 or later.
+3. **The refit's draw.** It takes up to 3,000 asked moments at random, without replacement, from the moments in the pool whose label has joined, that is, with t + 8 no later than now.
+4. **The five groups.**
+   - The waits are split in time order into five groups of about equal size, not at random.
+   - The reason: two machines waiting at one crossing at one moment share their label. A random split would let one predict the other and push the choice back towards the weakest strength.
+5. **Strengths.**
+   - Both repairs choose from four: 0.01, 1, 100 and 10,000 times the number of varying inputs.
+   - The constant is not penalised. So a readout with nothing to go on can fall back to the plain rate instead of being forced to be bold.
+   - How often each strength is picked is reported. If the strongest wins in most fits for an input, a straight line can read nothing from that input, and that is a finding.
+6. **Scoring the readout comparison.**
+   - The scored moments are the asked moments of hours 1, 2, 4 and 5, from second 31 on; episode 3 is left out.
+   - The Brier score is averaged within each city, then over the 9 cities.
+   - Until a readout has its first fit, its forecast is the plain rate.
+   - "Reaching the plain rate" means a mean no higher than the plain rate's on the same moments.
+7. **The life's plain rate** is the mean of every label that has joined so far, carried across hours. It is 0.5 before the first label. The table also carries across hours.
+8. **The small network.**
+   - It has 64 hidden units, a sigmoid output and squared error.
+   - Each second it takes 32 labelled moments from the pool, through the encoder as it is now, and makes one Adam step at 3e-4. The rate is the same for every input.
+9. **Choosing, the curve and health.**
+   - "Best by hours 6 to 10" means the lowest mean Brier over the 9 cities, through the chosen readout.
+   - The curve is "flat" when the interval of the slope over hours 21 to 30 contains zero.
+   - Health is measured every 300 s on 512 moments: the spread of the latents and their effective rank, at most 128.
