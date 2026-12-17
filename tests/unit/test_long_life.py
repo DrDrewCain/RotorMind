@@ -8,6 +8,7 @@ import pytest
 import torch
 
 from src.world.jepa import unit_directions
+from src.world.live_streams import running_scale
 from src.world.live_learner import DIRECTION_SEED, adam_flat, adam_update, inputs_at, layers, mlp, sigreg_each
 from src.world.long_life import (VERSIONS, Hour, Life, LifeConfig, advance_life, create_life, drawable, drawn, effective_rank, every_start, kept_pieces, life_losses,
                                  features_of, load_life, next_hour, pool_bytes, pool_windows, present_windows, rolled_out, save_life, scaled_frames,
@@ -344,6 +345,10 @@ def test_a_refit_reads_up_to_its_cap_of_joined_moments_through_the_encoder_as_it
         assert expected is not None and fit is not None and np.allclose(fit.weights, expected.weights, rtol=0, atol=1e-12)
         later = features_of(life, "latent", windows, slice(start, start + 1))
         assert later is not None and not torch.allclose(later, found)
+        mean, spread = running_scale(before.total[start: start + 1], before.squares[start: start + 1], before.seen)
+        x = ((windows.numpy() - mean[:, None, None, :]) / spread[:, None, None, :]).reshape(1, len(moments), -1)
+        direct = mlp([(w[start: start + 1], b[start: start + 1]) for w, b in layers(encoder_then, "encoder")], torch.as_tensor(x))
+        assert torch.allclose(found, direct, rtol=0, atol=1e-12)
 
 
 def test_the_simple_learners_keep_what_has_joined_and_the_networks_forecast_from_this_second_s_features() -> None:
@@ -373,3 +378,21 @@ def test_a_life_advanced_in_saved_pieces_up_to_any_moment_equals_one_run(tmp_pat
     same(life, whole)
     again = advance_life(tmp_path / "life", make, hours, (2, SECONDS), 1e9, torch.float64, CPU, torch.float64)
     same(again, whole)
+
+
+def test_every_learner_s_network_moves_from_its_start_and_a_life_with_every_learner_resumes_exactly(tmp_path: Path) -> None:
+    whole = live(everyone(), 2)
+    start = everyone().readouts.nets
+    for learner in LEARNERS:
+        assert not torch.equal(whole.readouts.nets[learner]["0.w"], start[learner]["0.w"]), learner
+        assert float(whole.readouts.momentum[learner].abs().max()) > 0, learner
+    part = everyone()
+    watch(part, hours(0), SECONDS, budget=1e9)
+    next_hour(part, hours(1))
+    watch(part, hours(1), 33, budget=1e9)
+    save_life(part, tmp_path / "state")
+    resumed = load_life(tmp_path / "state", hours, torch.float64, CPU, store=torch.float64)
+    assert all(p is not None and q is not None and torch.equal(p[1], q[1]) for p, q in zip(part.readouts.pca, resumed.readouts.pca, strict=True))
+    assert resumed.readouts.table is not None and part.readouts.table is not None and np.array_equal(resumed.readouts.table, part.readouts.table)
+    watch(resumed, hours(1), SECONDS, budget=1e9)
+    same(resumed, whole)

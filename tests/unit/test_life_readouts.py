@@ -108,3 +108,32 @@ def test_the_plain_rate_and_the_table_learn_only_what_has_joined() -> None:
     assert np.isclose(found[0, 2], found[0, 0])
     assert np.isclose(found[1, 0], 1.0) and np.isclose(found[1, 2], (1.0 + 1.0) / 2)
     assert made.table is not None and made.table[0, 1, 0, CLOSED_CAP] == 1.0
+
+
+def test_a_refit_keeps_machines_waiting_together_in_one_time_group_so_shared_labels_do_not_fool_it() -> None:
+    random = np.random.default_rng(4)
+    rows, times, waits, labels = [], [], [], []
+    for wait in range(60):
+        place, label = random.normal(size=6), float(random.random() < 0.5)
+        for machine in range(3):
+            for second in range(4):
+                rows.append(place + 1e-3 * random.normal(size=6))
+                times.append(wait * 10 + second)
+                waits.append(wait * 3 + machine)
+                labels.append(label)
+    picks = []
+    for seed in range(5):
+        order = np.random.default_rng(seed).permutation(len(rows))[:400]
+        made = readouts()
+        ridge_fit(made, "now", np.array(rows)[order], np.array(labels)[order], np.array(times)[order], np.array(waits)[order])
+        picks.append(int(np.argmax(made.picks["now"])))
+    assert min(picks) >= 2
+
+
+def test_the_running_pca_reaches_the_leading_directions_of_a_slowly_falling_spectrum() -> None:
+    random = np.random.default_rng(2)
+    basis = np.linalg.qr(random.normal(size=(200, 200)))[0]
+    windows = (random.normal(size=(300, 200)) / np.sqrt(np.arange(1, 201))) @ basis.T
+    exact = np.linalg.svd(windows - windows.mean(axis=0), full_matrices=False)[2][:3].T
+    directions = pca_of(windows, 3, np.random.default_rng(1))[1]
+    assert np.allclose(np.abs(np.linalg.svd(exact.T @ directions, compute_uv=False)), 1.0, atol=1e-3)

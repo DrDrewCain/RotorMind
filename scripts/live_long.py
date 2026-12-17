@@ -5,7 +5,7 @@ import json
 import resource
 import sys
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +17,7 @@ from scripts.live_stage_one import device_now
 from src.world.live_learner import layers, mlp, sigreg_each
 from src.world.jepa import unit_directions
 from src.world.life_readouts import LEARNERS
+from src.world.life_scores import score_table
 from src.world.live_streams import SECONDS, episode_closed, episode_events, episode_stream
 from src.world.long_life import VERSIONS, Hour, Life, advance_life, create_life, life_weights, pool_bytes
 from src.world.readout_choice import asked_labels
@@ -34,6 +35,7 @@ OPENS = 1
 
 UNTRAINED = replace(VERSIONS["B"], frozen=True, learners=LEARNERS, table=True)
 CHOOSING_HOURS = 10
+CHOOSING_SCORED = (5, 6, 7, 8, 9)
 
 
 def hour_from(recordings: Path, city: str, episode: int) -> Hour:
@@ -85,6 +87,20 @@ def run_step(folder: Path, version: str, starts: int, hours_total: int, budget: 
     return record
 
 
+def score_step(folder: Path, starts: int, scored: tuple[int, ...]) -> dict[str, object]:
+    place, cities = folder / "life" / "run", CHOOSING[:starts]
+    forecasts = {}
+    for version in (*VERSIONS, "untrained"):
+        if (place / version / "state.pt").exists():
+            saved = torch.load(place / version / "state.pt", weights_only=True, map_location="cpu")["readouts"]
+            forecasts[version] = {key.removeprefix("forecast."): value.numpy() for key, value in saved.items() if key.startswith("forecast.")}
+    hours = max(len(next(iter(kept.values()))) for kept in forecasts.values())
+    labels = np.stack([np.stack([hour_from(RECORDINGS, city, EPISODES[h]).labels for city in cities]) for h in range(hours)])
+    table = asdict(score_table(forecasts, labels, tuple(h for h in scored if h < hours)))
+    (place / "scores.json").write_text(json.dumps(table, indent=1))
+    return {"choice": table["choice"], "means": {v: {n: s["mean"] for n, s in kept.items()} for v, kept in table["versions"].items()}}
+
+
 def timed(work: torch.Tensor, device: torch.device, repeats: int) -> float:
     began = time.monotonic()
     for _ in range(repeats):
@@ -119,7 +135,7 @@ def sigreg_cost_step(starts: int, repeats: int) -> dict[str, object]:
 
 def main() -> None:
     cli = argparse.ArgumentParser()
-    cli.add_argument("--step", choices=("run", "sigreg-cost"), required=True)
+    cli.add_argument("--step", choices=("run", "score", "sigreg-cost"), required=True)
     cli.add_argument("--version", choices=(*VERSIONS, "untrained"), default="A")
     cli.add_argument("--hours", type=int, default=CHOOSING_HOURS)
     cli.add_argument("--end-second", type=int, default=SECONDS)
@@ -131,6 +147,9 @@ def main() -> None:
     torch.set_num_threads(3)
     if args.step == "run":
         print(json.dumps(run_step(args.folder, args.version, args.starts, args.hours, args.budget, args.end_second)))
+        return
+    if args.step == "score":
+        print(json.dumps(score_step(args.folder, args.starts, CHOOSING_SCORED), indent=1))
         return
     print(json.dumps(sigreg_cost_step(args.starts, args.repeats)))
 
