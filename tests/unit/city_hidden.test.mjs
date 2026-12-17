@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {gunzipSync} from "node:zlib";
 import {cityArea,streetGraph} from "../../scripts/city_layer.js";
-import {cityLife} from "../../scripts/city_life.js";
+import {cityLife,LIFE_CLASSES} from "../../scripts/city_life.js";
 
 const area=cityArea(JSON.parse(gunzipSync(readFileSync(new URL("../../assets/cities/chicago-downtown.json.gz",import.meta.url)))),0);
 const graph=streetGraph(area);
@@ -84,4 +84,29 @@ test("where the map ends in sight of a machine, cars take another way instead of
     }
   });
   assert.ok(longest<40,"a car stood "+longest.toFixed(1)+" s at the end of the map at "+where);
+});
+
+test("a machine standing on the zebra beyond a junction keeps cars out of the box and lets the rest go by",()=>{
+  const machine={x:-339.6,z:-42.9},seen=(x,z)=>Math.hypot(x-machine.x,z-machine.z)<SIGHT_M*area.scale,near=30*area.scale;
+  const life=cityLife(graph,{scale:area.scale,seed:1,radius:160*area.scale,unseen:(x,z)=>!seen(x,z)});
+  life.focusOn([machine]);
+  life.share([{x:machine.x,y:0,z:machine.z,yaw:-Math.PI/2}]);
+  const segment=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(a[0]+dx*t-p.x,a[1]+dz*t-p.z);};
+  const crosses=way=>way.points.slice(1).some((b,k)=>segment(machine,way.points[k],b)<(way.edge.width??0)/2);
+  const degree=new Map();
+  for(const e of graph.edges)if(LIFE_CLASSES.car.has(e.class))for(const n of [e.from,e.to])degree.set(n,(degree.get(n)??0)+1);
+  const junctions=graph.nodes.filter(n=>degree.get(n.id)>=3&&Math.hypot(n.x-machine.x,n.z-machine.z)<near);
+  const boxed=new Map(),locked=[];
+  let inBox=0;
+  watch(life,300,seen,life=>{
+    for(const car of life.cars){
+      if(!car.way||Math.hypot(car.pose.x-machine.x,car.pose.z-machine.z)>near)continue;
+      const inside=car.stopped&&junctions.some(n=>Math.hypot(car.pose.x-n.x,car.pose.z-n.z)<6*area.scale);
+      boxed.set(car,inside?(boxed.get(car)??0)+1/30:0);
+      inBox=Math.max(inBox,boxed.get(car));
+    }
+  });
+  for(const car of life.cars)if(car.way&&car.stuck>60&&Math.hypot(car.pose.x-machine.x,car.pose.z-machine.z)<near&&![car.way,...car.plan].some(crosses))locked.push(car.kind+" at "+car.pose.x.toFixed(1)+","+car.pose.z.toFixed(1));
+  assert.ok(inBox<10,"a car stood "+inBox.toFixed(1)+" s inside a junction box");
+  assert.deepEqual(locked,[],"cars that need not cross the machine's zebra stood more than 60 s");
 });
