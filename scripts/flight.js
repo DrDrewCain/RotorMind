@@ -2185,7 +2185,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   function energize(dt){
     energy.step(poses,dt,{payload:poses.map((_,i)=>aboard(i)),air:air()});
     if(state.kind==="scan")return;
-    const {leave,back,moves,checked}=energy.due(poses,dt,i=>errands.has(i));
+    const {leave,back,moves,checked}=energy.due(poses,dt,i=>errands.has(i),dropNeed);
     for(const {index,bay,charger} of [...leave,...moves]){pins.set(index,bay);chargerOf.set(index,charger);}
     for(const index of back){pins.delete(index);asked.delete(index);}
     const backToWork=back.filter(index=>errands.has(index));
@@ -2204,6 +2204,18 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   function keepsParcel(index){
     const job=errands.get(index);
     return job?.stage==="drop"&&!job.winch;
+  }
+  function dropNeed(index,bay){
+    if(!keepsParcel(index))return null;
+    const job=errands.get(index),from={x:bay.x,y:bay.y,z:bay.z},path=flownPath(space,from,job.point),options={payload:job.payload};
+    if(!path)return null;
+    if(energy.tooWindy(from,path))return policy.fullAt;
+    return Math.min(policy.fullAt,energy.pathCost(from,path,options)+energy.returnCost(path.at(-1),options)+policy.reserve+policy.parcelMargin);
+  }
+  function parcelCharge(index,name){
+    const need=dropNeed(index,pins.get(index));
+    if(need===null)return name;
+    return name+" charging with the parcel on board, "+Math.round(energy.charge(index))+"% of "+Math.round(need)+"% needed";
   }
   function dropLeg(index){
     const job=errands.get(index),from=here(index),path=flownPath(space,from,job.point);
@@ -2747,7 +2759,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const name="D"+(index+1),parcel=job.parcel.label,charging=chargeTrip(index),waits=windbound.has(index)&&!charging;
     const title=job.winch?(job.winch.stage==="pickup"?"Collecting · ":"Setting down · ")+(job.winch.stage==="pickup"?job.from.name:job.to.name):
       job.stage==="pickup"?"To pickup · "+job.from.name:waits?"Waiting for the wind · "+job.to.name:charging?"Charging on the way · "+job.to.name:"Carrying to "+job.to.name;
-    report(title,[(waits?name+" waits at the charger for the wind":name)+" · "+parcel,others()].join(" · "));
+    report(title,[(waits?name+" waits at the charger for the wind":charging?parcelCharge(index,name):name)+" · "+parcel,others()].join(" · "));
     return true;
   }
   function place(i,{data,end},index){

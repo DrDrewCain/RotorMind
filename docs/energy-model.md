@@ -265,6 +265,9 @@ From the profile, the 12 m/s mean is reached in a city at 180 m from a 9.9 m/s s
 - The margin is the charge, less the route's cautious price, `returnCost` at the end, and the 12% reserve.
 - A drone is sent to charge once its charge falls to its own `returnCost` plus the reserve.
 
+**A drone charging with a parcel aboard** leaves its bay as soon as its charge covers what the rest of the trip needs: the cautious price of the way from the bay to the drop, `returnCost` from the drop, the 12% reserve, and a margin of 5 percentage points (`policy.parcelMargin`) for waits no price counts, such as hovering over the drop. It never charges past 90%. While its way to the drop is too windy to fly, it charges on to 90% and waits for the wind as before. The bay it is sent to is the one it reaches and charges to that level soonest, so a swap is chosen only when it is the quicker. Its card says "D6 charging with the parcel on board, N% of M% needed", with its charge and the level it leaves at.
+- Chicago seed 3, with the release's own weather: D6 carried a pizza from Jimmy John's at 23% and was sent to charge at 19%. It then charged on mains for 1,937 s with the parcel aboard, to 90%, and the run ended with it still waiting for the wind on its bay, 2,186 s in all.
+
 **Why the allowance.** In the first one-hour camp run one drone reached 11.8%. The trace showed:
 - it left for the charger at 12.388%, exactly at the old threshold: 12% plus 0.39% priced to the nearest bay;
 - the deck was full, so it flew to a waiting spot, arriving with 12.037% (the leg cost 0.351%, under its price);

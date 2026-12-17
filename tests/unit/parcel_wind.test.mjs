@@ -64,10 +64,11 @@ function stormOnTheWay(run){
 test("a carrier sent to charge in a storm keeps its parcel, charges, and delivers it after, and its trip report counts the energy the trip used and the seconds of the stop, and names the stop among its waits",()=>{
   const run=carrierRun();
   stormOnTheWay(run);
-  run.setWeather(calm);
   const i=run.carrier(),charged=[];
+  let docked=Infinity;
   run.run(900,()=>{
-    if(run.energy.snapshot(run.poses).drones[i]==="charging"&&run.errand()?.carrying&&!charged.length){run.fleet.status();charged.push(run.line.activity);}
+    if(run.energy.snapshot(run.poses).drones[i]==="charging"&&run.errand()?.carrying&&!charged.length){run.fleet.status();charged.push(run.line.activity);docked=run.energy.charge(i);}
+    if(run.energy.charge(i)>docked+2)run.setWeather(calm);
     return Boolean(run.booked("delivered")||run.booked("failed"));
   });
   assert.equal(run.booked("failed"),undefined,"W1 was given up: "+run.booked("failed")?.reason);
