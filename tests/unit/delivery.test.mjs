@@ -137,7 +137,7 @@ test("what the user asked for stays on the status line while the fleet's own ord
   flight.fleet.deliver({id:"A1",kind:"deliver",from,to,parcel:parcelKinds[0],payload:1.2,due:300});
   for(const second of [1,3,6]){
     flight.run(second===1?1:second===3?2:3);
-    assert.match(flight.status,/^(To charger|Charging) · D3/,"after "+second+" s the status read "+flight.status);
+    assert.match(flight.status,/^(Going to charge|Charging) · D3/,"after "+second+" s the status read "+flight.status);
   }
   const spot=flight.site.points.find(point=>point.role==="drop"&&point!==to);
   assert.equal(flight.fleet.errand(spot.x+3,spot.z+3,"the far mailbox"),null);
