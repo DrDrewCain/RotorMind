@@ -12,6 +12,7 @@ const RIDER_SHARE=.3,RIDER_TURN=.04,RIDER_QUEUE=6,ROUTE_M=240,AIM_M=100,ACCESS_M
 const OUT_STEP_M=.7,OUT_SEARCH_M=8,OUT_GAP_S=3,OWED_S=90,OWED_MAX=12;
 const KERB_REACH_M=4,KERB_STEP_M=.1;
 const RAIL_HALF_M=2,RAIL_SIN=.3,RAIL_WARN_M=120;
+const SIDE_GAP_M=1.5,TIGHT_GAP_M=1,PASS_SLOW=.5,PASS_LOOK_M=30,SHIFT_RATE_M=1.2,KERB_SPARE_M=.25,GUEST_SPEED_M=1.8;
 
 function hashOf(...parts){
   let h=2166136261;
@@ -380,7 +381,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
   const trainOn=rail=>trains.vehicles.some(v=>v.active&&v.poses.some((p,i)=>trainCovers(p,v.spec.cars[i],rail,i===0,scale)));
   const random=randomFrom(seed);
   const fleet=[];
-  for(const [kind,count,length,half] of cars)for(let i=0;i<count;i++)fleet.push({kind,length:length*scale,half:half*scale,paint:Math.floor(random()*8),way:null,prev:null,s:0,plan:[],claims:[],amber:new Map(),odo:0,stopped:false,stuck:0,pose:{x:0,z:0,yaw:0,hint:1}});
+  for(const [kind,count,length,half] of cars)for(let i=0;i<count;i++)fleet.push({kind,length:length*scale,half:half*scale,paint:Math.floor(random()*8),way:null,prev:null,s:0,plan:[],claims:[],amber:new Map(),odo:0,stopped:false,stuck:0,shift:0,pose:{x:0,z:0,yaw:0,hint:1}});
   const walkers=Array.from({length:people},(_,i)=>({build:i%builds.length,paint:Math.floor(random()*8),pace:WALK_SPEED_M*scale*builds[i%builds.length]*(.8+random()*.4),side:(random()<.5?-1:1)*WALK_SIDE_M*scale*(.4+random()*.6),way:null,s:0,waiting:false,blocked:0,dodging:0,tried:false,lateral:0,aim:0,stride:0,bound:null,route:[],standing:false,waited:0,kerb:false,heldByCar:0,queueWay:null,stopS:0,stopX:0,stopZ:0,pose:{x:0,z:0,yaw:0,hint:1}}));
   let time=0,focus=[],guests=[],filled=false;
   const onWay=new Map(),holders=new Map(),spans=new Map();
@@ -402,7 +403,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
   const carDegree=new Map();
   for(const e of carEdges)for(const n of [e.from,e.to])carDegree.set(n,(carDegree.get(n)??0)+1);
   const junction=node=>(carDegree.get(node)??0)>=3;
-  const crowdOf=()=>[...walkers.filter(w=>w.way).map(w=>w.pose),...guests];
+  const crowdOf=()=>[...walkers.filter(w=>w.way).map(w=>({x:w.pose.x,z:w.pose.z,r:WALKER_M*scale,road:LIFE_CLASSES.car.has(w.way.edge.class)})),...guests.map(g=>({x:g.x,z:g.z,r:GUEST_M*scale,road:true}))];
   const box=node=>{const signal=signalAt.get(node);return Math.max(JUNCTION_M*scale,signal?signal.width/2+STOP_M*scale:0);};
   const insideCar=(c,x,z,r)=>{
     const dx=x-c.pose.x,dz=z-c.pose.z,cs=Math.cos(c.pose.yaw),sn=Math.sin(c.pose.yaw);
@@ -423,6 +424,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     if(fleet.some(c=>c.way&&Math.hypot(c.pose.x-p.x,c.pose.z-p.z)<(c.length+length)/2+room+c.half+half))return true;
     if(guests.some(g=>Math.hypot(g.x-p.x,g.z-p.z)<length/2+room+half))return true;
     if(way.walks.some(c=>Math.abs(c-s)<length/2+CROSS_HALF_M*scale)||way.tracks.some(t=>Math.abs(t.s-s)<length/2+t.reach))return true;
+    if(way.back&&(onWay.get(way.back.index)??[]).some(c=>c.shift<roomOf(c.way).centre+c.half-1e-9&&Math.abs(way.length-s-c.s-PASS_LOOK_M*scale)<PASS_LOOK_M*scale+length))return true;
     return junction(way.to)&&way.length-s<length/2+box(way.to)||junction(way.from)&&s<length/2+box(way.from);
   };
   const walkerCrowded=(way,s)=>{
@@ -471,7 +473,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
   const place=(agent,ways,near)=>{
     const spot=pick(near,ways,(way,s)=>agent.length?crowded(way,s,agent.length,agent.half):walkerCrowded(way,s));
     if(!spot){agent.way=null;return;}
-    if(agent.length){enter(agent,spot.way,spot.s);agent.plan.length=0;agent.odo=0;}
+    if(agent.length){enter(agent,spot.way,spot.s);agent.plan.length=0;agent.odo=0;agent.shift=0;}
     else{
       agent.way=spot.way;agent.s=spot.s;agent.next=chooseNext(paths.out,spot.way);agent.pose.hint=1;agent.lateral=agent.aim=agent.side;agent.dodging=0;agent.kerb=false;agent.queueWay=null;
       unbind(agent);
@@ -543,22 +545,23 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     const last=path[path.length-1],p=alongLine(last.way,last.way.length,{hint:last.way.points.length-1}),over=d-last.start-last.way.length;
     return {x:p.x+Math.cos(p.yaw)*over,z:p.z+Math.sin(p.yaw)*over};
   };
-  const carPose=(car,path,d,out)=>{
+  const carPose=(car,path,d,out,shift=car.shift)=>{
     const legs=car.prev?[{way:car.prev,start:path[0].start-car.prev.length},...path]:path,axle=car.length*AXLE;
     const front=pointOnPath(legs,d+axle),rear=pointOnPath(legs,d-axle);
-    out.x=(front.x+rear.x)/2;out.z=(front.z+rear.z)/2;out.yaw=Math.atan2(front.z-rear.z,front.x-rear.x);
+    out.yaw=Math.atan2(front.z-rear.z,front.x-rear.x);
+    out.x=(front.x+rear.x)/2-Math.sin(out.yaw)*shift;out.z=(front.z+rear.z)/2+Math.cos(out.yaw)*shift;
     return out;
   };
   const bodyGap=(pose,length,half,x,z)=>{
     const dx=x-pose.x,dz=z-pose.z,cs=Math.cos(pose.yaw),sn=Math.sin(pose.yaw);
     return Math.hypot(Math.max(0,Math.abs(dx*cs+dz*sn)-length/2),Math.max(0,Math.abs(-dx*sn+dz*cs)-half));
   };
-  const futureClear=(car,path,advance,crowd)=>{
-    const next=carPose(car,path,advance,{x:0,z:0,yaw:0}),room=CLEAR_M*scale;
+  const futureClear=(car,path,advance,crowd,shift=car.shift)=>{
+    const next=carPose(car,path,advance,{x:0,z:0,yaw:0},shift),room=CLEAR_M*scale,near=car.length+room;
     for(const p of crowd){
-      if(Math.abs(p.x-next.x)>car.length+room||Math.abs(p.z-next.z)>car.length+room)continue;
-      const after=bodyGap(next,car.length,car.half,p.x,p.z);
-      if(after<room&&after<bodyGap(car.pose,car.length,car.half,p.x,p.z)-1e-9)return false;
+      if(Math.abs(p.x-next.x)>near||Math.abs(p.z-next.z)>near)continue;
+      const after=bodyGap(next,car.length,car.half,p.x,p.z),before=bodyGap(car.pose,car.length,car.half,p.x,p.z);
+      if(after<room&&after<before-1e-9)return false;
     }
     const deck=levelOf(car.way.edge),reach=car.length+car.half+room;
     for(const other of fleet){
@@ -608,7 +611,7 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     for(const p of crowd){
       if(Math.abs(p.x-car.pose.x)>reach||Math.abs(p.z-car.pose.z)>reach)continue;
       const d=alongPath(path,p,band);
-      if(d!==null&&d>front)anchors.push(d-PERSON_M*scale);
+      if(d!==null&&d>front&&!passable(car,path,p))anchors.push(d-PERSON_M*scale);
     }
     for(const line of lines){
       const limit=line.front+front;
@@ -667,6 +670,88 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     }
     return advance;
   };
+  const roomOf=way=>{
+    const width=way.edge.width??0,o=way.edge.oneway?0:width*LANE_SIDE;
+    return {kerb:width/2-o,far:-width/2-o,centre:-o,two:!way.edge.oneway};
+  };
+  const lateralOn=(path,p)=>{
+    for(const {way,start} of path){
+      const s=projectOn(way,p.x,p.z),q=alongLine(way,s,{hint:1}),lat=(p.z-q.z)*Math.cos(q.yaw)-(p.x-q.x)*Math.sin(q.yaw);
+      if(Math.hypot(p.x-q.x,p.z-q.z)>Math.abs(lat)+SAMPLE_M*scale)continue;
+      const room=roomOf(way);
+      return lat<room.kerb&&lat>room.far?{d:start+s,lat}:null;
+    }
+    return null;
+  };
+  const onZebra=(d,r,stretches)=>stretches.some(z=>z.parts.some(part=>part.node===undefined&&d>part.near-r&&d<part.far+r));
+  const edgeTargets=(car,path,crowd,stretches)=>{
+    const front=car.length/2,look=PASS_LOOK_M*scale+front,out=[],cs=Math.cos(car.pose.yaw),sn=Math.sin(car.pose.yaw),band=(car.way.edge.width??0)+car.shift;
+    for(const p of crowd){
+      if(!p.road)continue;
+      const dx=p.x-car.pose.x,dz=p.z-car.pose.z,along=dx*cs+dz*sn;
+      if(along>look+p.r||along<-front-p.r-SIDE_GAP_M*scale||Math.abs(dz*cs-dx*sn)>band+Math.abs(along)*.15)continue;
+      const at=lateralOn(path,p);
+      if(!at||at.d<-front-p.r-SIDE_GAP_M*scale||at.d>look||onZebra(at.d,p.r,stretches))continue;
+      out.push({p,d:at.d,lat:at.lat,r:p.r});
+    }
+    return out;
+  };
+  const oncomingClear=(car,path,end,stretches,swing)=>{
+    if(stretches.some(z=>z.near<end&&z.far>-car.length/2))return false;
+    const cruise=CAR_SPEED_M*scale,span=(end+car.length/2)/Math.max(cruise-GUEST_SPEED_M*scale,1e-6)+2*swing/(SHIFT_RATE_M*scale),reach=car.length+2*cruise*span;
+    for(const {way,start} of path){
+      if(start>reach)break;
+      if(!way.back)return false;
+      for(const other of onWay.get(way.back.index)??[]){
+        const d=start+way.length-other.s;
+        if(d>-(car.length+other.length)/2-GAP_M*scale&&d<reach+other.length/2)return false;
+      }
+    }
+    return true;
+  };
+  const fitShift=(car,targets,gap,lo,hi)=>{
+    for(const t of targets){
+      if(t.lat>=0)hi=Math.min(hi,t.lat-t.r-car.half-gap);
+      else lo=Math.max(lo,t.lat+t.r+car.half+gap);
+    }
+    if(lo>hi+1e-9)return null;
+    return Math.max(lo,Math.min(hi,0));
+  };
+  const passable=(car,path,p)=>{
+    if(!p.road)return false;
+    const at=lateralOn(path,p);
+    if(!at)return false;
+    const room=roomOf(car.way),spare=KERB_SPARE_M*scale,far=room.far+car.half+spare,own=room.two?Math.max(far,room.centre+car.half):far;
+    return fitShift(car,[{lat:at.lat,r:p.r}],TIGHT_GAP_M*scale,own,room.kerb-car.half-spare)!==null;
+  };
+  const passAim=(car,path,targets,stretches)=>{
+    if(!targets.length)return 0;
+    const room=roomOf(car.way),spare=KERB_SPARE_M*scale,hi=room.kerb-car.half-spare,far=room.far+car.half+spare;
+    const own=room.two?Math.max(far,room.centre+car.half):far,end=Math.max(...targets.map(t=>t.d+t.r+car.length/2+SIDE_GAP_M*scale));
+    for(const [gap,lo] of [[SIDE_GAP_M,own],[SIDE_GAP_M,far],[TIGHT_GAP_M,own],[TIGHT_GAP_M,far]]){
+      const aim=fitShift(car,targets,gap*scale,lo,hi);
+      if(aim===null||aim<own-1e-9&&!oncomingClear(car,path,end,stretches,Math.abs(aim)))continue;
+      return aim;
+    }
+    return 0;
+  };
+  const passSpeed=(car,targets,aim,cruise)=>{
+    const front=car.length/2,side=SIDE_GAP_M*scale,tight=TIGHT_GAP_M*scale,swing=Math.abs(aim-car.shift)/(SHIFT_RATE_M*scale);
+    let speed=cruise;
+    for(const t of targets){
+      if(t.d<-front-t.r)continue;
+      const gap=Math.abs(t.lat-car.shift)-t.r-car.half,later=Math.abs(t.lat-aim)-t.r-car.half,room=t.d-front-t.r;
+      if(room>0&&later>gap+1e-9&&gap<side)speed=Math.min(speed,room/Math.max(swing,1e-6));
+      if(t.d>front+t.r+cruise||gap>=side||gap<tight)continue;
+      speed=Math.min(speed,cruise*(PASS_SLOW+(1-PASS_SLOW)*(gap-tight)/(side-tight)));
+    }
+    return speed;
+  };
+  const steer=(car,path,aim,dt,crowd)=>{
+    const most=SHIFT_RATE_M*scale*dt,next=car.shift+Math.max(-most,Math.min(most,aim-car.shift));
+    if(Math.abs(next-car.shift)<1e-12||!futureClear(car,path,0,crowd,next))return;
+    car.shift=next;
+  };
   function stepCar(car,dt,crowd){
     const offMap=car.way&&!car.plan.length&&!onward(roads.out,car.way).length&&car.s+car.length/2>=car.way.length-1e-9;
     if(!car.way||offMap||!nearFocus(car.pose.x,car.pose.z,BUCKET)||car.stuck>STUCK_S){
@@ -677,7 +762,10 @@ export function cityLife(graph,{scale=1,seed=1,cars=CARS,people=PEOPLE,radius=NE
     }
     extend(car);
     const path=pathOf(car),cruise=CAR_SPEED_M*scale,lines=stopLines(car),stretches=stretchesOf(car,path);
-    let advance=cruise*dt;
+    const targets=edgeTargets(car,path,crowd,stretches);
+    const aim=passAim(car,path,targets,stretches);
+    steer(car,path,aim,dt,crowd);
+    let advance=passSpeed(car,targets,aim,cruise)*dt;
     for(const line of lines){
       if(line.front<-1e-9)continue;
       const light=signalLight(line.signal,line.group,time);
