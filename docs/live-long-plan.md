@@ -150,7 +150,7 @@ So a left-out wait is still predicted from its twin on another machine. The 32 s
 
 The table is lowest in every city, from 0.019 (San Diego) to 0.074 (Shanghai). It uses no future: seconds closed counts up from the past, and the signal is the present reading. Its keys are not hidden from the learners. The frames carry crossing_m, crossing_signal and crossing_open (only crossing_change is withheld), so 32 s of frames hold seconds closed up to 32. A linear readout cannot count them; the table can.
 
-So "worth using" will ask the latent learner to beat the table, the strongest simple learner, by the margin through its own better readout. On hours 1 to 5 the table sits at 0.040. Made by `python scripts/readout_choice.py --simple`, in `data/live-03/readout-choice/simple.json`. The plain rate there is the comparison's to the last digit, so both are scored on the same moments.
+So "worth using" will ask the latent learner to come within 0.01 of the table, the strongest simple learner. On hours 1 to 5 that means a mean of no more than about 0.050, where the 32 s inputs through a line reach 0.107. Made by `python scripts/readout_choice.py --simple`, in `data/live-03/readout-choice/simple.json`. The plain rate there is the comparison's to the last digit, so both are scored on the same moments.
 
 ## Read while building the runs (2026-12-17)
 
