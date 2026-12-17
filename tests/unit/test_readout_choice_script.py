@@ -45,6 +45,6 @@ def test_a_city_run_in_one_hour_pieces_gives_the_same_result_as_in_one_go(tmp_pa
     while pieces is None and calls < 5:
         pieces = advance("x", "now", hours.__getitem__, tmp_path / "pieces", 0.0, make, (1, 2, 3), (0, 2))
         calls += 1
-    assert calls == 3
+    assert calls == 3 and pieces is not None
     assert pieces["scores"] == whole["scores"] and pieces["picks"] == whole["picks"] and pieces["hours"] == whole["hours"]
     assert json.loads((tmp_path / "pieces" / "x-now.json").read_text())["scores"] == whole["scores"]
