@@ -2787,8 +2787,13 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     if(index===undefined||!asked.has(index)||!energy)return false;
     const {charger}=asked.get(index),name="D"+(index+1);
     const charging=energy.snapshot(poses).drones[index]==="charging";
-    report((charging?"Charging · ":"To charger · ")+name,[name+(charging?" charging at ":" heading to ")+charger,Math.round(energy.charge(index))+"%",others()].join(" · "));
+    report((charging?"Charging · ":"Going to charge · ")+name,[askedWords(name,charger,charging,widened.has(index)),Math.round(energy.charge(index))+"%",others()].join(" · "));
     return true;
+  }
+  function askedWords(name,charger,charging,longWay){
+    if(charging)return name+" charging at "+charger;
+    if(longWay)return name+" to "+charger+": "+LONG_WAY;
+    return name+" heading to "+charger;
   }
   function errandLine(index,job){
     if(job.kind==="deliver")return deliveryStatus(index,job);

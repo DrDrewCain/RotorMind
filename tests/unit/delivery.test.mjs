@@ -493,7 +493,7 @@ test("a nearer machine that would end below its reserve is still passed over for
   const near=machine("D1",{x:30,seconds:8,energy:9,spare:-3}),far=machine("D2",{x:45,seconds:11,energy:2});
   const pick=chooseVehicle([far,near],{id:"O1",kind:"click",to:{x:0,y:2,z:0},payload:0});
   assert.equal(pick.vehicle.id,"D2");
-  assert.match(pick.passed[0].reason,/^D1 is nearer but at 80%$/);
+  assert.match(pick.passed[0].reason,/^D1 is nearer but the way is too long for its charge$/);
 });
 
 test("for a click, pricing stops only once no farther machine could arrive sooner",()=>{
