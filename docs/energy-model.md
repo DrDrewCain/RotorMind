@@ -286,17 +286,18 @@ Property test: over 60 seeded scenarios, no drone that passes the margin runs ou
 
 ## Waiting in the air, setting down, and running out
 
-A drone can be held in the air with nowhere to go: the planner has not found it a way yet, or the wind is above its rating. It pays hover power the whole time, so waiting eats the charge it needs to reach a charger.
+A drone can be held in the air with nowhere to go, because the planner has not found it a way yet. It pays hover power the whole time, so waiting eats the charge it needs to reach a charger.
 
 **What the fleet does.**
-- A drone is called back to charge when its charge falls to `returnCost` with what it carries plus the 12% reserve. Usually it then flies to its charger at once. A carrier waiting for the wind does the same, with its parcel aboard.
+- A drone is called back to charge when its charge falls to `returnCost` with what it carries plus the 12% reserve. Usually it then flies to its charger at once.
 - If it is called back but stands still in the air, because no way has been found yet, every energy tick (0.25 s) compares its charge, less the way down, less `returnCost` from the ground with what it carries, against the 12% reserve.
 - It may spend a tenth of the reserve hovering first, 1.2% of the pack: `hoverAllowance` in energy.js. This number is ours, not from PX4 or a published source. It is there because the call back comes just where waiting begins to eat the reserve, so a drone whose way is found a few seconds later would otherwise land and take off again at once. In the first Chicago runs, two drones did exactly that, standing on the ground for 1 s and 2 s.
 - Once the allowance is spent, it sets down with its motors off. A drone on the ground with the set-down mark spends nothing while it stands still.
-- It sets down straight below if the ground there is clear. Clear means: street level, no building, tree, lamp, water or carriageway within 1.2 m, inside the outline, safe from the airspace's own rules, no other drone or claimed place within 1.3 m, and no person or ground machine the fleet is told of within 1.2 m. In the camp, ground is clear when it is flat and low in a ring of 1.2 m.
-- People: the fleet is told of nobody on the ground yet. The walkers live in the scene's traffic and the people layer, and neither reaches the fleet. The ordinary delivery has no rule for anyone below its winch either. So the check for people is in place but has nothing to check against until the scene passes its walkers and machines in.
-- On the way down, a drone that finds a person or machine within 1.2 m of its place brakes to a stop in the air and waits there, motors running, until they have gone. Then it goes on down.
-- If the ground below is not clear, it takes the nearest clear place on rings of 1.2 m around it, out to 24 m. It flies there in a straight line at its height and then straight down, and only if every frame of that way is safe: a lamp post in the way rules that place out. The way across is priced as a leg, and counts against the reserve.
+- Distances here are in scene units: 1.2 units is 4.8 m in a mapped city and 1.2 m at a generated site.
+- It sets down straight below if the ground there is clear. Clear means: street level, no building, tree, lamp, water or carriageway within 1.2 units, inside the outline, safe from the airspace's own rules, no other drone or claimed place within 1.3 units, and no person or ground machine the fleet is told of within 1.2 units. In the camp, ground is clear when it is flat and low in a ring of 1.2 units.
+- People: the page tells the fleet who is on the ground through `groundBodies` in `scripts/ground_bodies.js`. In a mapped city that is the walkers out on a street and the rovers and walking robots. In a generated town it is its pedestrians, its cars, its tractors and its floor movers. The fleet asks only once the energy check says a set-down is due, and only about the place it means to land on, within 1.2 units of it. When someone stands there it asks about the next clear place, once each, until one is free. The ordinary delivery has no rule for anyone below its winch.
+- On the way down, a drone that finds a person or machine within 1.2 units of its place brakes to a stop in the air and waits there, motors running, until they have gone. Then it goes on down.
+- If the ground below is not clear, it takes the nearest clear place on rings 1.2 units apart around it, out to 24 units. It flies there in a straight line at its height and then straight down, and only if every frame of that way is safe: a lamp post in the way rules that place out. The way across is priced as a leg, and counts against the reserve.
 - It does not start down while the way down crosses another drone's planned track. It tries again at the next energy tick.
 - The descent is its own straight move, not a planned route. It does not wait for the planner: if a search is running, the search is stopped and every other drone brakes, as for any new plan.
 - It keeps its charger, and its parcel and order if it has them. Once on the ground it flies to the charger when a way is found. It is on its way to charge the whole time, so its time on the ground counts as charging and the trip does not teach.
@@ -323,14 +324,15 @@ With `COM_LOW_BAT_ACT` set to 3, it returns at the critical level and lands at t
 - A drone in the air with the search held and its charge falling goes straight down above the reserve, spends nothing on the ground, says so, and reaches a charger above the reserve once the search is free.
 - A drone above ground that is not clear, or above the place another drone is sent to, sets down on the nearest clear ground, above the reserve.
 - A drone low in the air with a lamp post between it and the nearest clear ground goes to clear ground it reaches without passing the post.
-- A drone above a person sets down at least 1.2 m from them.
+- A drone above a person sets down at least 1.2 units from them.
 - A drone above a wide roof whose clear ground is about 24 units away still has its way to a charger and the reserve when it lands.
 - A drone whose search runs on and on does not wait for it: it goes straight down without stopping in the air.
 - A drone on its way down stops in the air when a person comes under it, and goes on down once they have gone.
 - A drone whose way is found within the hover allowance does not set down.
 - The check before a drone starts down, on constructed tracks, finds a level flight that crosses its column at the same moment and height. It does not flag one that passes 2 units above, or one that crossed before.
 - A drone at 0% over a roof only goes down, even when told to charge.
-- A carrier waiting for the wind whose call back can fly does not set down: it reaches the charger with its parcel aboard.
+- A drone waiting in the air to charge whose set-down is not yet due asks nobody who stands on the ground.
+- Once its set-down is due, a drone with a person below it asks about each place it might land on once, within 1.2 units of that place, all in one energy tick.
 
 ## Charging
 
