@@ -45,18 +45,21 @@ The code is `src/world/long_life.py` and `scripts/live_long.py`, with tests in `
 - **Cities.** Of the 19 kept streams in alphabetical order, every other one from the second chooses: Bangkok, Berlin, Hong Kong, Los Angeles, New York, San Diego, San Jose, Shanghai and Vancouver. The other ten confirm: Amsterdam, Barcelona, Chicago downtown, Las Vegas, Miami, Rome, San Francisco, Seattle, Toronto and Washington.
 - **Hours.** Episodes 1 to 30, in order. Episode 3 is watched like the others and left out of every score.
 - **Replay.**
-  - Each city keeps the last 6 hours whole. Of every older hour it keeps 6 pieces of 120 s, starting at 0, 600, …, 3,000 s.
+  - Each city keeps the last 6 hours whole. Of every older hour it keeps 5 pieces of 120 s, starting at 0, 720, …, 2,880 s.
   - Frames are kept in half precision. The largest rounding is 0.5 on a distance of up to 1,671 m, and no column passes 2,048. The two columns of the own change are kept in single precision.
   - Each learning step draws its moments evenly from every moment and machine whose 40 s window lies inside one kept piece. From the current hour it takes only moments with t + 8 no later than now.
-  - At hour 30 this is 38,880 s, or 29.9 MB a city: 269 MB for the 9 cities and 299 MB for the 10.
+  - At hour 30 this is 36,000 s, or 29.1 MB a city with the pace and own columns counted: 262 MB for the 9 cities and 291 MB for the 10.
+  - At each hour's border the old and the new pool exist together for a moment.
 - **Rates.** 1e-4 for A, B and C.
 - **Marked: B's 512 latents.** B draws 86 moments, so the present and the five goal latents give 516 latents for SIGReg. They come from overlapping windows of 86 moments.
 - **Marked: the own change, in place of the pace.**
   - The pace is column 5 of the frame, so recovering it would only decode the present.
   - B and C instead recover the change of speed and charge from t to t + 1, from the latents at t and t + 1. Each change is scaled by its running mean and spread, and the loss has weight 1.
   - The speed change is itself the next frame's `accel` column.
-  - C's decoder of the present also has weight 1.
+- **Decoders.** A keeps its decoder as before: weight 0.5, reading the predicted latents 1, 2, 3, 5 and 8 s ahead and the present one. C's decoder reads only the present latent, with weight 0.5.
 - **The border.** No window and no target crosses it. A lesson whose t + 8 falls after the hour's end is dropped, which is at most the last 8 s of each hour.
 - **Untrained copy.** The same seeds give A, B and C the same untrained encoder, so one untrained copy serves all three.
 - **Scaled latents** are not used, because the ridge scales each window itself.
-- **Marked: the readout.** On 128 latents after one hour, the ridge picks its weakest strength in every window of every city. 37 to 41% of its forecasts end at 0 or 1, and it scores worse than the plain rate.
+- **Marked: the readout.** This is the timing hour on the 9 cities, minutes 30 to 60. It is one hour and not a result.
+  - On the watched versions' 128 latents, the ridge picked its weakest strength in every window of every city, checked at the hour's end. 37 to 40% of its forecasts end at 0 or 1, and it scores 0.333 to 0.349, against 0.219 for a running plain rate.
+  - Through the untrained copy, 12% end at 0 or 1 and it scores 0.250.
