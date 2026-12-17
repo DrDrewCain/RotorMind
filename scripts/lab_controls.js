@@ -63,6 +63,7 @@ export function describeEvent(row){
     case "delivered":return who+" delivered · "+row.command+" in "+Math.round(row.seconds)+" s, "+Math.round(row.distance)+" m, "+row.energy.toFixed(1)+"% charge";
     case "failed":return who+" could not finish · "+row.command+" · "+row.reason;
     case "waiting":return row.command+" waits · "+row.message;
+    case "ahead":return d+" goes first at "+row.place+" · D"+row.waiting+" waits until it has gone";
     case "retrying":return (row.drone?d+" has no safe route there yet":"No safe route for that change yet")+", trying again · "+row.message;
     case "released":return (row.vehicle?row.reason:row.reason?d+" "+row.reason:d+" had not reached the pickup after "+Math.round(row.waited)+" s")+" · "+row.command+" offered to another machine";
     case "finished":return d+" done at "+row.command+(afterVisit[row.then]?.(row)??"");

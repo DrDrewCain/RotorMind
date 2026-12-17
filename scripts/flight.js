@@ -1572,6 +1572,10 @@ export function* oneAtATime(space,prefix,frames,targets,{elapsed,going,limit},fl
   return {waiting:waiting(),reasons:new Map(waiting().map(i=>[i,reasons.get(i)??PLANNING_LIMIT]))};
 }
 
+export function placeGoesFirst(doneAndGone,holders){
+  return holders.length>0&&holders.every(({seconds,given})=>!given&&seconds>doneAndGone);
+}
+
 export const SETTLE_EFFORT=Object.freeze({each:8e6,all:12e6});
 export const STAND_BY="it waits while the drones around it go first, and plans again once they have moved off",STAND_BY_S=10;
 
@@ -2628,6 +2632,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       if(waitsForPickup(job)&&stopped())job.patience+=dt;
       if(waitsForPickup(job)&&clock-job.assignedAt>job.patience){giveBack(index,job);moved=true;continue;}
       if(job.stand&&!crowds(job.point,otherPins(index))){job.stand=null;pins.set(index,job.point);moved=true;continue;}
+      if(job.stand&&goesFirst(index,job)){giveAhead(index,job);moved=true;continue;}
       if(visiting(job)&&job.arrived){
         job.held=(job.held??0)+dt;
         if(job.held>=clickHold){errands.delete(index);pins.delete(index);freed.add(index);visitDone(index,job,nextWork(index));moved=true;}
@@ -2640,6 +2645,34 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       if(visiting(job))book({type:"arrived",id:job.id,vehicle:"D"+(index+1),distance:thousandths((job.distance??0)/perMetre),energy:energy?thousandths(energy.used[index]-job.spentAt):0});
     }
     if(moved)retask();
+  }
+  function holdersOf(index,job){
+    return [...pins].filter(([i,point])=>i!==index&&distance(job.point,point)<pinGap).map(([i])=>i);
+  }
+  function goesFirst(index,job){
+    const route=droneRoute(index,job.point,poses[index],job.payload);
+    return Boolean(route)&&placeGoesFirst(route.seconds+winchDown+winchUp+travelSeconds(pinGap,motion.cruise,motion.speedUp,motion.braking),holdersOf(index,job).map(holding));
+  }
+  function holding(i){
+    const held=errands.get(i),onTheWay=held?.kind==="deliver"&&pins.get(i)===held.point&&!held.arrived&&!held.winch;
+    if(!onTheWay)return {seconds:-Infinity,given:false};
+    return {seconds:droneRoute(i,held.point,poses[i],held.payload)?.seconds??-Infinity,given:held.firstAt===held.point};
+  }
+  function giveAhead(index,job){
+    const waiting=holdersOf(index,job);
+    job.stand=null;job.firstAt=job.point;pins.set(index,job.point);
+    for(const i of waiting){
+      pinErrand(i,errands.get(i));
+      log("ahead",{drone:index+1,command:job.label,place:placeOf(job),waiting:i+1});
+    }
+  }
+  function placeOf(job){
+    return job.stage==="pickup"?job.from.name:job.to.name;
+  }
+  function besideWords(index,job){
+    const [holder]=holdersOf(index,job),held=errands.get(holder);
+    const doing=held?.kind!=="deliver"?"there":held.stage==="pickup"?"collecting there":"setting down there";
+    return "D"+(index+1)+" waits beside the "+(job.stage==="pickup"?"pickup":"drop-off")+(holder===undefined?"":": D"+(holder+1)+" is "+doing+" first");
   }
   function waitsForPickup(job){
     return job.kind==="deliver"&&job.stage==="pickup"&&!job.arrived;
@@ -2678,7 +2711,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const name="D"+(index+1),parcel=job.parcel.label,charging=chargeTrip(index),waits=windbound.has(index)&&!charging;
     const title=job.winch?(job.winch.stage==="pickup"?"Collecting · ":"Setting down · ")+(job.winch.stage==="pickup"?job.from.name:job.to.name):
       job.stage==="pickup"?"To pickup · "+job.from.name:waits?"Waiting for the wind · "+job.to.name:charging?"Charging on the way · "+job.to.name:"Carrying to "+job.to.name;
-    report(title,[(waits?name+" waits at the charger for the wind":name)+" · "+parcel,others()].join(" · "));
+    report(title,[(waits?name+" waits at the charger for the wind":job.stand?besideWords(index,job):name)+" · "+parcel,others()].join(" · "));
     return true;
   }
   function place(i,{data,end},index){
