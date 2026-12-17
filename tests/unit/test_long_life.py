@@ -11,7 +11,7 @@ from src.world.jepa import unit_directions
 from src.world.live_streams import running_scale
 from src.world.live_learner import DIRECTION_SEED, adam_flat, adam_update, inputs_at, layers, mlp, sigreg_each
 from src.world.long_life import (VERSIONS, Hour, Life, LifeConfig, advance_life, create_life, drawable, drawn, effective_rank, every_start, kept_pieces, life_losses,
-                                 features_of, load_life, next_hour, pool_bytes, pool_windows, present_windows, rolled_out, save_life, scaled_frames,
+                                 features_of, load_life, net_batch, next_hour, pool_bytes, pool_windows, present_windows, rolled_out, save_life, scaled_frames,
                                  spread_moments, start_windows, watch)
 from src.world.life_readouts import LEARNERS, net_output, plain_now, pool_times, refit_moments
 from src.world.readout_choice import time_folds, wait_ids
@@ -396,3 +396,20 @@ def test_every_learner_s_network_moves_from_its_start_and_a_life_with_every_lear
     assert resumed.readouts.table is not None and part.readouts.table is not None and np.array_equal(resumed.readouts.table, part.readouts.table)
     watch(resumed, hours(1), SECONDS, budget=1e9)
     same(resumed, whole)
+
+
+def test_the_untrained_copy_refits_and_trains_its_readouts_on_the_very_moments_the_watched_versions_draw() -> None:
+    watched = create_life(SMALL, [3, 4], [3e-3, 1e-3], hours(0), torch.float64, CPU, store=torch.float64)
+    untrained = everyone()
+    for life in (watched, untrained):
+        watch(life, hours(0), SECONDS, budget=1e9)
+    assert np.array_equal(watched.pool.labels, untrained.pool.labels, equal_nan=True)
+    for start, seed in enumerate(watched.seeds):
+        for now in range(0, SECONDS, SMALL.every):
+            assert np.array_equal(refit_moments(watched.pool.labels[start], SMALL.cap, np.random.default_rng([seed, now, 3])),
+                                  refit_moments(untrained.pool.labels[start], SMALL.cap, np.random.default_rng([seed, now, 3])))
+    for second in (20, 37, SECONDS - 1):
+        mine, theirs = net_batch(watched, second), net_batch(untrained, second)
+        assert mine is not None and theirs is not None and np.array_equal(mine, theirs)
+    assert np.array_equal(watched.readouts.steps, untrained.readouts.steps)
+    assert np.array_equal(watched.readouts.picks["latent"] + watched.readouts.flat["latent"], untrained.readouts.picks["latent"] + untrained.readouts.flat["latent"])

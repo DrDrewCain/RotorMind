@@ -436,9 +436,13 @@ def forecast(life: Life, hour_data: list[Hour], second: int) -> None:
         readouts.forecasts[f"{learner}/net"][hour][:, second] = np.where(asked, net, np.nan)
 
 
+def net_batch(life: Life, second: int) -> np.ndarray | None:
+    return net_moments(life.pool.labels, life.config.net_batch, [np.random.default_rng([seed, life.hour, second, 2]) for seed in life.seeds])
+
+
 def nets_learn(life: Life, second: int) -> None:
     pool, config, readouts = life.pool, life.config, life.readouts
-    moments = net_moments(pool.labels, config.net_batch, [np.random.default_rng([seed, life.hour, second, 2]) for seed in life.seeds])
+    moments = net_batch(life, second)
     if moments is None:
         return
     windows = present_windows(pool, moments, config)

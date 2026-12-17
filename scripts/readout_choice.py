@@ -10,10 +10,16 @@ from functools import partial
 from pathlib import Path
 
 import numpy as np
+import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.live_long import CHOOSING, OPENS, RECORDINGS
+from scripts.live_long import hour_from as live_hour
+from src.world.life_readouts import create_readouts, join_simple, plain_now, table_now
+from src.world.life_scores import brier_parts, pooled
+from src.world.long_life import Hour
+from src.world.running_ridge import LAG
 from src.world.live_streams import SECONDS, episode_events, episode_stream
 from src.world.motion import load_motion
 from src.world.readout_choice import ChoiceLife, asked_labels, chosen_readout, city_scores, create_choice, load_choice, run_hour, save_choice
@@ -71,6 +77,40 @@ def merged_cities(results: list[dict[str, object]]) -> list[dict[str, float]]:
     return list(cities.values())
 
 
+def simple_forecasts(hours: list[Hour], context: int = 32) -> dict[str, list[np.ndarray]]:
+    seconds, machines = hours[0].labels.shape
+    made = create_readouts((), {}, [0], machines, seconds, 1, True, torch.float64, torch.device("cpu"))
+    found: dict[str, list[np.ndarray]] = {"plain": [], "table": []}
+    for hour in hours:
+        if hour.signal is None or hour.closed is None:
+            raise ValueError("the table needs the signal and the seconds closed")
+        asked = np.where(np.isfinite(hour.labels) & (np.arange(seconds)[:, None] >= context - 1), hour.labels, np.nan)
+        plain, table = np.full(asked.shape, np.nan), np.full(asked.shape, np.nan)
+        for second in range(seconds):
+            if second >= LAG:
+                join_simple(made, asked[second - LAG][None], hour.signal[second - LAG][None], hour.closed[second - LAG][None])
+            now = np.isfinite(asked[second])
+            if now.any():
+                plain[second, now] = plain_now(made)[0]
+                table[second, now] = table_now(made, hour.signal[second][None], hour.closed[second][None])[0, now]
+        found["plain"].append(plain)
+        found["table"].append(table)
+    return found
+
+
+def simple_step(cities: tuple[str, ...], recordings: Path, folder: Path) -> dict[str, object]:
+    each = {}
+    for city in cities:
+        hours = [live_hour(recordings, city, episode) for episode in EPISODES]
+        found = simple_forecasts(hours)
+        labels = np.stack([h.labels for h in hours])[:, None]
+        each[city] = {name: float(pooled(*brier_parts(np.stack(kept)[:, None], labels), SCORED)[0]) for name, kept in found.items()}
+    means = {name: float(np.mean([c[name] for c in each.values()])) for name in ("plain", "table")}
+    result: dict[str, object] = {"means": means, "cities": each}
+    (folder / "simple.json").write_text(json.dumps(result, indent=1))
+    return result
+
+
 def summary(folder: Path) -> dict[str, object]:
     results = [json.loads(path.read_text()) for path in sorted(folder.glob("*-*.json"))]
     picks: dict[str, list[int]] = {}
@@ -85,10 +125,14 @@ def main() -> None:
     parser.add_argument("--cities", nargs="*", default=list(CHOOSING))
     parser.add_argument("--kind", choices=("now", "window"), default="now")
     parser.add_argument("--summary", action="store_true")
+    parser.add_argument("--simple", action="store_true")
     parser.add_argument("--folder", type=Path, default=FOLDER)
     parser.add_argument("--budget", type=float, default=200.0)
     args = parser.parse_args()
     args.folder.mkdir(parents=True, exist_ok=True)
+    if args.simple:
+        print(json.dumps(simple_step(tuple(args.cities), RECORDINGS, args.folder), indent=1))
+        return
     if args.summary:
         found = summary(args.folder)
         (args.folder / "summary.json").write_text(json.dumps(found, indent=1))

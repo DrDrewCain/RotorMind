@@ -137,7 +137,7 @@ Fits whose labels never varied are counted apart: 967 in the bank and 1 in the r
 
 So a left-out wait is still predicted from its twin on another machine. The 32 s bank then picks the weakest strength in 41% of its fits, and that is the same failure the page's ridge had. The bank's other weakness is its window: at most 300 lessons, and only 30 or 100 in two of its three fits.
 
-**The page's ridge would have failed here as well.** The waits bank is the page's ridge with two repairs: whole waits left out, and a fourth, stronger strength. Even with both, it ends above the plain rate on both inputs. Without them, the page's ridge picked the weakest strength in every 300-lesson fit on these inputs. On the live-02 streams it clipped 24 to 34% of its forecasts for this second's numbers, with Brier 0.287 to 0.337 against 0.218 to 0.232 for the plain rate. It was not run again on these exact moments.
+**The page's ridge would have failed here as well.** The waits bank is the page's ridge with two repairs: whole waits left out, and a fourth, stronger strength. Even with both, it ends above the plain rate on both inputs. Without them, as marked above for the timing hour, the page's ridge picked its weakest strength in every window of every city on the watched latents, and it scored 0.333 to 0.349 against 0.219 for the plain rate. It was not run on these raw-input moments; the repaired bank stands in for it as its better case.
 
 ## Read while building the runs (2026-12-17)
 
