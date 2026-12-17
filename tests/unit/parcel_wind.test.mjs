@@ -64,10 +64,10 @@ function stormOnTheWay(run){
 test("a carrier sent to charge in a storm keeps its parcel, charges, and delivers it after, and its trip report counts the energy the trip used and the seconds of the stop, and names the stop among its waits",()=>{
   const run=carrierRun();
   stormOnTheWay(run);
-  const i=run.carrier(),charged=[];
+  const i=run.carrier(),charged=[],cards=[];
   let docked=Infinity;
   run.run(900,()=>{
-    if(run.energy.snapshot(run.poses).drones[i]==="charging"&&run.errand()?.carrying&&!charged.length){run.fleet.status();charged.push(run.line.activity);docked=run.energy.charge(i);}
+    if(run.energy.snapshot(run.poses).drones[i]==="charging"&&run.errand()?.carrying&&!charged.length){run.fleet.status();charged.push(run.line.activity);cards.push(run.line.detail);docked=run.energy.charge(i);}
     if(run.energy.charge(i)>docked+2)run.setWeather(calm);
     return Boolean(run.booked("delivered")||run.booked("failed"));
   });
@@ -75,6 +75,7 @@ test("a carrier sent to charge in a storm keeps its parcel, charges, and deliver
   assert.equal(run.booked("delivered")?.vehicle,"D"+(i+1),"W1 was not delivered by its carrier");
   assert.ok(charged.length>0,"the carrier never charged with the parcel aboard");
   assert.match(charged[0],/^Charging/,"while it charged with the parcel aboard the line said: "+charged[0]);
+  assert.doesNotMatch(cards[0],/needed/,"in the storm, with no price for its way to the drop, the card said: "+cards[0]);
   const sent=run.rows.find(row=>row.event==="dispatch"&&row.id==="W1"),done=run.rows.find(row=>row.event==="delivered"&&row.command===sent.command);
   const trip=run.trips.find(report=>report.job?.id==="W1");
   assert.equal(trip.outcome,"delivered");

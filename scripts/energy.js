@@ -602,10 +602,10 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
     if(!bays.length||tooWindy(from,path))return -Infinity;
     return charge[i]-pathCost(from,path,options)-returnCost(path.at(-1),options)-policy.reserve;
   }
-  function request(i,at,need=noNeed){
+  function request(i,at){
     if(holding.has(i)&&!holding.get(i).done)return null;
     if(holding.has(i))release(i);
-    const choice=placeFor(i,at,need);
+    const choice=placeFor(i,at);
     if(!choice)return null;
     const place=choice.bay??choice.spot;
     place.holder=i;

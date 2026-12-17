@@ -14,17 +14,20 @@ function chicagoThree(){
   return {site,space,from,to,pizza:parcelKinds.find(kind=>kind.name==="delivery_pizza_stack")};
 }
 
-test("a drone with a parcel that needs only a little more charge goes to the nearer mains bay rather than a farther swap, and leaves it once it has what it needs, not at 90%",()=>{
-  const {space,from}=chicagoThree(),over=hoverOver(space,from.set);
-  const energy=createEnergy(space,6,{levels:[20,90,90,90,90,90]}),need=(i,bay)=>i===0?21:null;
-  const quick=energy.request(0,over,need);
+test("a drone over Steffens Cafe & Bakery that must charge, and whose parcel needs only one point more, goes to the nearer mains bay rather than a farther swap, and leaves it once it has what it needs, not at 90%",()=>{
+  const {site,space}=chicagoThree(),over=hoverOver(space,site.points.find(point=>point.name==="Steffens Cafe & Bakery").set);
+  const poses=[over,...[1,2,3,4,5].map(k=>({x:over.x+3*k,y:over.y,z:over.z}))];
+  const level=createEnergy(space,6).returnCost(over,{payload:0})+policy.reserve,wanted=level+1;
+  const energy=createEnergy(space,6,{levels:[level,90,90,90,90,90]}),need=i=>i===0?wanted:null;
+  const supply=leave=>energy.chargers[Number(leave.charger.slice(1))-1].supply;
+  const sent=wanted=>energy.due(poses,policy.every,()=>true,wanted).leave.find(row=>row.index===0);
+  const full=sent();
   energy.release(0);
-  const full=energy.request(0,over);
-  assert.equal(energy.chargers[Number(full.charger.slice(1))-1].supply,"swap","with no need given the drone goes to "+full.charger);
+  const quick=sent(need);
+  assert.equal(supply(full),"swap","with no need given the drone goes to "+full.charger);
   assert.notEqual(quick.charger,full.charger);
-  assert.equal(energy.chargers[Number(quick.charger.slice(1))-1].supply,"mains","needing 21% it goes to "+quick.charger);
-  energy.release(0);
-  const placed=energy.request(0,over,need),poses=[placed.bay,...[1,2,3,4,5].map(k=>({x:over.x+3*k,y:over.y,z:over.z}))];
+  assert.equal(supply(quick),"mains","needing "+wanted.toFixed(1)+"% it goes to "+quick.charger);
+  poses[0]=quick.bay;
   energy.step(poses,frame);
   let seconds=0,back=[];
   while(!back.includes(0)&&seconds<600){
@@ -33,11 +36,11 @@ test("a drone with a parcel that needs only a little more charge goes to the nea
     back=energy.due(poses,.25,()=>true,need).back;
   }
   assert.ok(back.includes(0),"the drone was still charging after 600 s at "+energy.charge(0).toFixed(2)+"%");
-  assert.ok(energy.charge(0)>=21&&energy.charge(0)<21.1,"it left its bay at "+energy.charge(0).toFixed(2)+"%");
+  assert.ok(energy.charge(0)>=wanted&&energy.charge(0)<wanted+.1,"it left its bay at "+energy.charge(0).toFixed(2)+"% needing "+wanted.toFixed(2)+"%");
   assert.match(ASSUMPTIONS.parcelMargin,/^ASSUMPTION/);
 });
 
-test("Chicago seed 3: a lone drone at Jimmy John's at 25%, sent to charge with a pizza aboard for the Art Institute Dormitory charges only what its drop, the way back and the reserve need with the margin, says so on its card, is not called back, and delivers",()=>{
+test("Chicago seed 3: a lone drone at Jimmy John's at 25%, held in the air with a pizza aboard for the Art Institute Dormitory until it must charge, charges only what its drop, the way back and the reserve need with the margin, says so on its card, is not called back, and delivers",()=>{
   const {space,from,to,pizza}=chicagoThree();
   const poses=[{...hoverOver(space,from.set),yaw:0}];
   const energy=createEnergy(space,1,{levels:[25]}),rows=[],books=[],line={activity:"",detail:""};
@@ -55,13 +58,10 @@ test("Chicago seed 3: a lone drone at Jimmy John's at 25%, sent to charge with a
   const errand=()=>fleet.errands.find(e=>e.id==="S29"),carrier=()=>rows.find(row=>row.event==="dispatch"&&row.id==="S29")?.drone-1;
   const flyingToDrop=()=>{const job=errand();return Boolean(job?.carrying&&!job.winch&&Math.hypot(...Object.values(fleet.velocities[job.index]))>1);};
   assert.ok(run(600,flyingToDrop),"the pizza never left Jimmy John's");
-  const i=carrier(),due=energy.due;
-  energy.due=(at,dt,keep,need)=>{
-    const result=due(at,dt,keep,need);
-    if(!result.checked)return result;
-    energy.due=due;
-    return {...result,leave:[...result.leave,energy.request(i,at[i],need)]};
-  };
+  const i=carrier(),sent=()=>rows.find(row=>row.event==="charge"&&row.drone===i+1);
+  fleet.stop();
+  assert.ok(run(900,()=>Boolean(sent())),"D"+(i+1)+" held in the air with the pizza and was never sent to charge, at "+energy.charge(i).toFixed(1)+"%");
+  assert.equal(fleet.send("resume"),null);
   const docked=()=>energy.snapshot(poses).drones[i]==="charging";
   assert.ok(run(300,docked),"D"+(i+1)+" never reached a charger");
   const bay={...poses[i]},path=flownPath(space,bay,errand().point),margin=5;

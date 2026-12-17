@@ -2205,17 +2205,23 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const job=errands.get(index);
     return job?.stage==="drop"&&!job.winch;
   }
-  function dropNeed(index,bay){
+  function dropWay(index,bay){
     if(!keepsParcel(index))return null;
-    const job=errands.get(index),from={x:bay.x,y:bay.y,z:bay.z},path=flownPath(space,from,job.point),options={payload:job.payload};
-    if(!path)return null;
-    if(energy.tooWindy(from,path))return policy.fullAt;
+    const job=errands.get(index),from={x:bay.x,y:bay.y,z:bay.z},path=flownPath(space,from,job.point);
+    return path?{from,path,options:{payload:job.payload},windy:energy.tooWindy(from,path)}:null;
+  }
+  function wayNeed({from,path,options}){
     return Math.min(policy.fullAt,energy.pathCost(from,path,options)+energy.returnCost(path.at(-1),options)+policy.reserve+policy.parcelMargin);
   }
+  function dropNeed(index,bay){
+    const way=dropWay(index,bay);
+    if(!way)return null;
+    return way.windy?policy.fullAt:wayNeed(way);
+  }
   function parcelCharge(index,name){
-    const need=dropNeed(index,pins.get(index));
-    if(need===null)return name;
-    return name+" charging with the parcel on board, "+Math.round(energy.charge(index))+"% of "+Math.round(need)+"% needed";
+    const way=dropWay(index,pins.get(index));
+    if(!way||way.windy)return name;
+    return name+" charging with the parcel on board, "+Math.round(energy.charge(index))+"% of "+Math.round(wayNeed(way))+"% needed";
   }
   function dropLeg(index){
     const job=errands.get(index),from=here(index),path=flownPath(space,from,job.point);
