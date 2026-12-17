@@ -63,3 +63,21 @@ The code is `src/world/long_life.py` and `scripts/live_long.py`, with tests in `
 - **Marked: the readout.** This is the timing hour on the 9 cities, minutes 30 to 60. It is one hour and not a result.
   - On the watched versions' 128 latents, the ridge picked its weakest strength in every window of every city, checked at the hour's end. 37 to 40% of its forecasts end at 0 or 1, and it scores 0.333 to 0.349, against 0.219 for a running plain rate.
   - Through the untrained copy, 12% end at 0 or 1 and it scores 0.250.
+
+## Decided on the marked points (2026-12-17, before any scored run)
+Where this differs from the text above, this counts.
+
+- **The readout.** The page's ridge is built for separate deliveries. Here its lessons are seconds of the same wait, so leaving one out leaves its near copy in, and the weakest strength always wins. It would have decided the marks, not the encoder. Two repairs are compared on raw inputs only, with no encoder in sight, over hours 1 to 5 of the choosing cities:
+  - **Waits left out:** the same ridge, with strengths chosen by leaving out whole waits.
+  - **Refit from its own past:** every 10 minutes, up to 3,000 asked moments are drawn evenly from the replay pool and put through the encoder as it is now; one ridge is fitted on them, its strength chosen over five groups of whole waits, and used for the next 10 minutes. Nothing is stale, there is no rate, and the past hours count. Before the first fit the forecast is the plain rate.
+  - The one with the lower mean Brier over this second's numbers and 32 s given directly is used for every learner. If with neither of them this second's numbers reach the plain rate, the runs wait.
+  - The small network, trained from the same pool, is reported beside it for every learner.
+- **Own action: left out.** The pace is an input here and hardly changes the next second, so recovering it, or the change it causes, teaches nothing. The published gain came from pictures in which the action cannot be seen. So B is LeWorldModel's form, which has no such loss either, and C is B with the decoder of the present.
+- **SIGReg in B and C** reads 512 separate present moments, drawn apart from the batch of 32. So B differs from A in its loss only.
+- **Simple learners** for "worth using": this second's numbers, 32 s given directly, the running PCA, each through both readouts, the plain rate and the table. The mark is met when the mean is no more than 0.01 behind the best of them.
+- **Running PCA:** 128 directions of the scaled 32 s, recomputed at each refit from the same 3,000 moments.
+- **"Still falls":** the slope over hours 21 to 30 of the candidate's Brier less the plain rate's, with its interval over cities below zero.
+- **Scored seconds:** every asked moment of hours 21 to 30; for choosing, of hours 6 to 10.
+- **Health** is measured on 512 separate present moments for every version.
+- **All versions start again at hour 1.** The timing hour is not continued.
+
