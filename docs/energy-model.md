@@ -295,15 +295,15 @@ A drone can be held in the air with nowhere to go, because the planner has not f
 - Once the allowance is spent, it sets down with its motors off. A drone on the ground with the set-down mark spends nothing while it stands still.
 - Distances here are in scene units: 1.2 units is 4.8 m in a mapped city and 1.2 m at a generated site.
 - It sets down straight below if the ground there is clear. Clear means: street level, no building, tree, lamp, water or carriageway within 1.2 units, inside the outline, safe from the airspace's own rules, no other drone or claimed place within 1.3 units, and no person or ground machine the fleet is told of within 1.2 units. In the camp, ground is clear when it is flat and low in a ring of 1.2 units.
-- People: the page tells the fleet who is on the ground through `groundBodies` in `scripts/ground_bodies.js`. In a mapped city that is the walkers out on a street and the rovers and walking robots. In a generated town it is its pedestrians, its cars, its tractors and its floor movers. The fleet asks only once the energy check says a set-down is due, and only about the place it means to land on, within 1.2 units of it. When someone stands there it asks about the next clear place, once each, until one is free. The ordinary delivery has no rule for anyone below its winch.
-- On the way down, a drone that finds a person or machine within 1.2 units of its place brakes to a stop in the air and waits there, motors running, until they have gone. Then it goes on down.
+- People: the page tells the fleet who is on the ground through `groundBodies` in `scripts/ground_bodies.js`. In a mapped city that is the walkers out on a street and the rovers and walking robots. In a generated town it is its pedestrians, its cars, its tractors and its floor movers. The fleet asks only once the energy check says a set-down is due, and only about the place it means to land on, within 1.2 units of it. When someone stands there it asks about the next clear place, once each, until one is free. If somebody stands on every clear place, it stays above and asks again once a second. The ordinary delivery has no rule for anyone below its winch.
+- On the way down, a drone that finds a person or machine within 1.2 units of its place brakes to a stop in the air. If they have gone within 5 s, it goes on down. If not, it chooses the nearest clear place again from where it is, asking who stands there too, and goes there. It does this again each time somebody is under it for 5 s. A place is left out only while somebody stands on it. If there is no clear place at all, it stays above and asks again once a second.
 - If the ground below is not clear, it takes the nearest clear place on rings 1.2 units apart around it, out to 24 units. It flies there in a straight line at its height and then straight down, and only if every frame of that way is safe: a lamp post in the way rules that place out. The way across is priced as a leg, and counts against the reserve.
 - It does not start down while the way down crosses another drone's planned track. It tries again at the next energy tick.
 - The descent is its own straight move, not a planned route. It does not wait for the planner: if a search is running, the search is stopped and every other drone brakes, as for any new plan.
 - It keeps its charger, and its parcel and order if it has them. Once on the ground it flies to the charger when a way is found. It is on its way to charge the whole time, so its time on the ground counts as charging and the trip does not teach.
-- The status line, ahead of every other, says "D4 set down on the ground to save its battery: it goes to charge once its way is clear". It says "ground", not "pavement", because the city grid does not tell pavement from lawn.
+- The status line, ahead of every other, says "D4 is setting down on the ground to save its battery" on the way down, and "D4 waits to set down: somebody stands below" while it waits above somebody. Only once it is on the ground does it say "D4 set down on the ground to save its battery: it goes to charge once its way is clear". It says "ground", not "pavement", because the city grid does not tell pavement from lawn.
 
-**At 0%.** A drone at 0% in the air sinks straight down where it is and stays there. A row in the log says it ran out. It is never sent anywhere again, not even to a charger, and it gets no charge. Tests fail on any such row.
+**At 0%.** A drone at 0% in the air sinks straight down where it is and stays there. A row in the log says it ran out. It is never sent anywhere again, not even to a charger, and it gets no charge. Nothing holds it in the air: not a person below it, not a stop for the whole fleet, and not the plan made when another drone is sent out during a stop. A command for it alone changes nothing, and the answer is "Nothing was changed: D4 is at 0%, so it cannot fly." Tests fail on any such row.
 
 **How PX4 orders its battery failsafes** ([PX4 safety configuration](https://docs.px4.io/main/en/config/safety.html)). PX4 has three battery levels:
 - `BAT_LOW_THR` warns.
@@ -327,10 +327,15 @@ With `COM_LOW_BAT_ACT` set to 3, it returns at the critical level and lands at t
 - A drone above a person sets down at least 1.2 units from them.
 - A drone above a wide roof whose clear ground is about 24 units away still has its way to a charger and the reserve when it lands.
 - A drone whose search runs on and on does not wait for it: it goes straight down without stopping in the air.
-- A drone on its way down stops in the air when a person comes under it, and goes on down once they have gone.
+- A drone on its way down stops in the air when a person comes under it, and goes on down once they have gone within 5 s.
+- Tokyo seed 2, the trapped group: a person steps under D5's place at 54 s and stays. D5 stands above them less than 6 s, chooses again, and sets down at least 1.2 units from them before it runs out. With a second person who follows it to its second place, it chooses again and sets down clear of both.
+- A drone whose set-down is due with somebody on every clear place stays where it is, asks once a second, and its line says it waits to set down because somebody stands below.
+- A drone on its way down says it is setting down, and says it has set down only once it is on the ground.
 - A drone whose way is found within the hover allowance does not set down.
 - The check before a drone starts down, on constructed tracks, finds a level flight that crosses its column at the same moment and height. It does not flag one that passes 2 units above, or one that crossed before.
 - A drone at 0% over a roof only goes down, even when told to charge.
+- Tokyo seed 2: D5 on its way down with somebody on every clear place runs out; at 0% neither the person below nor a stop holds it, and it never stops or rises before it is down.
+- A drone at 0% over a roof with a person on it is refused "stop", "back to survey", "home" and "charge", and sinks without a pause through a stop for all and another drone sent out during the stop.
 - A drone waiting in the air to charge whose set-down is not yet due asks nobody who stands on the ground.
 - Once its set-down is due, a drone with a person below it asks about each place it might land on once, within 1.2 units of that place, all in one energy tick.
 

@@ -33,7 +33,7 @@ function heldSearch(group,low,{slice=1e9,effort={each:1,all:1},boxes=[],bodies=[
   const levels=group.map((_,i)=>i===low?start:90);
   const energy=createEnergy(space,group.length,{levels}),lines=[],asked=[];
   let held=true,looks=0,n=0;
-  const fleet=createFleet(space,poses,row=>rows.push({...row,frame:n}),(title,line)=>lines.push(line),{energy,timer:()=>looks+=held?slice:2,sliceMs:12,settleEffort:()=>held?effort:SETTLE_EFFORT,bodies:(x,z,reach)=>{asked.push({x,z,reach,frame:n});return bodies;}});
+  const fleet=createFleet(space,poses,row=>rows.push({...row,frame:n}),(title,line)=>lines.push(line),{energy,timer:()=>looks+=held?slice:2,sliceMs:12,settleEffort:()=>held?effort:SETTLE_EFFORT,bodies:(x,z,reach)=>{asked.push({x,z,reach,frame:n});return typeof bodies==="function"?bodies(x,z,reach):bodies;}});
   group.forEach(({to},i)=>{if(to&&i!==low)assert.equal(fleet.sendTo([i],to[0],to[1],"T"+(i+1)),null);});
   const aloft=i=>poses[i].y-space.height(poses[i].x,poses[i].z)>.05;
   const lowest=[];
@@ -172,13 +172,13 @@ test("a drone waiting high above a wide roof, whose nearest clear ground is abou
   assert.ok(left>=floor,"D"+(low+1)+" landed "+away.toFixed(1)+" units away with "+energy.charge(low).toFixed(2)+"%, which leaves "+left.toFixed(2)+"% after its way to a charger");
 });
 
-test("a drone on its way down stops in the air when a person comes under it, waits there, and goes on down once they have gone",()=>{
+test("a drone on its way down stops in the air when a person comes under it, waits there, and goes on down once they have gone within 5 s",()=>{
   const low=4,people=[],{poses,rows,energy,below,run}=heldSearch(trappedGroup,low,{bodies:people});
   assert.ok(run(600,()=>setDownAt(rows,low)),"D"+(low+1)+" never set down: its charge is "+energy.charge(low).toFixed(2)+"%");
   assert.ok(run(60,()=>poses[low].y<below.y+20),"D"+(low+1)+" never came down to 20 units");
   people.push({x:below.x+.4,z:below.z});
   const heights=[];
-  run(30,()=>{heights.push(poses[low].y);return false;});
+  run(4.5,()=>{heights.push(poses[low].y);return false;});
   const stopped=heights.findIndex((y,n)=>n&&y===heights[n-1]);
   assert.ok(stopped>=0,"D"+(low+1)+" never stopped with the person below it: it is at "+poses[low].y.toFixed(2));
   assert.deepEqual(heights.slice(stopped).filter(y=>y!==heights[stopped]).slice(0,1),[],"D"+(low+1)+" moved again while the person stood below it");
@@ -237,4 +237,120 @@ test("once its set-down is due, a waiting drone with a person below it asks who 
   assert.deepEqual(before.filter(call=>call.reach!==1.2).map(call=>call.reach),[]);
   assert.deepEqual(points.filter((point,k)=>points.indexOf(point)!==k),[],"it asked about the same place more than once");
   assert.equal(new Set(before.map(call=>call.frame)).size,1,"it asked across frames "+[...new Set(before.map(call=>call.frame))].join(", "));
+});
+
+function placesOf(rows,low){
+  return rows.filter(row=>row.event==="setDown"&&row.drone===low+1).map(row=>({x:row.at[0],y:row.at[1],z:row.at[2],frame:row.frame}));
+}
+
+function comesDown(scene,low,seconds){
+  const {poses,energy,space,run,aloft}=scene,still=[];
+  let stand=0,longest=0,emptyAloft=0;
+  const landed=run(seconds,()=>{
+    const p=poses[low],last=still.at(-1);
+    stand=last&&last.x===p.x&&last.y===p.y&&last.z===p.z&&aloft(low)?stand+frame:0;
+    longest=Math.max(longest,stand);
+    if(aloft(low)&&!(energy.charge(low)>0))emptyAloft+=frame;
+    still.push({x:p.x,y:p.y,z:p.z});
+    return !aloft(low);
+  });
+  return {landed,longest,emptyAloft,at:{...poses[low]},charge:energy.charge(low),ground:space.height(poses[low].x,poses[low].z)};
+}
+
+test("Tokyo seed 2, the trapped group: a person steps under D5's place at 54 s and stays; D5 stands above them no more than about 5 s, chooses the nearest clear place again from where it is, and sets down there away from them, before it runs out",()=>{
+  const low=4,people=[],scene=heldSearch(trappedGroup,low,{bodies:people}),{rows,energy,run}=scene;
+  run(54,()=>false);
+  const first=setDownAt(rows,low);
+  assert.ok(first,"D"+(low+1)+" had not begun to set down by 54 s: its charge is "+energy.charge(low).toFixed(2)+"%");
+  people.push({x:first.x,z:first.z});
+  const down=comesDown(scene,low,600);
+  assert.ok(down.landed,"D"+(low+1)+" never came down: it is at "+down.at.y.toFixed(2)+", "+(down.at.y-down.ground).toFixed(2)+" above the ground, at "+down.charge.toFixed(2)+"%");
+  assert.ok(down.longest<6,"D"+(low+1)+" stood still in the air for "+down.longest.toFixed(2)+" s");
+  assert.ok(Math.hypot(down.at.x-first.x,down.at.z-first.z)>=1.2,"D"+(low+1)+" came down "+Math.hypot(down.at.x-first.x,down.at.z-first.z).toFixed(2)+" from the person");
+  assert.ok(down.charge>0&&down.emptyAloft===0,"D"+(low+1)+" ran out in the air");
+});
+
+test("Tokyo seed 2, the trapped group: one person stays under D5's first place and another follows it to its second; D5 chooses again each time and sets down clear of both, before it runs out",()=>{
+  const low=4,people=[],scene=heldSearch(trappedGroup,low,{bodies:people}),{rows,energy,run}=scene;
+  run(54,()=>false);
+  const first=setDownAt(rows,low);
+  assert.ok(first,"D"+(low+1)+" had not begun to set down by 54 s");
+  people.push({x:first.x,z:first.z});
+  const moved=()=>placesOf(rows,low).find(place=>Math.hypot(place.x-first.x,place.z-first.z)>=1.2);
+  assert.ok(run(60,moved),"D"+(low+1)+" never chose another place: the person has stood under it for 60 s and it is at "+(energy.charge(low)).toFixed(2)+"%");
+  const second=moved();
+  people.push({x:second.x,z:second.z});
+  const down=comesDown(scene,low,600);
+  assert.ok(down.landed,"D"+(low+1)+" never came down after the person followed it");
+  assert.ok(down.longest<6,"D"+(low+1)+" stood still in the air for "+down.longest.toFixed(2)+" s");
+  for(const person of people)assert.ok(Math.hypot(down.at.x-person.x,down.at.z-person.z)>=1.2,"D"+(low+1)+" came down "+Math.hypot(down.at.x-person.x,down.at.z-person.z).toFixed(2)+" from a person");
+  assert.ok(down.charge>0&&down.emptyAloft===0,"D"+(low+1)+" ran out in the air");
+});
+
+test("a drone whose set-down is due with somebody on every clear place stays above, asks again once a second, and its line says it waits to set down because somebody stands below",()=>{
+  const low=4,scene=heldSearch(trappedGroup,low,{bodies:(x,z)=>[{x,z}]}),{poses,rows,lines,fleet,asked,run,energy}=scene;
+  const start={...poses[low]};
+  run(40,()=>false);
+  const from=asked.findIndex(call=>call.frame>=40*60-1);
+  run(10,()=>false);
+  assert.deepEqual(rows.filter(row=>row.event==="setDown"&&row.drone===low+1).map(row=>row.at),[],"D"+(low+1)+" chose a place with somebody on it");
+  assert.ok(Math.hypot(poses[low].x-start.x,poses[low].z-start.z)<1e-9,"D"+(low+1)+" moved sideways");
+  const frames=[...new Set(asked.slice(from<0?asked.length:from).map(call=>call.frame))];
+  const gaps=frames.slice(1).map((f,k)=>f-frames[k]);
+  assert.ok(frames.length>=9&&frames.length<=11,"D"+(low+1)+" asked in "+frames.length+" frames over 10 s");
+  assert.deepEqual(gaps.filter(gap=>gap<59),[],"D"+(low+1)+" asked again sooner than a second");
+  fleet.status();
+  assert.equal(lines.at(-1)?.split(" · ")[0],"D"+(low+1)+" waits to set down: somebody stands below");
+  assert.ok(energy.charge(low)>0);
+});
+
+test("Tokyo seed 2, the trapped group: D5 on its way down with somebody on every clear place runs out, and at 0% neither the person below nor a stop holds it in the air",()=>{
+  let crowded=false;
+  const low=4,scene=heldSearch(trappedGroup,low,{bodies:(x,z)=>crowded?[{x,z}]:[]}),{poses,rows,fleet,energy,space,run,aloft}=scene;
+  assert.ok(run(600,()=>setDownAt(rows,low)),"D"+(low+1)+" never began to set down");
+  crowded=true;
+  assert.ok(run(900,()=>!(energy.charge(low)>0)),"D"+(low+1)+" never ran out: it is at "+energy.charge(low).toFixed(2)+"%");
+  assert.ok(aloft(low),"D"+(low+1)+" was already down when it ran out");
+  run(1,()=>false);
+  fleet.stop();
+  const heights=[];
+  const fell=run(300,()=>!aloft(low)||(heights.push(poses[low].y),false));
+  assert.deepEqual(heights.flatMap((y,n)=>n&&y>=heights[n-1]?["still or rising at "+(n*frame).toFixed(2)+" s after the stop"]:[]).slice(0,1),[],"D"+(low+1)+" was held in the air at 0%");
+  assert.ok(fell,"D"+(low+1)+" hangs at 0% "+(poses[low].y-space.height(poses[low].x,poses[low].z)).toFixed(2)+" above the ground");
+  assert.ok(rows.some(row=>row.event==="empty"&&row.drone===low+1),"no row says it ran out");
+});
+
+test("a drone on its way down says it is setting down, and says it has set down only once it is on the ground",()=>{
+  const low=4,{poses,rows,lines,fleet,below,run}=heldSearch(trappedGroup,low);
+  assert.ok(run(600,()=>setDownAt(rows,low)),"D"+(low+1)+" never began to set down");
+  run(2,()=>false);
+  assert.ok(poses[low].y>below.y+1,"D"+(low+1)+" was already down");
+  fleet.status();
+  assert.equal(lines.at(-1)?.split(" · ")[0],"D"+(low+1)+" is setting down on the ground to save its battery");
+  assert.ok(run(300,()=>Math.abs(poses[low].y-below.y)<1e-9),"D"+(low+1)+" never came down");
+  fleet.status();
+  assert.equal(lines.at(-1)?.split(" · ")[0],"D"+(low+1)+SET_DOWN);
+});
+
+test("a drone at 0% sinking onto a roof with a person on it is held and moved by no command: one for it alone is refused, and neither a stop for all nor another drone sent out during the stop holds it",()=>{
+  const site=placeDeliveryPoints(placeChargers(expedition("camp",11,"medium",LW.rng(11),manifest,{})));
+  const space=airspace(site,packagesFor(site,LW.rng(LW.hash(site.seed,"parcels"))));
+  const [x,z,,,h]=site.boxes.filter(([,,w,d,top])=>top>2&&w>3&&d>3).find(([bx,bz,,,top])=>space.safe(bx,top+4,bz));
+  const [ox,oz]=[[8,0],[-8,0],[0,8],[0,-8]].find(([dx,dz])=>space.safe(x+dx,h+4,z+dz)&&space.safe(x+dx+4,h+4,z+dz));
+  const poses=[{x,y:h+4,z,yaw:0},{x:x+ox,y:h+4,z:z+oz,yaw:0}],path=[],replies=[];
+  const energy=createEnergy(space,2,{levels:[0,90]});
+  const fleet=createFleet(space,poses,()=>{},()=>{},{energy,bodies:()=>[{x,z}]});
+  const commands=new Map([[10,"D1 stop"],[20,"D1 back to survey"],[30,"D1 home"],[40,"D1 charge"]]);
+  for(let n=0;n<60*60;n++){
+    if(commands.has(n))replies.push(fleet.send(commands.get(n)));
+    if(n===50)fleet.stop();
+    if(n===55)assert.equal(fleet.sendTo([1],x+ox+4,z+oz,"T2"),null);
+    fleet.tick(frame);
+    path.push({...poses[0]});
+  }
+  const aloft=p=>p.y-space.height(p.x,p.z)>.05;
+  assert.deepEqual(path.filter(p=>p.x!==x||p.z!==z).slice(0,1),[],"it moved sideways");
+  assert.deepEqual(path.flatMap((p,n)=>n>1&&aloft(p)&&p.y>=path[n-1].y?["still or rising at frame "+n]:[]).slice(0,1),[],"it was held in the air");
+  assert.ok(Math.abs(path.at(-1).y-(space.height(x,z)+.02))<1e-9,"it did not come down onto the roof: "+path.at(-1).y);
+  assert.deepEqual(replies,Array(4).fill("Nothing was changed: D1 is at 0%, so it cannot fly."));
 });
