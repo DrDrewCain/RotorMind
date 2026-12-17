@@ -1,8 +1,12 @@
 from __future__ import annotations
 
-import numpy as np
+from pathlib import Path
 
-from src.world.readout_choice import ChoiceLife, chosen_readout, city_scores, create_choice, drawn_moments, inputs_of, run_hour, time_folds, wait_ids
+import numpy as np
+import pytest
+
+from src.world.readout_choice import (ChoiceLife, chosen_readout, city_scores, create_choice, drawn_moments, inputs_of, load_choice, run_hour, save_choice,
+                                      time_folds, wait_ids)
 
 
 def test_a_wait_is_an_unbroken_run_of_asked_seconds_of_one_machine_and_ids_differ_across_hours() -> None:
@@ -124,7 +128,8 @@ def test_the_bank_learns_each_lesson_with_its_wait_and_counts_every_strength_it_
     assert life.banks["now"].groups == expected[-len(life.banks["now"].groups):].tolist()
     assert len(life.banks["now"].inputs) == min(int(asked.sum()), 300)
     lesson_seconds = int(asked.any(axis=1).sum())
-    assert int(life.picks["waits/now"].sum()) == int(life.picks["waits/window"].sum()) == 3 * lesson_seconds
+    for kind in ("now", "window"):
+        assert int(life.picks[f"waits/{kind}"].sum()) + life.flat[f"waits/{kind}"] == 3 * lesson_seconds
     assert life.picks["waits/window"].shape == (4,)
 
 
@@ -145,3 +150,92 @@ def test_the_rule_takes_the_lower_mean_over_both_inputs_and_waits_when_now_never
     assert np.isclose(found.means["refit/now"], 0.2)
     worse = [dict(c, **{"refit/now": 0.25}) for c in cities]
     assert chosen_readout(worse).proceed is False
+
+
+def standing_hour(seed: int, together: bool) -> tuple[np.ndarray, np.ndarray]:
+    random = np.random.default_rng(seed)
+    frames = 1e-3 * random.normal(size=(SECONDS, MACHINES, FRAME))
+    labels = np.full((SECONDS, MACHINES), np.nan)
+    for start in range(6, SECONDS - 12, 12):
+        shared, label = random.normal(size=FRAME), float(random.random() < 0.5)
+        for machine in range(MACHINES):
+            frames[start - CONTEXT: start + 8, machine] += shared if together else random.normal(size=FRAME)
+            labels[start: start + 8, machine] = label if together else float(random.random() < 0.5)
+    return frames, labels
+
+
+def test_near_copies_inside_one_wait_make_the_waits_bank_choose_the_strongest_strength() -> None:
+    life = lived([standing_hour(1, together=False), standing_hour(2, together=False)])
+    picks = life.picks["waits/now"]
+    assert picks[-1] > picks[:-1].sum()
+
+
+def test_machines_waiting_together_on_one_label_stay_in_one_time_group_so_the_refit_leans_strong_while_the_waits_bank_is_fooled() -> None:
+    life = create_choice(("now",), seed=3, context=CONTEXT, every=10, cap=CAP_SMALL)
+    for seed in (3, 4):
+        run_hour(life, *standing_hour(seed, together=True))
+    refits, banked = life.picks["refit/now"], life.picks["waits/now"]
+    assert refits[-1] > refits[0] + refits[1]
+    assert banked[0] > 10 * banked[-1]
+
+
+def test_every_forecast_stays_between_zero_and_one_even_where_a_line_would_leave_it() -> None:
+    frames, labels = made_hour(5)
+    frames[SECONDS // 2:] *= 6.0
+    life = lived([made_hour(4), (frames, labels)])
+    for name, kept in life.forecasts.items():
+        found = np.concatenate([k[np.isfinite(k)] for k in kept])
+        assert found.min() >= 0.0 and found.max() <= 1.0, name
+        assert (found == 0.0).any() or (found == 1.0).any() or name == "plain", name
+
+
+def test_fits_on_labels_that_never_vary_are_counted_apart_from_the_strength_picks() -> None:
+    frames, labels = made_hour(1)
+    ones = np.where(np.isfinite(labels), 1.0, np.nan)
+    life = lived([(frames, ones)])
+    asked = np.isfinite(ones) & (np.arange(SECONDS)[:, None] >= CONTEXT - 1)
+    asked[SECONDS - 8:] = False
+    assert int(life.picks["waits/now"].sum()) == 0 and int(life.picks["refit/now"].sum()) == 0
+    assert life.flat["waits/now"] == 3 * int(asked.any(axis=1).sum())
+    assert life.flat["refit/now"] == sum(1 for t in range(EVERY_SMALL, SECONDS, EVERY_SMALL))
+
+
+@pytest.mark.parametrize("cut", [1, 2])
+def test_a_life_saved_and_loaded_between_hours_gives_the_same_as_one_run(tmp_path: Path, cut: int) -> None:
+    hours = [made_hour(1), made_hour(2), made_hour(3)]
+    whole = lived(hours)
+    first = small_life()
+    for frames, labels in hours[:cut]:
+        run_hour(first, frames, labels)
+    save_choice(first, tmp_path / "state")
+    resumed = load_choice(tmp_path / "state", hours[:cut])
+    for frames, labels in hours[cut:]:
+        run_hour(resumed, frames, labels)
+    for name in whole.forecasts:
+        for h in range(3):
+            assert np.array_equal(whole.forecasts[name][h], resumed.forecasts[name][h], equal_nan=True), (name, h)
+    for name in whole.picks:
+        assert np.array_equal(whole.picks[name], resumed.picks[name])
+    assert whole.flat == resumed.flat and whole.total == resumed.total and whole.count == resumed.count
+    for kind in whole.kinds:
+        assert whole.banks[kind].groups == resumed.banks[kind].groups
+        assert whole.banks[kind].misses == resumed.banks[kind].misses
+    assert not any(p.suffix == ".pkl" for p in tmp_path.rglob("*"))
+
+
+def test_waits_that_overlap_in_time_on_different_machines_always_share_a_group() -> None:
+    random = np.random.default_rng(9)
+    times: list[int] = []
+    waits: list[int] = []
+    for wait in range(80):
+        start, length = int(random.integers(0, 2000)), int(random.integers(3, 25))
+        times.extend(range(start, start + length))
+        waits.extend([wait] * length)
+    found = time_folds(np.array(times), np.array(waits), 5)
+    spans = {w: (min(t for t, v in zip(times, waits, strict=True) if v == w), max(t for t, v in zip(times, waits, strict=True) if v == w)) for w in range(80)}
+    fold = {w: int(found[waits.index(w)]) for w in range(80)}
+    for a in range(80):
+        for b in range(80):
+            if spans[a][0] <= spans[b][1] and spans[b][0] <= spans[a][1]:
+                assert fold[a] == fold[b]
+    assert len(set(fold.values())) >= 2
