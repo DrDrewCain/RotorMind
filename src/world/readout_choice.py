@@ -6,11 +6,17 @@ from pathlib import Path
 
 import numpy as np
 
+from src.world.live_tuning import MOVING_STAGES
 from src.world.running_ridge import WIDE_RATIOS, WINDOWS, RidgeBank, RidgeFit, create_bank, fit_window, learn_lessons, predict_bank, predict_fit
 
 FOLDS = 5
 EVERY = 600
 REFIT_MOMENTS = 3000
+
+
+def asked_labels(labels: np.ndarray, valid: np.ndarray, stage: np.ndarray) -> np.ndarray:
+    found: np.ndarray = np.where(valid & np.isin(stage, MOVING_STAGES), labels, np.nan)
+    return found
 
 
 def wait_ids(asked: np.ndarray, hour: int) -> np.ndarray:

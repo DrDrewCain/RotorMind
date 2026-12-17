@@ -8,6 +8,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -15,8 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.live_stage_one import device_now
 from src.world.live_learner import layers, mlp, sigreg_each
 from src.world.jepa import unit_directions
-from src.world.live_streams import SECONDS, episode_events, episode_stream
-from src.world.long_life import VERSIONS, Hour, create_life, life_weights, load_life, pool_bytes, save_life, watch
+from src.world.life_readouts import LEARNERS
+from src.world.live_streams import SECONDS, episode_closed, episode_events, episode_stream
+from src.world.long_life import VERSIONS, Hour, Life, advance_life, create_life, life_weights, pool_bytes
+from src.world.readout_choice import asked_labels
 from src.world.motion import load_motion
 
 KEPT = ("amsterdam", "bangkok", "barcelona", "berlin", "chicago-downtown", "hong-kong", "las-vegas", "los-angeles", "miami", "new-york", "rome",
@@ -29,11 +32,18 @@ RECORDINGS = Path("data/motion-02")
 OPENS = 1
 
 
+UNTRAINED = replace(VERSIONS["B"], frozen=True, learners=LEARNERS, table=True)
+CHOOSING_HOURS = 10
+
+
 def hour_from(recordings: Path, city: str, episode: int) -> Hour:
     motion = load_motion([recordings / f"rover-{city}-{episode}.json.gz"])
     rows = [seq.rows for seq in motion.sequences]
     stream = episode_stream(rows, motion.fields, motion.privileged, SECONDS)
-    return Hour(frames=stream.frames, pace=stream.pace, labels=episode_events(rows, motion.fields, SECONDS)[..., OPENS])
+    labels = asked_labels(episode_events(rows, motion.fields, SECONDS)[..., OPENS], stream.valid, stream.stage)
+    column = motion.fields.index("crossing_signal")
+    signal = np.stack([table[:SECONDS, column] > 0.5 for table in rows], axis=1)
+    return Hour(frames=stream.frames, pace=stream.pace, labels=labels, signal=signal, closed=episode_closed(rows, motion.fields, SECONDS))
 
 
 class Hours:
@@ -52,28 +62,25 @@ def megabytes(count: int) -> float:
     return round(count / 1e6, 1)
 
 
-def time_step(folder: Path, version: str, starts: int, budget: float, frozen: bool) -> dict[str, object]:
-    began = time.monotonic()
-    place, cities, device = folder / "life" / "timing" / ("untrained" if frozen else version), CHOOSING[:starts], device_now()
-    hours = Hours(RECORDINGS, cities)
-    if (place / "state.pt").exists():
-        life = load_life(place, hours, torch.float32, device)
-    else:
-        config = replace(VERSIONS[version], frozen=frozen)
-        life = create_life(config, list(range(1, starts + 1)), [RATES[version]] * starts, hours(0), torch.float32, device)
-    ready, first = time.monotonic(), life.second
-    watch(life, hours(life.hour), SECONDS, budget - (ready - began))
-    if device.type == "mps":
-        torch.mps.synchronize()
-    watched, done = life.second - first, time.monotonic()
-    save_life(life, place)
-    record = {"version": version, "cities": list(cities), "from": first, "to": life.second, "watched": watched,
-              "ms_per_watched_second": round(1000 * (done - ready) / max(watched, 1), 1), "start_seconds": round(ready - began, 1),
-              "hour_loading_seconds": round(hours.loading, 1), "save_seconds": round(time.monotonic() - done, 1),
+def run_step(folder: Path, version: str, starts: int, hours_total: int, budget: float, end_second: int = SECONDS) -> dict[str, object]:
+    began, device, cities = time.monotonic(), device_now(), CHOOSING[:starts]
+    place, hours = folder / "life" / "run" / version, Hours(RECORDINGS, cities)
+    config = UNTRAINED if version == "untrained" else VERSIONS[version]
+    progress = place / "progress.jsonl"
+    before = json.loads(progress.read_text().splitlines()[-1])["to"] if progress.exists() else [0, 0]
+
+    def make() -> Life:
+        return create_life(config, list(range(1, starts + 1)), [RATES.get(version, 1e-4)] * starts, hours(0), torch.float32, device)
+
+    life = advance_life(place, make, hours, (hours_total - 1, end_second), budget, torch.float32, device)
+    watched = (life.hour - before[0]) * SECONDS + life.second - before[1]
+    record = {"version": version, "cities": list(cities), "from": before, "to": [life.hour, life.second], "watched": watched,
+              "ms_per_watched_second": round(1000 * (time.monotonic() - began) / max(watched, 1), 1), "hour_loading_seconds": round(hours.loading, 1),
               "max_resident_mb": megabytes(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),
               "mps_driver_mb": megabytes(torch.mps.driver_allocated_memory()) if device.type == "mps" else 0.0,
               "pool_mb": megabytes(pool_bytes(life.pool)), "state_mb": megabytes((place / "state.pt").stat().st_size), "health": life.health[-1:]}
-    with (place / "timing.jsonl").open("a") as out:
+    place.mkdir(parents=True, exist_ok=True)
+    with progress.open("a") as out:
         out.write(json.dumps(record) + "\n")
     return record
 
@@ -112,17 +119,18 @@ def sigreg_cost_step(starts: int, repeats: int) -> dict[str, object]:
 
 def main() -> None:
     cli = argparse.ArgumentParser()
-    cli.add_argument("--step", choices=("time", "sigreg-cost"), required=True)
-    cli.add_argument("--version", choices=tuple(VERSIONS), default="A")
+    cli.add_argument("--step", choices=("run", "sigreg-cost"), required=True)
+    cli.add_argument("--version", choices=(*VERSIONS, "untrained"), default="A")
+    cli.add_argument("--hours", type=int, default=CHOOSING_HOURS)
+    cli.add_argument("--end-second", type=int, default=SECONDS)
     cli.add_argument("--starts", type=int, default=len(CHOOSING))
     cli.add_argument("--budget", type=float, default=200.0)
     cli.add_argument("--repeats", type=int, default=30)
     cli.add_argument("--folder", type=Path, default=Path("data/live-03"))
-    cli.add_argument("--frozen", action="store_true")
     args = cli.parse_args()
     torch.set_num_threads(3)
-    if args.step == "time":
-        print(json.dumps(time_step(args.folder, args.version, args.starts, args.budget, args.frozen)))
+    if args.step == "run":
+        print(json.dumps(run_step(args.folder, args.version, args.starts, args.hours, args.budget, args.end_second)))
         return
     print(json.dumps(sigreg_cost_step(args.starts, args.repeats)))
 

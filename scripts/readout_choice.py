@@ -15,18 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.live_long import CHOOSING, OPENS, RECORDINGS
 from src.world.live_streams import SECONDS, episode_events, episode_stream
-from src.world.live_tuning import MOVING_STAGES
 from src.world.motion import load_motion
-from src.world.readout_choice import ChoiceLife, chosen_readout, city_scores, create_choice, load_choice, run_hour, save_choice
+from src.world.readout_choice import ChoiceLife, asked_labels, chosen_readout, city_scores, create_choice, load_choice, run_hour, save_choice
 
 EPISODES = (1, 2, 3, 4, 5)
 SCORED = (0, 1, 3, 4)
 FOLDER = Path("data/live-03/readout-choice")
-
-
-def asked_labels(labels: np.ndarray, valid: np.ndarray, stage: np.ndarray) -> np.ndarray:
-    found: np.ndarray = np.where(valid & np.isin(stage, MOVING_STAGES), labels, np.nan)
-    return found
 
 
 def hour_of(recordings: Path, city: str, episode: int) -> tuple[np.ndarray, np.ndarray]:

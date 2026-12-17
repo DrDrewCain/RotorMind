@@ -10,11 +10,13 @@ import numpy as np
 import torch
 
 from .jepa import unit_directions
-from .live_learner import BETAS, DECAY, DIRECTION_SEED, EPS, inputs_at, layers, mlp, sigreg_each, start_weights
+from .live_learner import DIRECTION_SEED, adam_flat, flat_size, inputs_at, layers, mlp, sigreg_each, start_weights
 from .live_streams import running_scale
 from .readouts import AHEAD, HORIZONS
 from .readout_choice import wait_ids
-from .running_ridge import LAG, WINDOWS, RidgeBank, create_bank, fit_window, learn_lessons, predict_bank
+from .life_readouts import (Readouts, create_readouts, forecast_names, join_simple, net_learn, net_moments, net_output, pca_of, plain_now, pool_times,
+                            refit_moments, ridge_fit, ridge_forecast, table_now)
+from .running_ridge import LAG, RidgeFit
 
 LIFE_PARTS = ("encoder", "predictor", "decoder")
 HEALTH_SEED = 7
@@ -41,6 +43,14 @@ class LifeConfig:
     decode: float = 0.0
     decode_future: bool = False
     frozen: bool = False
+    learners: tuple[str, ...] = ("latent",)
+    every: int = 600
+    cap: int = 3000
+    hidden: int = 64
+    net_batch: int = 32
+    net_rate: float = 3e-4
+    pca: int = 128
+    table: bool = False
 
 
 VERSIONS = {"A": LifeConfig(decode=0.5, decode_future=True)}
@@ -53,6 +63,8 @@ class Hour:
     frames: np.ndarray
     pace: np.ndarray
     labels: np.ndarray
+    signal: np.ndarray | None = None
+    closed: np.ndarray | None = None
 
 
 @dataclass
@@ -80,9 +92,7 @@ class Life:
     hour: int
     second: int
     pool: Pool
-    banks: list[RidgeBank]
-    pending: dict[int, np.ndarray]
-    forecasts: list[np.ndarray]
+    readouts: Readouts
     health: list[Health]
     health_moments: np.ndarray
     health_windows: torch.Tensor
@@ -275,28 +285,6 @@ def life_losses(life: Life, window: torch.Tensor, pace: torch.Tensor, second: in
     return LossParts(total=total + config.decode * decode, prediction=prediction, sigreg=sigreg, decode=decode, sample=sample.shape[1], present=z)
 
 
-def flat_size(params: dict[str, torch.Tensor]) -> int:
-    return sum(v[0].numel() for v in params.values())
-
-
-def fused_adam(params: dict[str, torch.Tensor], momentum: torch.Tensor, velocity: torch.Tensor, rates: torch.Tensor, steps: np.ndarray) -> None:
-    starts = len(steps)
-    grads = torch.cat([(v.grad if v.grad is not None else torch.zeros_like(v)).reshape(starts, -1) for v in params.values()], dim=1)
-    values = torch.cat([v.detach().reshape(starts, -1) for v in params.values()], dim=1)
-    momentum.mul_(BETAS[0]).add_(grads, alpha=1 - BETAS[0])
-    velocity.mul_(BETAS[1]).addcmul_(grads, grads, value=1 - BETAS[1])
-    counted = np.maximum(steps, 1)
-    factors = torch.tensor(np.stack([1 - BETAS[0] ** counted, np.sqrt(1 - BETAS[1] ** counted)], axis=1), dtype=values.dtype, device=values.device)
-    lr = rates[:, None]
-    updated = values * (1 - lr * DECAY) - (lr / factors[:, :1]) * momentum / (velocity.sqrt() / factors[:, 1:] + EPS)
-    offset = 0
-    with torch.no_grad():
-        for value in params.values():
-            size = value[0].numel()
-            value.copy_(updated[:, offset: offset + size].reshape(value.shape))
-            offset += size
-
-
 def create_life(config: LifeConfig, seeds: list[int], rates: list[float], first: list[Hour], dtype: torch.dtype, device: torch.device,
                 store: torch.dtype = torch.float16) -> Life:
     if not len(seeds) == len(rates) == len(first):
@@ -309,7 +297,9 @@ def create_life(config: LifeConfig, seeds: list[int], rates: list[float], first:
                 velocity=torch.zeros((starts, flat_size(params)), dtype=dtype, device=device),
                 steps=np.zeros(starts, dtype=np.int64), total=np.zeros((starts, config.frame)), squares=np.zeros((starts, config.frame)), seen=0,
                 hour=0, second=0, pool=blank_pool(starts, machines, placed(kept_pieces(0, config)), config, store, dtype, device),
-                banks=[create_bank() for _ in seeds], pending={}, forecasts=[np.full((starts, config.seconds, machines), np.nan, dtype=np.float32)], health=[],
+                readouts=create_readouts(config.learners, feature_sizes(config), list(seeds), machines, config.seconds, config.hidden, config.table, dtype,
+                                         device),
+                health=[],
                 health_moments=moments, health_windows=health_windows(first, moments, config, store, device))
 
 
@@ -358,33 +348,107 @@ def see(life: Life, hour_data: list[Hour], second: int) -> None:
     life.seen += values.shape[1]
 
 
-def present(life: Life, second: int) -> np.ndarray:
-    pool, config = life.pool, life.config
-    starts, machines = pool.frames.shape[0], pool.frames.shape[2]
-    moments = np.repeat(np.stack([np.full(machines, pool.pieces[-1][3] + second), np.arange(machines)], axis=1)[None], starts, axis=0)
-    x = scaled_frames(life, spans(pool, moments, config.context - 1, 0)).reshape(starts, machines, -1)
-    with torch.no_grad():
-        z = mlp(layers(life.params, "encoder"), x)
-    found: np.ndarray = z.cpu().double().numpy()
+def feature_sizes(config: LifeConfig) -> dict[str, int]:
+    return {"latent": config.latent, "now": config.frame, "window": config.context * config.frame, "pca": config.pca}
+
+
+def features_of(life: Life, learner: str, windows: torch.Tensor, starts: slice) -> torch.Tensor | None:
+    mean, spread = scale_like(life.total[starts], life.squares[starts], life.seen, windows)
+    x = (windows - mean[:, None, None, :]) / spread[:, None, None, :]
+    flat = x.reshape(x.shape[0], x.shape[1], -1)
+    if learner == "latent":
+        encoder = [(w[starts], b[starts]) for w, b in layers(life.params, "encoder")]
+        with torch.no_grad():
+            found: torch.Tensor = mlp(encoder, flat)
+        return found
+    if learner == "now":
+        return x[:, :, -1]
+    if learner == "window":
+        return flat
+    kept = life.readouts.pca[starts]
+    if any(k is None for k in kept):
+        return None
+    return torch.stack([(flat[k] - centre) @ directions for k, (centre, directions) in enumerate(k for k in kept if k is not None)])
+
+
+def start_windows(pool: Pool, start: int, moments: np.ndarray, context: int) -> torch.Tensor:
+    device = pool.frames.device
+    rows = torch.as_tensor(moments[:, 0], device=device)[:, None] + torch.arange(1 - context, 1, device=device)
+    found: torch.Tensor = pool.frames[start, rows, torch.as_tensor(moments[:, 1], device=device)[:, None]].to(pool.compute)[None]
     return found
 
 
-def read(life: Life, hour_data: list[Hour], second: int) -> None:
-    joining = second - LAG
-    if joining in life.pending:
-        for start, bank in enumerate(life.banks):
-            asked = np.isfinite(hour_data[start].labels[joining])
-            if asked.any():
-                learn_lessons(bank, life.pending[joining][start, asked], hour_data[start].labels[joining, asked])
-    for old in [k for k in life.pending if k <= joining]:
-        del life.pending[old]
-    if second not in life.pending:
+def joined_now(life: Life, hour_data: list[Hour], second: int) -> None:
+    moment = second - LAG
+    if moment < 0:
         return
-    for start, bank in enumerate(life.banks):
-        asked = np.isfinite(hour_data[start].labels[second])
-        found = predict_bank(bank, life.pending[second][start, asked]) if asked.any() else None
+    labels = np.stack([np.where(asked_in(h, life.config)[moment], h.labels[moment], np.nan) for h in hour_data])
+    join_simple(life.readouts, labels, *simple_keys(hour_data, moment))
+
+
+def simple_keys(hour_data: list[Hour], second: int) -> tuple[np.ndarray, np.ndarray]:
+    blank = np.zeros((len(hour_data), hour_data[0].frames.shape[1]), dtype=np.int64)
+    signal = np.stack([h.signal[second] for h in hour_data if h.signal is not None]) if hour_data[0].signal is not None else blank
+    closed = np.stack([h.closed[second] for h in hour_data if h.closed is not None]) if hour_data[0].closed is not None else blank
+    return signal, closed
+
+
+def refit(life: Life, now: int) -> None:
+    pool, config, readouts = life.pool, life.config, life.readouts
+    times = pool_times(pool.pieces, config.seconds)
+    for start, seed in enumerate(life.seeds):
+        moments = refit_moments(pool.labels[start], config.cap, np.random.default_rng([seed, now, 3]))
+        if not len(moments):
+            continue
+        windows = start_windows(pool, start, moments, config.context)
+        labels = pool.labels[start, moments[:, 0], moments[:, 1]].astype(np.float64)
+        waits, at = pool.waits[start, moments[:, 0], moments[:, 1]], times[moments[:, 0]]
+        if "pca" in readouts.learners:
+            scaled = features_of(life, "window", windows, slice(start, start + 1))
+            if scaled is not None:
+                centre, directions = pca_of(scaled[0].cpu().double().numpy(), config.pca, np.random.default_rng([seed, now, 4]))
+                readouts.pca[start] = (torch.as_tensor(centre).to(windows), torch.as_tensor(directions).to(windows))
+        for learner in readouts.learners:
+            found = features_of(life, learner, windows, slice(start, start + 1))
+            if found is not None:
+                readouts.fits[learner][start] = ridge_fit(readouts, learner, found[0].cpu().double().numpy(), labels, at, waits)
+
+
+def forecast(life: Life, hour_data: list[Hour], second: int) -> None:
+    pool, readouts, hour = life.pool, life.readouts, life.hour
+    starts, machines = pool.frames.shape[0], pool.frames.shape[2]
+    asked = np.stack([asked_in(h, life.config)[second] for h in hour_data])
+    if not asked.any():
+        return
+    moments = np.repeat(np.stack([np.full(machines, pool.pieces[-1][3] + second), np.arange(machines)], axis=1)[None], starts, axis=0)
+    windows = present_windows(pool, moments, life.config)
+    plain = plain_now(readouts)
+    readouts.forecasts["plain"][hour][:, second] = np.where(asked, plain[:, None], np.nan)
+    if readouts.table is not None:
+        readouts.forecasts["table"][hour][:, second] = np.where(asked, table_now(readouts, *simple_keys(hour_data, second)), np.nan)
+    for learner in readouts.learners:
+        found = features_of(life, learner, windows, slice(None))
+        values = np.zeros((starts, machines, 1)) if found is None else found.cpu().double().numpy()
+        ridge = np.stack([ridge_forecast(readouts, learner, start, values[start]) for start in range(starts)])
+        with torch.no_grad():
+            net = np.repeat(plain[:, None], machines, axis=1) if found is None else net_output(readouts.nets[learner], found).cpu().double().numpy()
+        readouts.forecasts[f"{learner}/ridge"][hour][:, second] = np.where(asked, ridge, np.nan)
+        readouts.forecasts[f"{learner}/net"][hour][:, second] = np.where(asked, net, np.nan)
+
+
+def nets_learn(life: Life, second: int) -> None:
+    pool, config, readouts = life.pool, life.config, life.readouts
+    moments = net_moments(pool.labels, config.net_batch, [np.random.default_rng([seed, life.hour, second, 2]) for seed in life.seeds])
+    if moments is None:
+        return
+    windows = present_windows(pool, moments, config)
+    starts = np.arange(len(life.seeds))[:, None]
+    labels = torch.as_tensor(pool.labels[starts, moments[..., 0], moments[..., 1]]).to(windows)
+    readouts.steps += 1
+    for learner in readouts.learners:
+        found = features_of(life, learner, windows, slice(None))
         if found is not None:
-            life.forecasts[life.hour][start, second, asked] = np.clip(found, 0.0, 1.0)
+            net_learn(readouts, learner, found.detach(), labels, config.net_rate)
 
 
 def every_start(life: Life, second: int, draw: Callable[[Pool, LifeConfig, int, int, int], np.ndarray | None]) -> np.ndarray | None:
@@ -404,7 +468,7 @@ def learn(life: Life, second: int) -> LossParts | None:
     parts = life_losses(life, *pool_windows(life.pool, batch, life.config), second, spread)
     parts.total.sum().backward()
     life.steps += 1
-    fused_adam(life.params, life.momentum, life.velocity, life.rates, life.steps)
+    adam_flat(life.params, life.momentum, life.velocity, life.rates, life.steps)
     return parts
 
 
@@ -426,11 +490,13 @@ def note_health(life: Life, second: int) -> None:
 
 def watch_second(life: Life, hour_data: list[Hour], second: int) -> None:
     see(life, hour_data, second)
-    if second >= life.config.context - 1:
-        life.pending[second] = present(life, second)
-    read(life, hour_data, second)
+    joined_now(life, hour_data, second)
+    if (life.hour * life.config.seconds + second) % life.config.every == 0:
+        refit(life, life.hour * life.config.seconds + second)
+    forecast(life, hour_data, second)
     if not life.config.frozen:
         learn(life, second)
+    nets_learn(life, second)
     if (second + 1) % life.config.health_every == 0:
         note_health(life, second)
 
@@ -447,33 +513,63 @@ def next_hour(life: Life, hour_data: list[Hour]) -> None:
         raise ValueError("the hour is not over")
     if len(hour_data) != len(life.seeds) or hour_data[0].frames.shape[1] != life.pool.frames.shape[2]:
         raise ValueError("the next hour has other starts or machines")
-    life.hour, life.second, life.pending = life.hour + 1, 0, {}
+    life.hour, life.second = life.hour + 1, 0
     life.pool = regrown(life.pool, life.hour, life.config)
-    life.forecasts.append(np.full(life.forecasts[0].shape, np.nan, dtype=np.float32))
+    for kept in life.readouts.forecasts.values():
+        kept.append(np.full(kept[0].shape, np.nan, dtype=np.float32))
 
 
-def bank_state(bank: RidgeBank, latent: int) -> dict[str, torch.Tensor | list[torch.Tensor]]:
-    inputs = torch.from_numpy(np.stack(bank.inputs)) if bank.inputs else torch.zeros((0, latent), dtype=torch.float64)
-    return {"inputs": inputs, "targets": torch.tensor(bank.targets, dtype=torch.float64),
-            "misses": [torch.tensor(m, dtype=torch.float64) for m in bank.misses]}
+FIT_PARTS = ("mean", "scale", "level", "weights", "chosen")
 
 
-def bank_from(inputs: torch.Tensor, targets: torch.Tensor, misses: list[torch.Tensor]) -> RidgeBank:
-    rows, values = inputs.numpy(), targets.numpy()
-    fits = [fit_window(rows[-window:], values[-window:]) for window in WINDOWS] if len(rows) else [None for _ in WINDOWS]
-    return RidgeBank(inputs=list(rows), targets=values.tolist(), fits=fits, misses=[m.tolist() for m in misses])
+def readouts_state(readouts: Readouts) -> dict[str, torch.Tensor]:
+    found = {"steps": torch.from_numpy(readouts.steps.copy()), "plain": torch.from_numpy(readouts.plain.copy())}
+    if readouts.table is not None:
+        found["table"] = torch.from_numpy(readouts.table.copy())
+    for name, kept in readouts.forecasts.items():
+        found[f"forecast.{name}"] = torch.from_numpy(np.stack(kept))
+    for start, pca in enumerate(readouts.pca):
+        if pca is not None:
+            found[f"pca.{start}.centre"], found[f"pca.{start}.directions"] = pca[0].cpu(), pca[1].cpu()
+    for learner in readouts.learners:
+        found[f"picks.{learner}"], found[f"flat.{learner}"] = torch.from_numpy(readouts.picks[learner].copy()), torch.tensor(readouts.flat[learner])
+        found[f"momentum.{learner}"], found[f"velocity.{learner}"] = readouts.momentum[learner].cpu(), readouts.velocity[learner].cpu()
+        found.update({f"net.{learner}.{n}": v.detach().cpu() for n, v in readouts.nets[learner].items()})
+        for start, fit in enumerate(readouts.fits[learner]):
+            if fit is not None:
+                found.update({f"fit.{learner}.{start}.{part}": torch.as_tensor(np.asarray(getattr(fit, part))) for part in FIT_PARTS})
+    return found
+
+
+def readouts_from(saved: dict[str, torch.Tensor], readouts: Readouts, dtype: torch.dtype, device: torch.device) -> Readouts:
+    readouts.steps, readouts.plain = saved["steps"].numpy().copy(), saved["plain"].numpy().copy()
+    readouts.table = saved["table"].numpy().copy() if "table" in saved else None
+    readouts.forecasts = {name: [f.copy() for f in saved[f"forecast.{name}"].numpy()] for name in readouts.forecasts}
+    readouts.pca = [(saved[f"pca.{k}.centre"].to(dtype=dtype, device=device), saved[f"pca.{k}.directions"].to(dtype=dtype, device=device))
+                    if f"pca.{k}.centre" in saved else None for k in range(len(readouts.pca))]
+    for learner in readouts.learners:
+        readouts.picks[learner], readouts.flat[learner] = saved[f"picks.{learner}"].numpy().copy(), int(saved[f"flat.{learner}"])
+        readouts.momentum[learner] = saved[f"momentum.{learner}"].to(dtype=dtype, device=device)
+        readouts.velocity[learner] = saved[f"velocity.{learner}"].to(dtype=dtype, device=device)
+        readouts.nets[learner] = {n: saved[f"net.{learner}.{n}"].to(dtype=dtype, device=device).requires_grad_(True) for n in readouts.nets[learner]}
+        readouts.fits[learner] = [fit_of(saved, f"fit.{learner}.{k}") for k in range(len(readouts.fits[learner]))]
+    return readouts
+
+
+def fit_of(saved: dict[str, torch.Tensor], key: str) -> RidgeFit | None:
+    if f"{key}.mean" not in saved:
+        return None
+    return RidgeFit(mean=saved[f"{key}.mean"].numpy().copy(), scale=saved[f"{key}.scale"].numpy().copy(), level=float(saved[f"{key}.level"]),
+                    weights=saved[f"{key}.weights"].numpy().copy(), chosen=int(saved[f"{key}.chosen"]))
 
 
 def save_life(life: Life, path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
-    pending = sorted(life.pending)
     state = {"config": asdict(life.config), "seeds": list(life.seeds), "rates": life.rates.detach().cpu(),
              "params": {k: v.detach().cpu() for k, v in life.params.items()}, "momentum": life.momentum.cpu(), "velocity": life.velocity.cpu(),
              "steps": torch.from_numpy(life.steps.copy()), "total": torch.from_numpy(life.total.copy()), "squares": torch.from_numpy(life.squares.copy()),
              "seen": life.seen, "health_moments": torch.from_numpy(life.health_moments.copy()), "hour": life.hour, "second": life.second, "machines": life.pool.frames.shape[2], "store": str(life.pool.frames.dtype),
-             "banks": [bank_state(b, life.config.latent) for b in life.banks], "pending_seconds": pending,
-             "pending": torch.from_numpy(np.stack([life.pending[k] for k in pending])) if pending else torch.zeros(0, dtype=torch.float64),
-             "forecasts": torch.from_numpy(np.stack(life.forecasts)), "health": life.health}
+             "readouts": readouts_state(life.readouts), "health": life.health}
     torch.save(state, path / "state.tmp")
     (path / "state.tmp").replace(path / "state.pt")
 
@@ -493,10 +589,10 @@ def rebuilt_pool(config: LifeConfig, hours_of: Callable[[int], list[Hour]], hour
 
 def load_life(path: Path, hours_of: Callable[[int], list[Hour]], dtype: torch.dtype, device: torch.device, store: torch.dtype = torch.float16) -> Life:
     state = torch.load(path / "state.pt", weights_only=True, map_location="cpu")
-    config = LifeConfig(**dict(state["config"]))
+    saved = dict(state["config"])
+    config = LifeConfig(**{**saved, "learners": tuple(saved["learners"])})
     hour, second, seeds = int(state["hour"]), int(state["second"]), [int(s) for s in state["seeds"]]
     params = {k: v.to(dtype=dtype, device=device).requires_grad_(True) for k, v in state["params"].items()}
-    pending = {int(k): state["pending"][i].numpy() for i, k in enumerate(state["pending_seconds"])}
     first = hours_of(0)
     moments = state["health_moments"].numpy().copy()
     return Life(config=config, seeds=seeds, rates=state["rates"].to(dtype=dtype, device=device), params=params,
@@ -504,6 +600,20 @@ def load_life(path: Path, hours_of: Callable[[int], list[Hour]], dtype: torch.dt
                 steps=state["steps"].numpy().copy(), total=state["total"].numpy().copy(), squares=state["squares"].numpy().copy(), seen=int(state["seen"]),
                 hour=hour, second=second,
                 pool=rebuilt_pool(config, lambda k: first if k == 0 else hours_of(k), hour, second, len(seeds), int(state["machines"]), store, dtype, device),
-                banks=[bank_from(b["inputs"], b["targets"], b["misses"]) for b in state["banks"]], pending=pending,
-                forecasts=[f.copy() for f in state["forecasts"].numpy()], health=list(state["health"]), health_moments=moments,
+                readouts=readouts_from(state["readouts"], create_readouts(config.learners, feature_sizes(config), seeds, int(state["machines"]), config.seconds,
+                                                                          config.hidden, config.table, dtype, device), dtype, device),
+                health=list(state["health"]), health_moments=moments,
                 health_windows=health_windows(first, moments, config, store, device))
+
+
+def advance_life(path: Path, make: Callable[[], Life], hours_of: Callable[[int], list[Hour]], end: tuple[int, int], budget: float, dtype: torch.dtype,
+                 device: torch.device, store: torch.dtype = torch.float16) -> Life:
+    began = time.monotonic()
+    life = load_life(path, hours_of, dtype, device, store) if (path / "state.pt").exists() else make()
+    while (life.hour, life.second) < end and time.monotonic() - began < budget:
+        if life.second == life.config.seconds:
+            next_hour(life, hours_of(life.hour + 1))
+            continue
+        watch(life, hours_of(life.hour), end[1] if life.hour == end[0] else life.config.seconds, budget - (time.monotonic() - began))
+    save_life(life, path)
+    return life

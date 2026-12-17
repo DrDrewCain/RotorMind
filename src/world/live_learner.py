@@ -539,3 +539,25 @@ def load_learner(path: Path, data: StreamSet) -> Learner:
                    highest=np.asarray(state.get("highest", np.full(np.shape(state["total"]), -np.inf))),
                    latent_lowest=np.asarray(state.get("latent_lowest", np.full((starts, config.latent), np.inf))),
                    latent_highest=np.asarray(state.get("latent_highest", np.full((starts, config.latent), -np.inf))))
+
+
+def flat_size(params: dict[str, torch.Tensor]) -> int:
+    return sum(v[0].numel() for v in params.values())
+
+
+def adam_flat(params: dict[str, torch.Tensor], momentum: torch.Tensor, velocity: torch.Tensor, rates: torch.Tensor, steps: np.ndarray) -> None:
+    starts = len(steps)
+    grads = torch.cat([(v.grad if v.grad is not None else torch.zeros_like(v)).reshape(starts, -1) for v in params.values()], dim=1)
+    values = torch.cat([v.detach().reshape(starts, -1) for v in params.values()], dim=1)
+    momentum.mul_(BETAS[0]).add_(grads, alpha=1 - BETAS[0])
+    velocity.mul_(BETAS[1]).addcmul_(grads, grads, value=1 - BETAS[1])
+    counted = np.maximum(steps, 1)
+    factors = torch.tensor(np.stack([1 - BETAS[0] ** counted, np.sqrt(1 - BETAS[1] ** counted)], axis=1), dtype=values.dtype, device=values.device)
+    lr = rates[:, None]
+    updated = values * (1 - lr * DECAY) - (lr / factors[:, :1]) * momentum / (velocity.sqrt() / factors[:, 1:] + EPS)
+    offset = 0
+    with torch.no_grad():
+        for value in params.values():
+            size = value[0].numel()
+            value.copy_(updated[:, offset: offset + size].reshape(value.shape))
+            offset += size
