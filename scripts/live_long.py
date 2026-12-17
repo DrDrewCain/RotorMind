@@ -42,7 +42,7 @@ class Hours:
     def __call__(self, index: int) -> list[Hour]:
         if index not in self.kept:
             began = time.monotonic()
-            self.kept[index] = [hour_from(self.recordings, city, EPISODES[index]) for city in self.cities]
+            self.kept = {index: [hour_from(self.recordings, city, EPISODES[index]) for city in self.cities]}
             self.loading += time.monotonic() - began
         return self.kept[index]
 

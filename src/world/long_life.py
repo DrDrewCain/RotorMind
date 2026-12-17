@@ -408,10 +408,10 @@ def save_life(life: Life, path: Path) -> None:
 def rebuilt_pool(config: LifeConfig, hours_of: Callable[[int], list[Hour]], hour: int, second: int, starts: int, machines: int, store: torch.dtype,
                  dtype: torch.dtype, device: torch.device) -> Pool:
     pool = blank_pool(starts, machines, placed(kept_pieces(hour, config)), config, store, dtype, device)
-    for kept, first, length, offset in pool.pieces:
-        filled = min(length, second) if kept == hour else length
-        if filled:
-            put_seconds(pool, config, hours_of(kept), offset, slice(first, first + filled))
+    for kept in range(hour + 1 if second else hour):
+        data = hours_of(kept)
+        for first, length, offset in [(f, n, o) for h, f, n, o in pool.pieces if h == kept]:
+            put_seconds(pool, config, data, offset, slice(first, first + (min(length, second) if kept == hour else length)))
     return pool
 
 

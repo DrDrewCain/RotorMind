@@ -81,8 +81,15 @@ def test_saving_and_resuming_anywhere_in_the_life_gives_the_same_life(tmp_path: 
     save_life(part, tmp_path / "state")
     saved = torch.load(tmp_path / "state" / "state.pt", weights_only=True)
     assert saved["hour"] == cut[0] and "pool" not in saved
-    resumed = load_life(tmp_path / "state", hours, torch.float64, CPU, store=store)
+    asked = list[int]()
+
+    def counted(index: int) -> list[Hour]:
+        asked.append(index)
+        return hours(index)
+
+    resumed = load_life(tmp_path / "state", counted, torch.float64, CPU, store=store)
     assert resumed.pool.frames.dtype == store
+    assert sorted(asked) == list(range(cut[0] + 1 if cut[1] else cut[0]))
     same(live(resumed, 3), whole)
 
 
