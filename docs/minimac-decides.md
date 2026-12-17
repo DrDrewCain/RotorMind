@@ -32,6 +32,7 @@ Fixed on 2026-12-17, before the recordings on the final physics were read. It is
 - **Opponent:** the planner's quote after its usual miss has been taken out. Beating the bare quote is not enough.
 - **It opens** when at least 10 deliveries have been scored with both, and over the last 40 of them the mean gain is above zero at the lower end of a one-sided 90% interval. **It closes** when that mean is zero or less.
 - **Separately** for each place, each kind of machine, and time and energy.
+- **Made narrower on 2026-12-17, after the confirmation:** only deliveries that MiniMac had read before they ended count. The review found that without this the plain numbers alone could open the test in MiniMac's name while its model was not running. The figures for the cities below do not change, and the camp opens at the same deliveries. Nothing else of the rule was touched.
 - **Effect:** the expected time and energy that the page states come from the side that is ahead. The card names the side and shows the error of both. The number does not yet count in who is on time for the dispatch, because that would change the choice.
 
 Recomputed with this opponent on the recordings used for tuning, drones only, mean error in seconds from the eleventh delivery on:
@@ -57,7 +58,7 @@ These runs also helped to choose the rule, so they do not confirm it. This did, 
 | Chicago | time | 25.2 s | 23.9 s | 68 |
 | Chicago | energy | 1.53% | 1.48% | 63 |
 
-The page's own code, fed with the same recordings, gives the same figures when it gets the same order of events. Two things differ for a visitor. The page has to say its number when a trip starts, while others are still on their way. And where a delivery and the next order fall into the same moment, it has already learned from the delivery. With both, the stated number is 23.7 s off in Chicago and 33.5 s in Tokyo, the test opens at 62 in both, and energy in Chicago gains next to nothing (1.52% against 1.53%). The table above stays the confirmation, because its order of events was fixed beforehand.
+The page's own code, fed with the same recordings, gives the same figures when it gets the same order of events. Two things differ for a visitor. The page has to say its number when a trip starts, while others are still on their way. And where a delivery and the next order fall into the same moment, it has already learned from the delivery. With both, the stated number is 23.7 s off in Chicago and 33.5 s in Tokyo. The planner's number, fixed at the start as well, is 25.1 and 34.8 s off; that is the fair pair. The test opens at 62 in both, and energy in Chicago gains next to nothing (1.52% against 1.53%). The table above stays the confirmation, because its order of events was fixed beforehand.
 
 So the learned number is built. The gains in the cities are small, one run per place is thin, and the Tokyo gain hangs on two trips that were held up: without them the test is shut again at the end. The page runs the same test on every delivery, so it keeps checking itself. Behind the same test, MiniMac's part alone reached 0.60 s in the camp and 24.9 s in Chicago and never opened in Tokyo; the plain part alone never opened in either city.
 
