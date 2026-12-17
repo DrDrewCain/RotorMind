@@ -10,8 +10,8 @@ import pytest
 from PIL import Image
 
 from scripts.live_long import CHOOSING_HOURS
-from scripts.run_film import (ORDER, TITLE, Piece, complete_hours, draw_frame, draw_newest, film_command, film_scores, frame_state, make_film, read_pieces,
-                              read_scores, revealed, run_order, shown_errors)
+from scripts.run_film import (ORDER, TITLE, Piece, complete_hours, draw_frame, draw_newest, film_command, film_scores, frame_state, make_film, piece_of,
+                              read_pieces, read_scores, revealed, run_order, shown_errors)
 from src.world.live_streams import SECONDS
 
 
@@ -50,7 +50,16 @@ def test_pieces_are_read_from_the_logs_with_health_averaged_over_the_cities(tmp_
     write_run(tmp_path, {"untrained": [[1, 100]], "A": [[0, 900], [1, 2000]]})
     found = read_pieces(tmp_path)
     assert set(found) == {"untrained", "A"} and len(found["A"]) == 2
-    assert found["A"][1] == Piece(version="A", hour=1, second=2000, frames_seen=200, rank=32.0, spread=0.2)
+    assert found["A"][1] == Piece(version="A", hour=1, second=2000, frames_seen=200, rank=32.0, spread=0.2, health_at=1 + 2000 / SECONDS)
+
+
+def test_health_is_placed_at_the_moment_it_was_read_not_where_the_piece_ended() -> None:
+    line = record("A", [2, 1000])
+    health = line["health"]
+    assert isinstance(health, list)
+    health[-1]["hour"], health[-1]["second"] = 1, 3599
+    assert piece_of("A", line).health_at == 1 + 3599 / SECONDS
+    assert piece_of("A", {"to": [0, 20], "health": []}).health_at is None
 
 
 def test_frames_follow_the_order_the_loop_ran_the_pieces_in() -> None:
@@ -144,3 +153,13 @@ def test_the_film_is_made_from_every_frame_when_ffmpeg_is_here(tmp_path: Path) -
     assert ffmpeg is not None
     film = make_film(tmp_path, ffmpeg)
     assert film is not None and film.exists() and film.stat().st_size > 0
+
+
+def test_the_health_panels_draw_each_reading_at_its_own_moment(tmp_path: Path) -> None:
+    def state(at: float) -> dict[str, list[Piece]]:
+        return {v: [Piece(v, 2, 1000, 10, 40.0, 0.2, at)] for v in ORDER}
+
+    draw_frame(state(1.5), None, 0, tmp_path / "early.png")
+    draw_frame(state(2.25), None, 0, tmp_path / "late.png")
+    with Image.open(tmp_path / "early.png") as early, Image.open(tmp_path / "late.png") as late:
+        assert not np.array_equal(np.asarray(early), np.asarray(late))

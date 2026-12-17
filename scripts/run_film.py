@@ -39,6 +39,7 @@ class Piece:
     frames_seen: int | None
     rank: float | None
     spread: float | None
+    health_at: float | None = None
 
 
 def mean_of(values: object) -> float | None:
@@ -54,8 +55,10 @@ def piece_of(version: str, record: object) -> Piece:
     if not (isinstance(to, list) and len(to) == 2 and all(isinstance(v, int) for v in to)):
         raise ValueError("a progress line has no place in the life")
     last = health[-1] if isinstance(health, list) and health and isinstance(health[-1], dict) else {}
+    hour, second = last.get("hour"), last.get("second")
+    at = hour + second / SECONDS if isinstance(hour, int) and isinstance(second, int) else None
     return Piece(version=version, hour=to[0], second=to[1], frames_seen=seen if isinstance(seen, int) else None,
-                 rank=mean_of(last.get("rank")), spread=mean_of(last.get("spread_mean")))
+                 rank=mean_of(last.get("rank")), spread=mean_of(last.get("spread_mean")), health_at=at)
 
 
 def read_pieces(place: Path) -> dict[str, list[Piece]]:
@@ -186,8 +189,8 @@ def draw_health(axes: Axes, state: dict[str, list[Piece]], part: str, title: str
     axes.set_xlim(0, CHOOSING_HOURS)
     highest = 0.0
     for version in ORDER:
-        kept = [(life_hours(p), p.rank if part == "rank" else p.spread) for p in state.get(version, [])]
-        points = [(x, y) for x, y in kept if y is not None]
+        kept = [(p.health_at, p.rank if part == "rank" else p.spread) for p in state.get(version, [])]
+        points = [(x, y) for x, y in kept if x is not None and y is not None]
         if not points:
             continue
         highest = max(highest, max(y for _, y in points))
