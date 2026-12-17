@@ -15,6 +15,7 @@ export const chargerKinds={
 export const skids=.19,groundGap=.05;
 const coverReach=150,clearOfStart=4,cabinetsPerSite=3,airGap=.5;
 export const policy={reserve:12,rotateAt:34,fullAt:90,maxAway:1,every:.25};
+export const hoverAllowance=policy.reserve/10;
 export const ASSUMPTIONS=Object.freeze({
   swapSets:"ASSUMPTION: the cabinet model shows 15 battery slots (assets/MODELS.md) and the M350 flies on two TB65, so 7 sets; no published cabinet capacity.",
   fullAt:"ASSUMPTION: a charge stops at 90 percent, the top of DJI's published 20 to 90 percent fast window; above 90 the published times give a quarter of the rate.",
@@ -602,7 +603,7 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
   }
   function setsDown(i,from,to){
     const above={x:to.x,y:from.y,z:to.z},across=to.x===from.x&&to.z===from.z?0:pathCost(from,[above],loadOf(i));
-    return charge[i]-across-descentCost(i,above,to)-returnCost(to,loadOf(i))<=policy.reserve;
+    return charge[i]-across-descentCost(i,above,to)-returnCost(to,loadOf(i))<=policy.reserve-hoverAllowance;
   }
   function margin(i,from,path,options){
     payloadOf(options);

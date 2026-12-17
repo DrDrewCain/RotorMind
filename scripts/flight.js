@@ -1304,7 +1304,7 @@ function settles(limit,gaps,velocities,before){
 
 const stillTrack=p=>({data:Float64Array.of(p.x,p.y,p.z,0,0,0,p.yaw),top:0,end:0});
 
-function conflictAt(track,planned){
+export function conflictAt(track,planned){
   const length=Math.max(track.end,...planned.map(other=>other.end))+1,mine=track.data;
   for(let n=0;n<length;n++){
     const a=Math.min(n,track.end)*stride;
@@ -1526,7 +1526,7 @@ function* withinEffort(steps,limit,tally){
   }catch(error){return {reason:error.message};}
 }
 
-function straightTrack(from,to,{speed,speedUp,braking},yaw){
+export function straightTrack(from,to,{speed,speedUp,braking},yaw){
   const length=Math.hypot(to.x-from.x,to.y-from.y,to.z-from.z);
   if(!(length>0))return stillTrack({...from,yaw});
   const peak=Math.min(speed,Math.sqrt(2*length*speedUp*braking/(speedUp+braking)));
@@ -1537,6 +1537,17 @@ function straightTrack(from,to,{speed,speedUp,braking},yaw){
     const [along,speedNow]=t<rising?[speedUp*t*t/2,speedUp*t]:left<falling?[length-braking*left*left/2,braking*left]:[peak*peak/(2*speedUp)+peak*(t-rising),peak];
     const k=along/length,v=speedNow/length;
     data.set([from.x+(to.x-from.x)*k,from.y+(to.y-from.y)*k,from.z+(to.z-from.z)*k,(to.x-from.x)*v,(to.y-from.y)*v,(to.z-from.z)*v,yaw],n*stride);
+  }
+  return {data,top:-1,end};
+}
+
+function stopTrack(from,velocity,braking,yaw){
+  const speed=Math.hypot(velocity.x,velocity.y,velocity.z);
+  if(!(speed>0))return stillTrack({...from,yaw});
+  const total=speed/braking,end=Math.ceil(total/flightStep),data=new Float64Array((end+1)*stride);
+  for(let n=0;n<=end;n++){
+    const t=Math.min(n*flightStep,total),along=speed*t-braking*t*t/2,left=(speed-braking*t)/speed;
+    data.set([from.x+velocity.x/speed*along,from.y+velocity.y/speed*along,from.z+velocity.z/speed*along,velocity.x*left,velocity.y*left,velocity.z*left,yaw],n*stride);
   }
   return {data,top:-1,end};
 }
@@ -2221,11 +2232,12 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     for(const [i,down] of grounded){
       if(down.landed&&aloft(i))grounded.delete(i);
       else if(!down.landed&&!aloft(i))landed(i,down);
+      else if(!down.landed&&!standsStill(i)&&bodyAt(down.place))holdOver(i);
     }
     for(const i of poses.keys()){
       if(empty.has(i)||!aloft(i)||!standsStill(i))continue;
       const down=grounded.get(i);
-      if(down){goDown(i,down.place);continue;}
+      if(down){if(!bodyAt(down.place))goDown(i,down.place);continue;}
       if(!waitsToCharge(i))continue;
       const place=groundBelow(i)??nearestClear(i);
       if(place&&energy.setsDown(i,here(i),place)&&goDown(i,place))groundToSave(i,place);
@@ -2252,6 +2264,9 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   function aloft(i){
     return poses[i].y-space.height(poses[i].x,poses[i].z)>groundGap;
   }
+  function bodyAt({x,z}){
+    return bodies().some(body=>Math.hypot(body.x-x,body.z-z)<separation.across);
+  }
   function standsStill(i){
     const v=velocities[i];
     return !v.x&&!v.y&&!v.z&&!errands.get(i)?.winch;
@@ -2265,7 +2280,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   }
   function clearGround({x,y,z}){
     const ground=space.height(x,z);
-    if(!(ground<1)||!space.safe(x,y,z)||bodies().some(body=>Math.hypot(body.x-x,body.z-z)<separation.across))return false;
+    if(!(ground<1)||!space.safe(x,y,z)||bodyAt({x,z}))return false;
     if(space.site.city)return Boolean(openGround(space.site.city,space.site.city.world,[x,z],separation.across,0));
     return Array.from({length:8},(_,k)=>[x+separation.across*Math.cos(k*Math.PI/4),z+separation.across*Math.sin(k*Math.PI/4)])
       .every(([px,pz])=>space.height(px,pz)===ground&&space.safe(px,y,pz));
@@ -2277,7 +2292,13 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     return joined(straightTrack(from,above,{speed:motion.cruise,speedUp:motion.speedUp,braking:motion.braking},yaw),down);
   }
   function goDown(i,place,forced=false){
-    const track=downTrack(i,place);
+    return fly(i,downTrack(i,place),place,forced);
+  }
+  function holdOver(i){
+    const track=stopTrack(here(i),velocities[i],Math.min(motion.braking,motion.liftBraking),poses[i].yaw??0),end=track.data.subarray(track.end*stride);
+    fly(i,track,{x:end[0],y:end[1],z:end[2]},true);
+  }
+  function fly(i,track,place,forced){
     if(state.kind!=="transit"){
       const tracks=poses.map((p,k)=>k===i?track:stillTrack({...p,yaw:p.yaw??0}));
       if(!forced&&conflictAt(track,tracks.filter((_,k)=>k!==i))>=0)return false;
