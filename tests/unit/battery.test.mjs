@@ -3,17 +3,16 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import * as flight from "../../scripts/flight.js";
 import * as energyModel from "../../scripts/energy.js";
-import {placeDeliveryPoints,parcelKinds} from "../../scripts/delivery.js";
+import {placeDeliveryPoints} from "../../scripts/delivery.js";
 import {openGround} from "../../scripts/city_layer.js";
 import * as LW from "../../scripts/living_world.js";
 import {trappedGroup,tokyo} from "./rest_groups.mjs";
 
 const {placeChargers,createEnergy,policy,hoverAllowance}=energyModel;
 const floor=policy.reserve-hoverAllowance;
-const {expedition,airspace,packagesFor,formation,createFleet,SETTLE_EFFORT,SET_DOWN,straightTrack}=flight;
+const {expedition,airspace,packagesFor,createFleet,SETTLE_EFFORT,SET_DOWN,straightTrack}=flight;
 const manifest=JSON.parse(readFileSync(new URL("../../assets/models/manifest.json",import.meta.url)));
-const frame=1/60,blank=new Uint8ClampedArray(160*96*4);
-const storm={temperature:5,windSpeed:16,windGust:25,windToward:[1,0]};
+const frame=1/60;
 
 function atTheEdge(space,group,low,from,to){
   const setsDown=charge=>createEnergy(space,group.length,{levels:group.map(()=>charge)}).setsDown(low,from,to);
@@ -22,7 +21,7 @@ function atTheEdge(space,group,low,from,to){
   return high;
 }
 
-function heldSearch(group,low,{slice=1e9,effort={each:1,all:1},boxes=[],bodies=[],spare=1.5,edge=false}={}){
+function heldSearch(group,low,{slice=1e9,effort={each:1,all:1},boxes=[],bodies=[],spare=1.5,edge=0}={}){
   const site=tokyo(2),packages=packagesFor(site,LW.rng(LW.hash(site.seed,"parcels")));
   site.boxes.push(...boxes);
   site.tags.push(...boxes.map(()=>"constructed"));
@@ -30,11 +29,11 @@ function heldSearch(group,low,{slice=1e9,effort={each:1,all:1},boxes=[],bodies=[
   const poses=group.map(({at:[x,y,z]})=>({x,y,z,yaw:0})),rows=[];
   const below={x:poses[low].x,y:space.height(poses[low].x,poses[low].z)+.02,z:poses[low].z};
   const probe=createEnergy(space,group.length,{});
-  const start=edge?atTheEdge(space,group,low,poses[low],below)+.05:probe.returnCost(below,{payload:0})+policy.reserve+spare;
+  const start=edge?atTheEdge(space,group,low,poses[low],below)+edge:probe.returnCost(below,{payload:0})+policy.reserve+spare;
   const levels=group.map((_,i)=>i===low?start:90);
-  const energy=createEnergy(space,group.length,{levels}),lines=[];
+  const energy=createEnergy(space,group.length,{levels}),lines=[],asked=[];
   let held=true,looks=0,n=0;
-  const fleet=createFleet(space,poses,row=>rows.push({...row,frame:n}),(title,line)=>lines.push(line),{energy,timer:()=>looks+=held?slice:2,sliceMs:12,settleEffort:()=>held?effort:SETTLE_EFFORT,bodies:()=>bodies});
+  const fleet=createFleet(space,poses,row=>rows.push({...row,frame:n}),(title,line)=>lines.push(line),{energy,timer:()=>looks+=held?slice:2,sliceMs:12,settleEffort:()=>held?effort:SETTLE_EFFORT,bodies:(x,z,reach)=>{asked.push({x,z,reach,frame:n});return bodies;}});
   group.forEach(({to},i)=>{if(to&&i!==low)assert.equal(fleet.sendTo([i],to[0],to[1],"T"+(i+1)),null);});
   const aloft=i=>poses[i].y-space.height(poses[i].x,poses[i].z)>.05;
   const lowest=[];
@@ -49,7 +48,7 @@ function heldSearch(group,low,{slice=1e9,effort={each:1,all:1},boxes=[],bodies=[
     }
     return done();
   };
-  return {space,poses,rows,lines,energy,probe,fleet,below,lowest,run,aloft,release:()=>{held=false;}};
+  return {space,poses,rows,lines,energy,probe,fleet,below,lowest,run,aloft,asked,release:()=>{held=false;}};
 }
 
 test("a drone waiting in the air while its search is held, its charge falling, goes straight down onto clear ground above the reserve, waits there with its motors off, and once the search is free reaches a charger",()=>{
@@ -114,7 +113,7 @@ test("a drone at 0% in the air over a roof, with chargers on the site, only ever
 });
 
 test("a drone waiting in the air while a search runs on and on, its charge falling, does not wait for the search: it goes straight down above the reserve",()=>{
-  const low=4,{poses,rows,energy,probe,below,lowest,run}=heldSearch(trappedGroup,low,{slice:13,effort:SETTLE_EFFORT,edge:true});
+  const low=4,{poses,rows,energy,probe,below,lowest,run}=heldSearch(trappedGroup,low,{slice:13,effort:SETTLE_EFFORT,edge:.05});
   const setDown=()=>rows.find(row=>row.event==="setDown"&&row.drone===low+1);
   assert.ok(run(600,setDown),"D"+(low+1)+" never set down: its charge is "+energy.charge(low).toFixed(2)+"%");
   const paused=[];
@@ -218,4 +217,24 @@ test("a drone called back and waiting in the air whose way is found within the h
   release();
   assert.ok(run(600,()=>energy.snapshot(poses).drones[low]==="charging"),"D"+(low+1)+" never reached a charger: "+energy.snapshot(poses).drones[low]);
   assert.deepEqual(rows.filter(row=>row.event==="setDown").map(row=>"D"+row.drone+" at "+row.charge+"%"),[],"a drone set down although its way was found within the hover allowance");
+});
+
+test("a drone waiting in the air to charge whose set-down is not yet due never asks who stands on the ground",()=>{
+  const low=4,{rows,asked,run,energy}=heldSearch(trappedGroup,low,{edge:1});
+  let waited=0;
+  run(20,()=>{waited+=energy.recharging(low);return false;});
+  assert.ok(waited>=19*60,"D"+(low+1)+" waited to charge for only "+waited+" frames");
+  assert.deepEqual(rows.filter(row=>row.event==="setDown").map(row=>"D"+row.drone),[],"a drone set down although it was not due");
+  assert.equal(asked.length,0,"it asked "+asked.length+" times");
+});
+
+test("once its set-down is due, a waiting drone with a person below it asks who stands near each place it might land on once, within 1.2 units of that place",()=>{
+  const low=4,{rows,asked,run}=heldSearch(trappedGroup,low,{bodies:[{x:trappedGroup[4].at[0],z:trappedGroup[4].at[2]}]});
+  const setDown=()=>rows.find(row=>row.event==="setDown"&&row.drone===low+1);
+  assert.ok(run(600,setDown),"D"+(low+1)+" never set down");
+  const before=asked.filter(call=>call.frame<=setDown().frame),points=before.map(call=>call.x.toFixed(4)+","+call.z.toFixed(4));
+  assert.ok(before.length>=2,"it asked only "+before.length+" times before it set down");
+  assert.deepEqual(before.filter(call=>call.reach!==1.2).map(call=>call.reach),[]);
+  assert.deepEqual(points.filter((point,k)=>points.indexOf(point)!==k),[],"it asked about the same place more than once");
+  assert.equal(new Set(before.map(call=>call.frame)).size,1,"it asked across frames "+[...new Set(before.map(call=>call.frame))].join(", "));
 });

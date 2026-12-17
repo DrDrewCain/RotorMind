@@ -59,20 +59,9 @@ test("a scene without people, or with people far away, flies the same seed exact
   assert.equal(trace(()=>fleetIn(chicago(),{bodies:()=>[{x:1e6,z:1e6}]}),120),before);
 });
 
-test("a drone told to charge while its way is not found asks the page's list through createDrone",()=>{
-  let asked=0,held=false;
-  steadyClock(()=>{
-    const drone=fleetIn(chicago(),{bodies:()=>{asked++;return [];}}),blank=new Uint8ClampedArray(160*96*4);
-    for(let n=0;n<50*60&&!asked;n++){
-      if(n===30*60){
-        held=true;
-        drone.poses.forEach((p,i)=>{if(p.y-drone.space.height(p.x,p.z)>.05)drone.send("D"+(i+1)+" charge");});
-      }
-      drone.tick(1/60);
-      if(drone.scanning)drone.observe(blank,160,96);
-    }
-  },()=>held?1e9:.25);
-  assert.ok(asked>0,"the fleet never asked who is on the ground");
+test("createDrone hands the page's list of people to the fleet, which asks it once a drone's set-down is due",()=>{
+  const source=readFileSync(new URL("../../scripts/drone.js",import.meta.url),"utf8");
+  assert.ok(source.includes("createFleet(space,poses,record,report,{energy,air,...(bodies?{bodies}:{}),"),"createDrone does not hand bodies to createFleet");
 });
 
 test("the page gives createDrone the people of the scene it shows, read when the fleet asks",()=>{

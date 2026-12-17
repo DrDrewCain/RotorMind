@@ -2239,19 +2239,21 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       const down=grounded.get(i);
       if(down){if(!bodyAt(down.place))goDown(i,down.place);continue;}
       if(!waitsToCharge(i))continue;
-      const place=groundBelow(i)??nearestClear(i);
-      if(place&&energy.setsDown(i,here(i),place)&&goDown(i,place))groundToSave(i,place);
+      const first=groundBelow(i)??nearestClear(i);
+      if(!first||!energy.setsDown(i,here(i),first))continue;
+      const place=bodyAt(first)?nearestClear(i,spot=>!bodyAt(spot)):first;
+      if(place&&goDown(i,place))groundToSave(i,place);
     }
   }
-  function nearestClear(i){
+  function nearestClear(i,free=null){
     const {x,y,z}=poses[i],kept=clearNear.get(i);
-    if(kept?.x===x&&kept.y===y&&kept.z===z)return kept.place;
+    if(!free&&kept?.x===x&&kept.y===y&&kept.z===z)return kept.place;
     const taken=takenBesides(i),rings=Array.from({length:clearRings},(_,ring)=>ring+1);
     const place=rings.flatMap(ring=>Array.from({length:8*ring},(_,k)=>{
       const turn=2*Math.PI*k/(8*ring),px=x+ring*separation.across*Math.cos(turn),pz=z+ring*separation.across*Math.sin(turn);
       return {x:px,y:space.height(px,pz)+.02,z:pz};
-    })).find(spot=>clearGround(spot)&&!crowds(spot,taken)&&safeTrack(downTrack(i,spot)))??null;
-    clearNear.set(i,{x,y,z,place});
+    })).find(spot=>clearGround(spot)&&!crowds(spot,taken)&&safeTrack(downTrack(i,spot))&&(!free||free(spot)))??null;
+    if(!free)clearNear.set(i,{x,y,z,place});
     return place;
   }
   function takenBesides(i){
@@ -2265,7 +2267,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     return poses[i].y-space.height(poses[i].x,poses[i].z)>groundGap;
   }
   function bodyAt({x,z}){
-    return bodies().some(body=>Math.hypot(body.x-x,body.z-z)<separation.across);
+    return bodies(x,z,separation.across).some(body=>Math.hypot(body.x-x,body.z-z)<separation.across);
   }
   function standsStill(i){
     const v=velocities[i];
@@ -2280,7 +2282,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   }
   function clearGround({x,y,z}){
     const ground=space.height(x,z);
-    if(!(ground<1)||!space.safe(x,y,z)||bodyAt({x,z}))return false;
+    if(!(ground<1)||!space.safe(x,y,z))return false;
     if(space.site.city)return Boolean(openGround(space.site.city,space.site.city.world,[x,z],separation.across,0));
     return Array.from({length:8},(_,k)=>[x+separation.across*Math.cos(k*Math.PI/4),z+separation.across*Math.sin(k*Math.PI/4)])
       .every(([px,pz])=>space.height(px,pz)===ground&&space.safe(px,y,pz));
