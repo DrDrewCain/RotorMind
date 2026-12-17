@@ -429,6 +429,57 @@ function district(seed,size,random,manifest,profile){
   return site;
 }
 
+const riverLine=z=>1.65*Math.sin(-z*.39)+.8*Math.cos(z*.55);
+const canyonLine=z=>-1.2*Math.sin(z*.43)+.56*Math.cos(z*.67)-2.45*Math.sin(z*.15);
+export const KERB=1.65;
+const landing=new Set(["grass","sand","trail","pavement","park","paving"]);
+
+export function biomeGround(kind,{width,depth,islands},x,z){
+  if(!(Math.abs(x)<=width/2&&Math.abs(z)<=depth/2))return null;
+  if(biomeWet(kind,islands,x,z))return "water";
+  if(kind==="canyon")return Math.abs(x-canyonLine(z))<1.55?"road":"sand";
+  if(kind==="fields"&&Math.abs(x)<1.9)return "road";
+  return kind==="spider"&&Math.abs(x)<1.9?"trail":"grass";
+}
+
+function biomeWet(kind,islands,x,z){
+  if(kind==="camp"||kind==="valley")return Math.abs(x-riverLine(z))<2.35;
+  if(kind==="coast")return !islands.some(([cx,cz,rx,rz])=>Math.hypot((x-cx)/rx,(z-cz)/rz)<.74);
+  return kind==="synevyr"&&Math.max(Math.abs(x),Math.abs(z))<9.4;
+}
+
+export function townGround({roads,parks,water,width,depth},x,z){
+  if(!(Math.abs(x)<=width/2&&Math.abs(z)<=depth/2))return null;
+  const point={x,z},near=([ax,az],[bx,bz])=>nearSegment(point,{x:ax,z:az},{x:bx,z:bz});
+  const within=extra=>roads.some(([w,line])=>line.some((b,k)=>k>0&&near(line[k-1],b)<(w+extra)/2));
+  if(within(0))return "road";
+  if(within(KERB))return "pavement";
+  if(water.length&&insideRing(water,x,z))return "water";
+  return parks.some(park=>insideRing(park,x,z))?"park":"paving";
+}
+
+export function groundName(site,x,z){
+  if(site.district)return townGround(site.district,x,z);
+  return site.biome?biomeGround(site.kind,site.biome,x/site.scale,z/site.scale):null;
+}
+
+export function clearGround(space,{x,y,z}){
+  const ground=space.height(x,z);
+  if(!(ground<1)||!space.safe(x,y,z))return false;
+  if(space.site.city)return Boolean(openGround(space.site.city,space.site.city.world,[x,z],separation.across,0));
+  return [[x,z],...Array.from({length:8},(_,k)=>[x+separation.across*Math.cos(k*Math.PI/4),z+separation.across*Math.sin(k*Math.PI/4)])]
+    .every(([px,pz])=>space.height(px,pz)===ground&&space.safe(px,y,pz)&&landing.has(groundName(space.site,px,pz)));
+}
+
+function insideRing(ring,x,z){
+  let inside=false;
+  for(let k=0,j=ring.length-1;k<ring.length;j=k++){
+    const [ax,az]=ring[k],[bx,bz]=ring[j];
+    if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;
+  }
+  return inside;
+}
+
 function populateBiome(site,place,random){
   const {kind,scale,biome:{width,depth,islands}}=site;
   const w=width/2,d=depth/2,coast=kind==="coast",desert=kind==="canyon";
@@ -484,7 +535,7 @@ function populateBiome(site,place,random){
     for(const x of [-22.4,22.4])for(let z=-33;z<34;z+=3.25)place("field_aspen",x,z,turn(),between(.57,.92));
   }else if(river){
     for(const z of [-24,23]){
-      const x=1.65*Math.sin(-z*.39)+.8*Math.cos(z*.55);
+      const x=riverLine(z);
       place("timber_bridge",x,z,0,scale);
       place("camp_tent",x-7,z-2,turn());
       place("ranger_cabin",x+8,z+3,turn());
@@ -510,10 +561,10 @@ function populateBiome(site,place,random){
     for(let j=0;j<attempts;j++){
       const x=u+random()*pitch,z=v+random()*pitch;
       if(Math.hypot(x,z-site.start[1]/scale)<3.5||Math.abs(x)>=w||Math.abs(z)>=d)continue;
-      if(river&&Math.abs(x-(1.65*Math.sin(-z*.39)+.8*Math.cos(z*.55)))<3.45)continue;
+      if(river&&Math.abs(x-riverLine(z))<3.45)continue;
       if(lake&&Math.max(Math.abs(x),Math.abs(z))<10.1)continue;
       if((silk||farm)&&Math.abs(x)<2.4)continue;
-      if(desert&&Math.abs(x-(-1.2*Math.sin(z*.43)+.56*Math.cos(z*.67)-2.45*Math.sin(z*.15)))<2)continue;
+      if(desert&&Math.abs(x-canyonLine(z))<2)continue;
       if(coast&&!islands.some(([cx,cz,rx,rz])=>Math.hypot((x-cx)/rx,(z-cz)/rz)<.77))continue;
       const name=choose(scatter);
       const k=name==="mesa"?between(.58,1.45):name==="sandstone_ledge"?between(.52,1.2):
@@ -2277,7 +2328,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const place=rings.flatMap(ring=>Array.from({length:8*ring},(_,k)=>{
       const turn=2*Math.PI*k/(8*ring),px=x+ring*separation.across*Math.cos(turn),pz=z+ring*separation.across*Math.sin(turn);
       return {x:px,y:space.height(px,pz)+.02,z:pz};
-    })).find(spot=>clearGround(spot)&&!crowds(spot,taken)&&safeTrack(downTrack(i,spot))&&(!free||free(spot)))??null;
+    })).find(spot=>clearGround(space,spot)&&!crowds(spot,taken)&&safeTrack(downTrack(i,spot))&&(!free||free(spot)))??null;
     if(!free)clearNear.set(i,{x,y,z,place});
     return place;
   }
@@ -2303,14 +2354,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   }
   function groundBelow(i){
     const {x,z}=poses[i],place={x,y:space.height(x,z)+.02,z};
-    return clearGround(place)&&!crowds(place,takenBesides(i))?place:null;
-  }
-  function clearGround({x,y,z}){
-    const ground=space.height(x,z);
-    if(!(ground<1)||!space.safe(x,y,z))return false;
-    if(space.site.city)return Boolean(openGround(space.site.city,space.site.city.world,[x,z],separation.across,0));
-    return Array.from({length:8},(_,k)=>[x+separation.across*Math.cos(k*Math.PI/4),z+separation.across*Math.sin(k*Math.PI/4)])
-      .every(([px,pz])=>space.height(px,pz)===ground&&space.safe(px,y,pz));
+    return clearGround(space,place)&&!crowds(place,takenBesides(i))?place:null;
   }
   function downTrack(i,place){
     const from=here(i),yaw=poses[i].yaw??0,above={x:place.x,y:from.y,z:place.z};

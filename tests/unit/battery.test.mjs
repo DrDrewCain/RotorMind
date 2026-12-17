@@ -10,7 +10,7 @@ import {trappedGroup,tokyo} from "./rest_groups.mjs";
 
 const {placeChargers,createEnergy,policy,hoverAllowance}=energyModel;
 const floor=policy.reserve-hoverAllowance;
-const {expedition,airspace,packagesFor,createFleet,SETTLE_EFFORT,SET_DOWN,straightTrack}=flight;
+const {expedition,airspace,packagesFor,createFleet,SETTLE_EFFORT,SET_DOWN,straightTrack,clearGround,regions}=flight;
 const manifest=JSON.parse(readFileSync(new URL("../../assets/models/manifest.json",import.meta.url)));
 const frame=1/60;
 
@@ -353,4 +353,39 @@ test("a drone at 0% sinking onto a roof with a person on it is held and moved by
   assert.deepEqual(path.flatMap((p,n)=>n>1&&aloft(p)&&p.y>=path[n-1].y?["still or rising at frame "+n]:[]).slice(0,1),[],"it was held in the air");
   assert.ok(Math.abs(path.at(-1).y-(space.height(x,z)+.02))<1e-9,"it did not come down onto the roof: "+path.at(-1).y);
   assert.deepEqual(replies,Array(4).fill("Nothing was changed: D1 is at 0%, so it cannot fly."));
+});
+
+function drawnRoadOrWater(site,x,z){
+  if(site.district)return site.district.roads.some(([w,line])=>line.some((b,k)=>k>0&&gapToSegment(x,z,line[k-1],b)<w/2));
+  const u=x/site.scale,v=z/site.scale,{kind,biome:{islands}}=site;
+  const riverX=1.65*Math.sin(-v*.39)+.8*Math.cos(v*.55);
+  const wet=(["camp","valley"].includes(kind)&&Math.abs(u-riverX)<2.35)||(kind==="coast"&&!islands.some(([cx,cz,rx,rz])=>Math.hypot((u-cx)/rx,(v-cz)/rz)<.74))||(kind==="synevyr"&&Math.max(Math.abs(u),Math.abs(v))<9.4);
+  const road=(kind==="fields"&&Math.abs(u)<1.9)||(kind==="canyon"&&Math.abs(u+1.2*Math.sin(v*.43)-.56*Math.cos(v*.67)+2.45*Math.sin(v*.15))<1.55);
+  return wet||road;
+}
+
+function gapToSegment(x,z,[ax,az],[bx,bz]){
+  const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+  return Math.hypot(x-ax-t*dx,z-az-t*dz);
+}
+
+test("at every generated kind, seeds 11 to 13, no place a drone may set down has a road or water within 1.1 units, as the page draws them, and every site still has such places",()=>{
+  const around=[[0,0],...Array.from({length:32},(_,k)=>[1.1*Math.cos(k*Math.PI/16),1.1*Math.sin(k*Math.PI/16)])];
+  const sites=Object.keys(regions).flatMap(kind=>[11,12,13].map(seed=>{
+    const site=placeDeliveryPoints(placeChargers(expedition(kind,seed,"small",LW.rng(seed),manifest,{})));
+    const space=airspace(site,packagesFor(site,LW.rng(LW.hash(site.seed,"parcels")))),[x0,x1,z0,z1]=site.extent,spots=[];
+    for(let x=x0;x<=x1;x+=2)for(let z=z0;z<=z1;z+=2)if(clearGround(space,{x,y:space.height(x,z)+.02,z}))spots.push({x,z});
+    const wrong=spots.filter(({x,z})=>around.some(([dx,dz])=>drawnRoadOrWater(site,x+dx,z+dz)));
+    return {name:kind+" "+seed,spots:spots.length,wrong:wrong.length};
+  }));
+  console.log(sites.map(({name,spots,wrong})=>name+": "+wrong+" of "+spots).join(", "));
+  assert.deepEqual(sites.filter(site=>site.wrong).map(({name,spots,wrong})=>name+": "+wrong+" of "+spots+" clear places by a road or water"),[]);
+  assert.deepEqual(sites.filter(site=>!site.spots).map(site=>site.name),[],"sites with no clear place left");
+});
+
+test("the page draws water, roads and trails at generated sites with biomeGround and the kerb with KERB, the same names the set-down asks",()=>{
+  const source=readFileSync(new URL("../../scripts/field_detail.js",import.meta.url),"utf8");
+  assert.match(source,/const ground=biomeGround\(site\.kind,site\.biome,x,z\);\s*if\(ground==="water"\)continue;\s*const bare=ground==="road"\|\|ground==="trail";/);
+  assert.match(source,/\[\[KERB,"#d9d3c6"\]/);
+  assert.doesNotMatch(source,/riverX|islands\.some|Math\.abs\(x\)<1\.9/);
 });
