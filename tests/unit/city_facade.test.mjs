@@ -5,6 +5,14 @@ import {gunzipSync} from "node:zlib";
 import {facadeOf,facadeStyle,FACADE_STYLES,WORLD_SCALE,citySite} from "../../scripts/city_layer.js";
 
 const S=WORLD_SCALE;
+
+test("a zero-height Seattle building part still has a valid material and no windows",()=>{
+  const part={id:"w1293263827",h:0,k:"yes",mh:0};
+  assert.ok(FACADE_STYLES.includes(facadeStyle(part,S)));
+  const [,,glazing,mark]=facadeOf(part,S,false,true);
+  assert.equal(glazing,0);
+  assert.ok(Number.isFinite(mark));
+});
 const loop=citySite(JSON.parse(gunzipSync(readFileSync(new URL("../../assets/cities/chicago-downtown.json.gz",import.meta.url)))),{area:0}).city;
 
 test("a tagged wall material decides the facade style",()=>{

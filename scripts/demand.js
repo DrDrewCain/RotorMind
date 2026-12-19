@@ -18,8 +18,13 @@ function paceFor(population){
   return {express:{every:3600/rate},standard:{pause:DEMAND.pause.map(seconds=>seconds*slower)}};
 }
 
-/** @param {{seed?:unknown,population?:unknown}} site */
-export function orderStreams(site){
-  const seed=typeof site.seed==="number"&&Number.isFinite(site.seed)?site.seed:1,pace=paceFor(site.population);
+/**
+ * Vary demand without copying the site. Mapped geometry and distance scale
+ * live on a non-enumerable property.
+ * @param {{seed?:unknown,population?:unknown}} site
+ * @param {unknown} [orderSeed]
+ */
+export function orderStreams(site,orderSeed=site.seed){
+  const seed=typeof orderSeed==="number"&&Number.isFinite(orderSeed)?orderSeed:1,pace=paceFor(site.population);
   return {express:createOrderStream(site,{seed,...pace.express}),standard:createStandardStream(site,{seed,...pace.standard})};
 }

@@ -42,6 +42,8 @@ CITIES = ROOT / "assets" / "cities"
 THREE = ROOT / "data" / "robots-10" / "three.module.min.js"
 THREE_HASH = "f7cee3c7533449a1505cc12cb5128b89e3d4fd3d7ea62b05f9f5464a217472ee"
 WEB_MODEL = ROOT / "checkpoints" / "minimac-web"
+VISION = ROOT / "checkpoints" / "minimac-13-moe-jepa" / "vision.bin"
+VISION_BYTES = (192 * 48 + 48 + 48 * 16 + 16) * 4
 BRAIN_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}\.(?:json|bin|wasm)")
 BRAIN_TYPES = {".json": "application/json", ".bin": "application/octet-stream", ".wasm": "application/wasm"}
 BRAIN_LIMIT = 10_000_000
@@ -500,6 +502,7 @@ class Lab:
         self.layouts: dict[str, bytes] = {}
         self.weather = weather
         self.thoughts = thoughts
+        self.vision: bytes | None = None
 
     def register(self, raw: bytes) -> bytes:
         key = sha256(raw).hexdigest()
@@ -605,7 +608,13 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
                 return
             parts = urlsplit(self.path)
             if parts.path == "/" and re.fullmatch(r"[A-Za-z0-9_=&.,%+'()!*~-]{0,200}", parts.query):
-                self.send(page.read_bytes(), "text/html; charset=utf-8")
+                html = page.read_bytes()
+                if lab.vision is not None:
+                    digest = sha256(lab.vision).hexdigest().encode("ascii")
+                    html = html.replace(b'<html lang="en">', b'<html lang="en" data-vision="' + digest + b'">', 1)
+                self.send(html, "text/html; charset=utf-8")
+            elif self.path == "/vision.bin" and lab.vision is not None:
+                self.send(lab.vision, "application/octet-stream")
             elif self.path.startswith("/brain/"):
                 self.brain(self.path[len("/brain/"):])
             elif self.path == "/three.js":
@@ -774,6 +783,7 @@ def main() -> None:
     parser.add_argument("--three", type=Path, default=THREE)
     parser.add_argument("--snapshots", type=Path, help="Accept PNG snapshots from the page into this directory")
     parser.add_argument("--no-live-weather", action="store_true", help="Never ask Open-Meteo; the page runs seeded weather")
+    parser.add_argument("--no-panorama", action="store_true", help="Skip the optional MiniMac visual readout")
     parser.add_argument("--thoughts", type=Path, help="Append MiniMac's decisions from the page to daily files here")
     args = parser.parse_args()
     if args.port in RESERVED or not 1024 <= args.port <= 65535:
@@ -782,6 +792,11 @@ def main() -> None:
         lab = Lab(args.three.read_bytes(), Library(), camera=load_camera(), snapshots=args.snapshots,
                   weather=None if args.no_live_weather else WeatherFeed(city_table(CITIES / "index.json"), open_meteo),
                   thoughts=None if args.thoughts is None else ThoughtStore(args.thoughts))
+        if not args.no_panorama and VISION.is_file():
+            with VISION.open("rb") as weights:
+                lab.vision = weights.read(VISION_BYTES + 1)
+            if len(lab.vision) != VISION_BYTES:
+                raise ValueError("Unexpected visual checkpoint size")
     except (OSError, ValueError) as error:
         parser.error(str(error))
         return

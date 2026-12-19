@@ -39,6 +39,16 @@ function drawn({express,standard},seconds){
 const perHour=(list,seconds)=>list.length/(seconds/3600);
 const meanGap=list=>(list.at(-1)[1]-list[0][1])/(list.length-1);
 
+test("changing only order seed preserves the map scale and therefore delivery deadlines",()=>{
+  const site=chicago(CHICAGO),layout=site.seed;
+  const orders=drawn(orderStreams(site,29),600);
+  assert.equal(site.seed,layout);
+  assert.notDeepEqual(orders,drawn(orderStreams(site),600));
+  site.seed=29;
+  assert.deepEqual(orders,drawn(orderStreams(site),600));
+  assert.notDeepEqual(orders,drawn(orderStreams({...site}),600));
+});
+
 test("orders per hour grow as population to the power 1.17, with Chicago at 120",()=>{
   assert.equal(ordersPerHour(CHICAGO),120);
   assert.ok(Math.abs(ordersPerHour(2*CHICAGO)-120*2**1.17)<1e-9);

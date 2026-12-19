@@ -8,6 +8,7 @@ import {shownNumber} from "./stated_number.js";
 import {tripLines,lastLine} from "./number_words.js";
 import {QUOTE_VERSION} from "./dispatch.js";
 import {isRunning} from "./machine_model.js";
+import {PANORAMA_HEAD,CONTROL_HEAD,PANORAMA_VERSION,pairedErrors} from "./panorama.js";
 /** @typedef {import("./live_learner.js").Estimate} Estimate */
 /** @typedef {import("./fleet_inference.js").Hidden} Hidden */
 /** @typedef {import("./stated_number.js").Stated} Stated */
@@ -22,13 +23,17 @@ import {isRunning} from "./machine_model.js";
 /** @typedef {{x:number,z:number}} Spot */
 /** @typedef {{from:Spot,to:Spot,due:number}} Booked */
 /** @typedef {{job:string,key:string,machine:string,kind:string,text:string,at:number,ends:number,place:string}} Waiting */
-/** @typedef {{key:string,machine:string,kind:string,quote:Estimate,stopped:boolean}} Open */
+/** @typedef {{key:string,machine:string,kind:string,quote:Estimate,stopped:boolean,view?:Promise<Float32Array|null>}} Open */
 /** @typedef {{windSpeed?:number|null,windToward?:number[]|null,temperature?:number|null,rain?:number|null}} Air */
 /** @typedef {{kindOf:(id:string)=>string|null,air:()=>Air|null,scale:number}} Surroundings */
 
 export const MINIMAC_HEAD="hidden B",RAW_HEAD="raw B";
+const forecast=Object.freeze({physics:PHYSICS_VERSION,model:manifestHash,template:TEMPLATE_VERSION,planner:QUOTE_VERSION});
+const comparison=Object.freeze({...forecast,vision:PANORAMA_VERSION,target:"quoteResidual"});
 export const HEADS=Object.freeze({
-  [MINIMAC_HEAD]:Object.freeze({physics:PHYSICS_VERSION,model:manifestHash,template:TEMPLATE_VERSION,planner:QUOTE_VERSION}),
+  [MINIMAC_HEAD]:forecast,
+  [PANORAMA_HEAD]:comparison,
+  [CONTROL_HEAD]:comparison,
   [RAW_HEAD]:Object.freeze({physics:PHYSICS_VERSION,template:TEMPLATE_VERSION,planner:QUOTE_VERSION})
 });
 export const BLEND=Object.freeze({hidden:MINIMAC_HEAD,raw:RAW_HEAD});
@@ -54,8 +59,10 @@ const taughtBy=taught=>isRecord(taught)&&finite(taught[MINIMAC_HEAD])?taught[MIN
 /** @param {()=>void} fn @param {number} ms */
 const afterDelay=(fn,ms)=>{const timer=setTimeout(fn,ms);return ()=>clearTimeout(timer);};
 
-/** @param {{worker?:()=>Worker,onChange?:()=>void,wait?:(fn:()=>void,ms:number)=>()=>void}} [options] */
-export function startLearner({worker=()=>new Worker("/learner_worker.js",{type:"module"}),onChange=()=>{},wait=afterDelay}={}){
+/** @param {{worker?:()=>Worker,onChange?:()=>void,wait?:(fn:()=>void,ms:number)=>()=>void,vision?:string}} [options] */
+export function startLearner({worker=()=>new Worker("/learner_worker.js",{type:"module"}),onChange=()=>{},wait=afterDelay,vision}={}){
+  const identity={...comparison,checkpoint:vision};
+  const heads=vision?{...HEADS,[CONTROL_HEAD]:identity,[PANORAMA_HEAD]:identity}:HEADS;
   const state={place:/** @type {string|null} */(null),ready:false,lessons:0,saved:0,unkept:/** @type {string|null} */(null),failed:/** @type {string|null} */(null),restarts:0};
   /** @type {Map<string,Standing>} */
   let kinds=new Map();
@@ -159,7 +166,7 @@ export function startLearner({worker=()=>new Worker("/learner_worker.js",{type:"
         made.terminate();service=null;state.restarts++;state.ready=false;live.clear();loseAll();
         if(state.restarts>3){state.failed="the learner stopped";tell();return;}
         launch();
-        if(state.place)send({type:"use",place:state.place,heads:HEADS,quote:QUOTE,blend:BLEND});
+        if(state.place)send({type:"use",place:state.place,heads,quote:QUOTE,blend:BLEND});
         tell();
       };
     }catch{state.failed="this browser cannot start the learner";}
@@ -167,11 +174,11 @@ export function startLearner({worker=()=>new Worker("/learner_worker.js",{type:"
   launch();
   return {
     /** @param {string} place */
-    use(place){state.place=place;state.ready=false;kinds=new Map();machines=new Map();expected.clear();stated.clear();live.clear();send({type:"use",place,heads:HEADS,quote:QUOTE,blend:BLEND});tell();},
+    use(place){state.place=place;state.ready=false;kinds=new Map();machines=new Map();expected.clear();stated.clear();live.clear();send({type:"use",place,heads,quote:QUOTE,blend:BLEND});tell();},
     /** @param {{job:string,kind:string,machine:string,t:number,quote:Estimate,inputs:Record<string,number[]>,reads:boolean}} offered */
     offer(offered){live.add(offered.job);send({type:"offer",place:state.place,...offered});},
-    /** @param {string} job @param {Float32Array} vector */
-    hear(job,vector){send({type:"hear",place:state.place,job,head:MINIMAC_HEAD,vector});},
+    /** @param {string} job @param {Float32Array} vector @param {string} [head] */
+    hear(job,vector,head=MINIMAC_HEAD){send({type:"hear",place:state.place,job,head,vector});},
     /** @param {string} job @param {{kind:string,machine:string,outcome:Estimate,teaches:boolean}} done @param {(stated:Stated,joined:Estimate|null)=>void} [scored] @returns {Promise<boolean>} */
     deliver(job,done,scored=()=>{}){
       const offered=live.has(job);
@@ -235,9 +242,9 @@ export function offerFor(row,order,t,around){
 }
 
 /**
- * @param {{model:ModelClient,learner:LearnerClient,now?:()=>number,lineLimit?:number,rate?:number,onChange?:()=>void}} options
+ * @param {{model:ModelClient,learner:LearnerClient,panorama?:ReturnType<typeof import("./panorama.js").createPanorama>,now?:()=>number,lineLimit?:number,rate?:number,onChange?:()=>void}} options
  */
-export function createLiveModel({model,learner,now=()=>performance.now(),lineLimit=LINE_LIMIT,rate=1,onChange=()=>{}}){
+export function createLiveModel({model,learner,panorama,now=()=>performance.now(),lineLimit=LINE_LIMIT,rate=1,onChange=()=>{}}){
   let speed=rate>0?rate:1;
   /** @type {string|null} */
   let place=null;
@@ -342,9 +349,10 @@ export function createLiveModel({model,learner,now=()=>performance.now(),lineLim
     trim(offers,OPEN_LIMIT);
     counts.offered++;
     kinds.set(machine,kind);
-    opened(job,{key,machine,kind,quote,stopped:false});
-    current.set(machine,job);
     const reads=able();
+    const view=reads&&kind==="drone"?panorama?.sample(machine):undefined;
+    opened(job,{key,machine,kind,quote,stopped:false,view});
+    current.set(machine,job);
     learner.offer({job:key,kind,machine,t,quote,inputs:{[RAW_HEAD]:facts.b},reads});
     if(reads)line.push({job,key,machine,kind,text:facts.textB,at:now(),ends:now()+1000*quote.seconds/speed,place:here});
     if(line.length>lineLimit){line.shift();counts.leftOut++;}
@@ -359,6 +367,22 @@ export function createLiveModel({model,learner,now=()=>performance.now(),lineLim
     for(let i=line.length-1;i>=0;i--)if(line[i].ends>soon){pick=i;break;}
     const [item]=line.splice(pick,1);
     return item??null;
+  }
+  /** @param {Waiting} item @param {Float32Array} vector */
+  function withVision(item,vector){
+    const offer=open.get(item.job);
+    if(!offer?.view)return;
+    void offer.view.then(features=>{
+      // Job ids and offer numbers may repeat after switching worlds.
+      if(!features||open.get(item.job)!==offer||offer.stopped)return;
+      const combined=new Float32Array(vector.length+features.length);
+      combined.set(vector);
+      combined.set(features,vector.length);
+      // Both comparisons enter the same worker in this turn. They share a
+      // training history even when the encoder skips a busy drone offer.
+      learner.hear(item.key,vector,CONTROL_HEAD);
+      learner.hear(item.key,combined,PANORAMA_HEAD);
+    });
   }
   function pump(){
     if(passing||model.status().state!=="ready")return;
@@ -377,7 +401,11 @@ export function createLiveModel({model,learner,now=()=>performance.now(),lineLim
       else if(run.late||!still)counts.late++;
       else{
         const vector=reply.hidden[0];
-        if(vector){counts.answered++;passMs=now()-began;lastAnswered={job:item.job,machine:item.machine};heard.add(item.key);learner.hear(item.key,vector);}
+        if(vector){
+          counts.answered++;passMs=now()-began;lastAnswered={job:item.job,machine:item.machine};
+          heard.add(item.key);learner.hear(item.key,vector);
+          withVision(item,vector);
+        }
         else counts.refused++;
       }
       tell();
@@ -474,5 +502,17 @@ export function createLiveModel({model,learner,now=()=>performance.now(),lineLim
     const shown=learner.state();
     return {place,...counts,waiting:line.length,passing:passing!==null,passMs,lastAnswered,lessons:shown.lessons,saved:shown.saved,ready:shown.ready,unkept:shown.unkept,failed:shown.failed};
   }
-  return {use,booked,dispatched,delivered,halted,follow,pump,lines,summary,answerOf,lessonOf,replyOf,setRate};
+  function vision(){
+    if(!panorama)return null;
+    const drones=learner.kind("drone");
+    const active=[];
+    for(const [job,{key,machine,stopped,quote,kind}] of open){
+      if(stopped||kind!=="drone")continue;
+      const visual=learner.expected(key,PANORAMA_HEAD),control=learner.expected(key,CONTROL_HEAD);
+      if(visual&&control)active.push({job,machine,quote:{...quote},visual:{...visual},control:{...control}});
+    }
+    return {...panorama.status(),target:comparison.target,active,
+      lessons:drones?.taught[PANORAMA_HEAD]??0,...pairedErrors(drones?.recent??[])};
+  }
+  return {use,booked,dispatched,delivered,halted,follow,pump,lines,summary,vision,answerOf,lessonOf,replyOf,setRate};
 }

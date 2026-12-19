@@ -440,3 +440,45 @@ test("the number scored is the one stated at the offer, not one made at the deli
   assert.ok(Math.abs(done.error[STATED].seconds-(stated.seconds.value-rule(x).seconds))<1e-9);
   assert.ok(Math.abs(done.error[STATED].energy-(stated.energy.value-rule(x).energy))<1e-9);
 });
+
+test("adding vision keeps saved gates and a late shadow reading leaves the joined forecast fixed",()=>{
+  const old=blended(),random=seeded(32);
+  const {into}=blendRun(old,{count:45,random});
+  const next=blended({raw:identity,hidden:identity,vision:{...identity,model:"360"}});
+  assert.deepEqual(next.restore(old.save(),into).refused,["vision"]);
+  assert.equal(old.kind("drone").gates.seconds.open,true);
+  assert.deepEqual(next.kind("drone").gates,old.kind("drone").gates);
+  const x=facts(random);
+  next.offer({job:"camera",machine:"D2",kind:"drone",t:100,quote:quoteOf(x),inputs:{raw:x}});
+  next.hear("camera","hidden",x);
+  const before=next.joinedOf("camera"),said=next.statedOf("camera");
+  assert.ok(before);
+  blendRun(next,{count:3,from:100,random});
+  next.hear("camera","vision",[...x,42]);
+  assert.deepEqual(next.joinedOf("camera"),before);
+  assert.deepEqual(next.statedOf("camera"),said);
+});
+
+test("quote corrections train on the miss, survive replay, and leave other heads alone",()=>{
+  const heads={view:{...identity,target:"quoteResidual"},ordinary:identity};
+  const live=learner(heads),lessons=[];
+  const offer=(l,job,seconds,energy)=>l.offer({job,kind:"drone",machine:"D1",t:1,quote:{seconds,energy},inputs:{ordinary:[1],view:[1]}});
+  assert.equal(offer(live,"first",100,10).view,null);
+  lessons.push(live.deliver("first",{teaches:true,outcome:{seconds:75,energy:7}}).lesson);
+  const second=offer(live,"second",60,5);
+  assert.deepEqual(second.view,{seconds:35,energy:2});
+  assert.deepEqual(second.ordinary,{seconds:75,energy:7});
+  assert.deepEqual(offer(live,"tiny",10,1).view,{seconds:0,energy:0});
+  live.drop("tiny");
+  const done=live.deliver("second",{teaches:true,outcome:{seconds:36,energy:2.5}});
+  assert.deepEqual(done.error.view,{seconds:-1,energy:-.5});
+  lessons.push(done.lesson);
+  const restored=learner(heads);
+  assert.deepEqual(restored.restore(live.save(),lessons).refused,[]);
+  assert.deepEqual(offer(restored,"third",150,15),offer(live,"third",150,15));
+  const incompatible=learner({view:identity,ordinary:identity});
+  assert.deepEqual(incompatible.restore(live.save(),lessons).refused,["view"]);
+  const incomplete=structuredClone(lessons);
+  incomplete[0].scored.error.quote=null;
+  assert.deepEqual(learner(heads).restore(live.save(),incomplete).refused,["view"]);
+});

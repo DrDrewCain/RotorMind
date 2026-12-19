@@ -252,6 +252,9 @@ const isGateFlags=v=>isRecord(v)&&typeof v.open==="boolean"&&(v.first===null||Nu
 /** @param {{heads:Readonly<Record<string,Identity>>,quote:Identity,blend?:Blend|null}} shape */
 export function createLiveLearner({heads,quote,blend=null}){
   const names=Object.keys(heads);
+  // Part of the persisted head identity. Switching targets invalidates only
+  // that head's regression, including its machine-specific residuals.
+  const corrections=new Set(names.filter(name=>heads[name].target==="quoteResidual"));
   /** @type {Map<string,{width:number|null,since:number,kinds:Map<string,Bank>,machines:Map<string,Shift>,taught:Map<string,number>}>} */
   const state=new Map(names.map(name=>[name,{width:null,since:0,kinds:new Map(),machines:new Map(),taught:new Map()}]));
   let quoteSince=0;
@@ -321,7 +324,12 @@ export function createLiveLearner({heads,quote,blend=null}){
     if(!base)return null;
     const shift=predictShift(shiftOf(head,offered.machine));
     offered.bases.set(head,base);
-    const estimate={seconds:base[0]+shift[0],energy:base[1]+shift[1]};
+    const offset=corrections.has(head)?offered.quote:null;
+    const estimate={seconds:base[0]+shift[0]+(offset?.seconds??0),energy:base[1]+shift[1]+(offset?.energy??0)};
+    if(offset){
+      estimate.seconds=Math.max(0,estimate.seconds);
+      estimate.energy=Math.max(0,estimate.energy);
+    }
     offered.predictions.set(head,estimate);
     return estimate;
   }
@@ -359,6 +367,9 @@ export function createLiveLearner({heads,quote,blend=null}){
     if(!known||known.inputs.has(head))return null;
     const x=accepted(head,values);
     if(!x)return null;
+    // A shadow reading must never refresh the production estimates with
+    // outcomes that arrived while its encoder was running.
+    if(blend&&head!==blend.hidden&&head!==blend.raw)return predictHead(known,head,x);
     for(const [other,input] of known.inputs)predictHead(known,other,input);
     const estimate=predictHead(known,head,x);
     join(known);
@@ -403,10 +414,11 @@ export function createLiveLearner({heads,quote,blend=null}){
     for(const [head,x] of known.inputs){
       const taught=stateOf(head).taught;
       for(const key of ["kind:"+known.kind,"machine:"+known.machine])taught.set(key,(taught.get(key)??0)+1);
+      const target=corrections.has(head)?Float64Array.of(y[0]-known.quote.seconds,y[1]-known.quote.energy):y;
       const base=known.bases.get(head);
-      const residual=base?Float64Array.of(y[0]-base[0],y[1]-base[1]):null;
+      const residual=base?Float64Array.of(target[0]-base[0],target[1]-base[1]):null;
       const shift=residual?{residual:Array.from(residual),each:learnShift(shiftOf(head,known.machine),residual,seq).map(p=>Array.from(p))}:null;
-      const bank=learnBank(bankOf(head,known.kind),x,y,seq).map(p=>p?Array.from(p):null);
+      const bank=learnBank(bankOf(head,known.kind),x,target,seq).map(p=>p?Array.from(p):null);
       parts[head]={x:packed(x),bank,shift};
     }
     keep("kind:"+known.kind,scored,seq);
@@ -480,7 +492,9 @@ export function createLiveLearner({heads,quote,blend=null}){
   }
   /** @param {string} head @param {Lesson} lesson @param {LessonHead} part */
   function replayHead(head,lesson,part){
-    const y=Float64Array.from(lesson.y);
+    // Use the original quote error, never today's planner or its rolling bias.
+    const miss=lesson.scored.error.quote;
+    const y=corrections.has(head)&&miss?Float64Array.of(-miss.seconds,-miss.energy):Float64Array.from(lesson.y);
     if(part.shift)addShift(shiftOf(head,lesson.machine),Float64Array.from(part.shift.residual),part.shift.each.map(p=>Float64Array.from(p)),lesson.seq);
     if(part.x)addBank(bankOf(head,lesson.kind),Float64Array.from(part.x),y,part.bank.map(p=>p?Float64Array.from(p):null),lesson.seq);
   }
@@ -505,6 +519,7 @@ export function createLiveLearner({heads,quote,blend=null}){
       const dumped=saved.heads[name];
       if(!isRecord(dumped)||JSON.stringify(dumped.identity)!==JSON.stringify(heads[name])){refused.push(name);continue;}
       const width=dumped.width,taught=dumped.taught,since=finite(dumped.since)?dumped.since:0;
+      if(corrections.has(name)&&ordered.some(lesson=>lesson.seq>=since&&lesson.heads[name]&&!lesson.scored.error.quote)){refused.push(name);continue;}
       if(!(width===null||finite(width))||!isRecord(taught)||!ordered.every(lesson=>{const x=lesson.heads[name]?.x;return lesson.seq<since||!x||x.length===width;})){refused.push(name);continue;}
       s.since=since;
       s.width=width;
@@ -513,7 +528,7 @@ export function createLiveLearner({heads,quote,blend=null}){
     }
     const quoteKept=keptSince(saved.quote,quote);
     quoteSince=quoteKept??next;
-    const blendKept=blendIdentity&&refused.length===0?keptSince(saved.blend,blendIdentity):null;
+    const blendKept=blendIdentity&&blend&&loaded.includes(blend.hidden)&&loaded.includes(blend.raw)?keptSince(saved.blend,blendIdentity):null;
     blendSince=blendKept??next;
     for(const lesson of ordered){
       for(const name of loaded){const part=lesson.heads[name];if(part&&lesson.seq>=stateOf(name).since)replayHead(name,lesson,part);}

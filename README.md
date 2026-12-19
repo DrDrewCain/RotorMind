@@ -1,10 +1,10 @@
 # MiniNeuroModel
 
-MiniMac is a mixture-of-experts language model with 1,009,661,184 parameters: 101 routed experts in 16 layers, one expert per layer for each token, so about 190.8 million parameters are active for each token. This repository also holds a browser simulator of an autonomous delivery fleet that the model runs in and learns from. The project began as MiniMacLLM, a small language model with continual learning on Apple Silicon, and the repository still contains that code.
+**MiniMac-13 MoE-Jepa** forecasts trip duration and energy use in the autonomous delivery simulator. Its browser-based MiniMac-13 core has 1,009,661,184 parameters and 101 experts across 16 layers. Each token activates one expert per layer and about 190.8 million parameters in total. The local simulator can also encode a panoramic view from each drone.
 
-MiniMac is a language model so far. It has had only 24 training steps since it was grown from its dense 190.7M-parameter parent, and its weights have not been trained on the simulator yet: what it learns there is kept in a small regression on its hidden state (see Status).
+The core has had 24 training steps since it grew from a dense 190.7M-parameter language model. In the simulator, small regression models learn from completed trips while the core and image encoder keep their existing weights. The route planner controls dispatch and flight.
 
-The simulator is a simulation only, and unarmed: the machines deliver, survey and find things.
+The simulated fleet delivers parcels, surveys sites and locates objects.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -46,7 +46,9 @@ Start it:
 python -m scripts.world_lab --port <port>
 ```
 
-Then open `http://127.0.0.1:<port>/`. The server listens on the loopback address only. Add `--no-live-weather` to stop it asking Open-Meteo at all. The server needs Python 3 and NumPy and does not import PyTorch. The page needs a browser with WebGL.
+Then open `http://127.0.0.1:<port>/`. The server listens on the loopback address only. Add `--no-live-weather` to stop it asking Open-Meteo at all. The base server needs Python 3 and NumPy. The page needs a browser with WebGL.
+
+With the optional [panoramic encoder](docs/panorama.md) installed, open Diagnostics to compare predicted trip durations with and without camera features. Both readouts learn corrections to the original route estimate after each eligible delivery. Use `--no-panorama` to run the core alone.
 
 Add `--thoughts <directory>` to keep MiniMac's decision records in one file per day, `<directory>/YYYY-MM-DD.jsonl`. Without it the server keeps none. `python -m scripts.thought_store <directory>` prints each decision with its outcome and counts open, repeated and unreadable lines.
 

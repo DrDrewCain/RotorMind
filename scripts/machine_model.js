@@ -1,8 +1,8 @@
 // @ts-check
 import {teaches} from "./policy.js";
 import {duration} from "./observatory.js";
-export const modelName="MiniMac-13";
-export const modelSize="1.01B MoE";
+export const modelName="MiniMac-13 MoE-Jepa";
+export const modelSize="1.01B core";
 
 /** @typedef {{state:"loading"|"ready"|"restarting"|"failed"|"off",bytes:number,reason:string,readyMs:number|null,experts:number,expertTotal:number,restarts:number,retryMs:number|null}} ModelStatus */
 /** @typedef {{state:string,lines:string[]}} Card */

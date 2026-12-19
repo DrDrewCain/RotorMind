@@ -794,7 +794,8 @@ export function facadeStyle(b,scale){
   const seed=textSeed(b.id+":style");
   const kind=KIND_STYLE[b.k],metres=b.h/scale;
   if(typeof kind==="string")return kind;
-  const choices=kind&&metres<=KIND_STYLE_LIMIT?kind:HEIGHT_STYLE.find(([floor])=>metres>floor)[1];
+  // Zero-height map parts still need a style index for the roof mesh.
+  const choices=kind&&metres<=KIND_STYLE_LIMIT?kind:HEIGHT_STYLE.find(([floor])=>floor===0||metres>floor)[1];
   return choices[seed%choices.length];
 }
 

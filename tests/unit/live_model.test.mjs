@@ -6,6 +6,7 @@ import {TEMPLATE_VERSION} from "../../scripts/offer_facts.js";
 import {serveLearner} from "../../scripts/learner_service.js";
 import {offerFacts} from "../../scripts/offer_facts.js";
 import {mapStore} from "./lesson_store.mjs";
+import {PANORAMA_HEAD} from "../../scripts/panorama.js";
 import {isRunning,statusOf} from "../../scripts/machine_model.js";
 
 const settle=async()=>{for(let i=0;i<20;i++)await new Promise(resolve=>setImmediate(resolve));};
@@ -29,9 +30,9 @@ function fakeModel(){
 }
 
 let clock=0;
-function world({model=fakeModel(),store=mapStore(),lineLimit,rate,worker=learnerWorker,wait}={}){
+function world({model=fakeModel(),store=mapStore(),lineLimit,rate,worker=learnerWorker,wait,panorama}={}){
   const learner=startLearner({worker:()=>worker(store),...(wait?{wait}:{})});
-  const live=createLiveModel({model,learner,now:()=>clock,...(lineLimit?{lineLimit}:{}),...(rate?{rate}:{})});
+  const live=createLiveModel({model,learner,panorama,now:()=>clock,...(lineLimit?{lineLimit}:{}),...(rate?{rate}:{})});
   const listeners=new Set();
   const fleet={onTrip:listener=>{listeners.add(listener);return ()=>listeners.delete(listener);}};
   const kinds={D1:"drone",D2:"drone",R1:"rover"};
@@ -47,6 +48,78 @@ function world({model=fakeModel(),store=mapStore(),lineLimit,rate,worker=learner
   };
   return {live,learner,model,store,offer,trip};
 }
+
+test("a worker restart keeps the checkpoint identity on both camera comparisons",async()=>{
+  const workers=[],store=mapStore(),vision="a".repeat(64);
+  const client=startLearner({vision,worker:()=>{
+    const made=learnerWorker(store);
+    workers.push(made);
+    return made;
+  }});
+  client.use("city:Seattle");
+  await settle();
+  workers[0].onerror();
+  await settle();
+  assert.equal(workers.length,2);
+  for(const worker of workers){
+    const heads=worker.sent[0].heads;
+    assert.equal(heads[PANORAMA_HEAD].checkpoint,vision);
+    assert.equal(Object.values(heads).filter(head=>head.checkpoint===vision).length,2);
+    assert.deepEqual(heads[MINIMAC_HEAD],HEADS[MINIMAC_HEAD]);
+  }
+});
+
+test("panoramas join the MoE on the original drone offer and score before learning",async()=>{
+  const machines=[],store=mapStore();
+  const panorama={sample:async id=>{machines.push(id);return Float32Array.of(1,2);},status:()=>({})};
+  const {live,learner,model,offer,trip}=world({panorama,store});
+  model.state="ready";
+  for(const [id,seconds] of [["A",25],["B",40]]){
+    offer(id,"D1",{seconds:id==="A"?60:70});model.answer();await settle();
+    const predicted=learner.expected(id+"#1",PANORAMA_HEAD);
+    assert.equal(predicted?.seconds?.toFixed(1),id==="A"?undefined:"35.0");
+    const {active,target}=live.vision();
+    assert.equal(target,"quoteResidual");
+    assert.equal(active.length,id==="A"?0:1);
+    if(id==="B"){
+      assert.equal(active[0].quote.seconds,70);
+      assert.equal(active[0].visual.seconds,35);
+      assert.equal(active[0].control.seconds,35);
+      active[0].visual.seconds=999;
+      assert.equal(live.vision().active[0].visual.seconds,35);
+    }
+    trip(id,"D1",{seconds});await settle();
+    assert.equal(live.vision().active.length,0);
+  }
+  assert.equal(live.vision().lessons,2);
+  assert.equal(live.vision().paired,1);
+  assert.ok(Math.abs(live.vision().vision-5)<1e-5);
+  assert.equal(live.vision().vision,live.vision().baseline);
+  offer("C","R1");model.answer();await settle();
+  assert.deepEqual(machines,["D1","D1"]);
+  const again=world({panorama,store});
+  await settle();
+  assert.equal(again.live.vision().lessons,2);
+});
+
+test("late vision cannot teach a completed, reassigned or recycled order",async()=>{
+  const resolve=[];
+  const panorama={sample:()=>new Promise(done=>resolve.push(done)),status:()=>({})};
+  const {live,learner,model,offer,trip}=world({panorama});
+  model.state="ready";
+  offer("A","D1");model.answer();await settle();
+  trip("A","D1");await settle();
+  offer("B","D1");model.answer();await settle();
+  offer("B","D2");model.answer();await settle();
+  live.use("site:camp",{kindOf:()=>"drone",air:()=>null,scale:1});
+  offer("B","D1");model.answer();await settle();
+  for(const done of resolve.slice(0,-1))done(Float32Array.of(3));
+  await settle();
+  assert.equal(learner.expected("B#1",PANORAMA_HEAD),undefined);
+  trip("B","D1");await settle();
+  assert.equal(live.vision().lessons,0);
+  assert.equal(learner.kind("drone").taught[MINIMAC_HEAD],2);
+});
 
 test("every order a machine gets goes to one pass on the facts it had at the offer, and its expectation comes back before the delivery",async()=>{
   const {live,learner,model,offer,trip}=world();
