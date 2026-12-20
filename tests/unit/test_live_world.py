@@ -1,10 +1,14 @@
+from argparse import Namespace
 import json
 from pathlib import Path
+from threading import Event
+from unittest.mock import patch
 
 import pytest
 import torch
 from torch import nn
 
+from scripts import live_world
 from scripts.live_world import GUARDS, MOTION, Monitor, Motion, capacity, combine, gate
 from scripts.recorded_eval import TEST
 from scripts.world_adapter import DOMAINS, Online, Semantic, Spatial, WorldAdapter, feedback, fingerprint
@@ -228,3 +232,18 @@ def test_full_core_journal_replays_real_routing(tmp_path: Path, monkeypatch: pyt
     live.journal.write_text(rows[0] + "\n" + json.dumps(entry) + "\n")
     with pytest.raises(ValueError, match="diverged"):
         world_core.restore(tmp_path, live.journal, 1)
+
+
+def test_interrupt_waits_for_final_snapshot(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    args = Namespace(port=0, output=tmp_path / "run")
+
+    def finish(options: Namespace, monitor: Monitor, stop: Event) -> None:
+        assert stop.wait(timeout=5)
+        live_world.write_snapshot(options.output, dict(monitor.data, phase="Stopped"))
+
+    with patch.object(live_world, "ThreadingHTTPServer") as server, patch.object(live_world, "run", finish):
+        server.return_value.__enter__.return_value.serve_forever.side_effect = KeyboardInterrupt
+        live_world.serve(args)
+
+    assert json.loads((args.output / "state.json").read_text())["phase"] == "Stopped"
+    assert "Waiting for the trainer" in capsys.readouterr().out

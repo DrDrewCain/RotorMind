@@ -406,7 +406,7 @@ def serve(args: argparse.Namespace) -> None:
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
-            pass
+            print("Stopping. Waiting for the trainer to finish its final snapshot.", flush=True)
         finally:
             stop.set()
             worker.join()
