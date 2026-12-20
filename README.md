@@ -19,8 +19,8 @@ also fine-tune a classification task on your own machine.
 ## Status
 
 - The local simulator renders mapped cities with weather, vehicles, people,
-  day and night. It needs Three.js and locally built Blender assets. The
-  planner works without any learned checkpoint.
+  day and night. The [simulator pack](docs/getting-started.md#prepare-the-scene)
+  includes Three.js and all 335 Blender models. The planner works without any learned checkpoint.
 - The optional browser worker verifies the local Q8 package and loads a
   16-layer MoE with 101 experts. Use `?edge=1` to reuse expert memory or
   `?model=off` to run the planner alone. The full package is about 1.01 GB.
@@ -66,15 +66,12 @@ Add `--thoughts <directory>` to keep RotorMind's decision records in one file pe
 
 ### What a fresh clone needs
 
-A fresh clone cannot show the simulator until two things are in place: Three.js and the built 3D models. Without the models the server starts but the page stays at "Preparing flight...".
+Download the [simulator ZIP](https://github.com/DrDrewCain/RotorMind/releases/download/assets-v1/rotormind-simulator.zip) and extract it at the repository root. It includes the Blender exports, baked maps, place index and Three.js 0.169.0. See [setup and checksum verification](docs/getting-started.md#prepare-the-scene) for terminal commands.
 
-- Three.js is not in the repository. Put Three.js 0.169.0 at `data/robots-10/three.module.min.js`, or pass its location with `--three <file>`. The server checks the file against the SHA-256 recorded as `THREE_HASH` in `scripts/world_lab.py` and stops at startup without it.
-- The built 3D models are not committed (`assets/models/` is git-ignored). Build them with Blender: `assets/blender/build_models.py` drives the builders in `assets/blender/families/`, and [assets/MODELS.md](assets/MODELS.md) has the command and the files it writes. Blender is not part of this repository.
-
-Optional, or only needed for rebuilding:
+To edit the meshes, get the [Blender ZIP](https://github.com/DrDrewCain/RotorMind/releases/download/assets-v1/rotormind-blender.zip). The [model guide](assets/MODELS.md) covers opening the library and rebuilding from source.
 
 - The 36 city layers are committed under `assets/cities/`. To make new ones, `scripts/index_city.py` turns OpenStreetMap tiles from `data/maps/` (not in the repository) into layers.
-- The place gazetteer `assets/places.json` is git-ignored. `scripts/index_places.py` builds it from GeoNames files and an optional OpenStreetMap extract, and `scripts/index_scenery.py` builds the lake scenery. Both are described in assets/MODELS.md.
+- The simulator pack supplies `assets/places.json`. `scripts/index_places.py` builds it from GeoNames files and an optional OpenStreetMap extract, and `scripts/index_scenery.py` builds the lake scenery. Both are described in assets/MODELS.md.
 - No checkpoint is committed. The simulator does not need one. The camera readout `checkpoints/camera-11/camera.npz` is optional.
 
 ## The model

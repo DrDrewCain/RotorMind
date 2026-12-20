@@ -93,8 +93,11 @@ the training and capture scripts, outside version control.
 | `$frames` | Simulator RGB-D frames, masks and split manifest from the camera capture harness |
 | `$motion` | Growing `updates.jsonl` from the separate EuRoC and simulator run of `scripts.live_motion` |
 
-The checkout also needs the local simulator manifest under `assets/models`
-and `checkpoints/camera-11/camera.npz`. Use a new run directory each time.
+The [simulator pack](../getting-started.md#prepare-the-scene) supplies
+`assets/models/manifest.json` for the local fleet episode generator.
+The trainer also needs `checkpoints/camera-11/camera.npz` and the local
+inputs above. The asset downloads contain no trained weights. Use a new
+run directory each time.
 
 ```sh
 python -m scripts.world_inputs "$root" "$root/world-language.pt"
