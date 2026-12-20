@@ -15,8 +15,8 @@ import pytest
 import torch
 
 import scripts.grow_minimac as grow_minimac
-import scripts.train_sparse as train_sparse
-import src.model.growth as growth
+from scripts import train_sparse
+from src.model import growth
 from scripts.language_runtime import bind
 from scripts.train_sparse import Session, held_out, inherit, interleave, parser, problems, run
 from src.model.growth import (GROWTH_ATOL, GROWTH_RTOL, AdamW, Added, Backoff, Judge, NoiseFloor, Plan, Progress, Record, Status,
@@ -401,9 +401,9 @@ def test_the_new_expert_starts_from_its_donors_moments_and_the_others_keep_their
     grown = model.layers[0].feed_forward
     assert isinstance(grown, RoutedSwiGLU)
     state = live.optimizer.state[grown.router.weight]
-    donor = splits[0].donor
+    donor_index = splits[0].donor
     assert torch.equal(state["exp_avg"][:2], router["exp_avg"]) and torch.equal(state["exp_avg"][2],
-                                                                                 router["exp_avg"][donor])
+                                                                                 router["exp_avg"][donor_index])
 
 
 def test_rejection_from_a_routed_start_restores_the_routed_control(tmp_path: Path) -> None:
@@ -497,7 +497,7 @@ def test_bad_held_out_evidence_is_refused_before_any_branch_trains(tmp_path: Pat
         heldout = heldout[:1]
     else:
         with torch.no_grad():
-            model.norm.weight[0] = math.nan
+            model.norm.get_parameter("weight")[0] = math.nan
     recording = Recording(model, AdamW(1e-2))
     with pytest.raises(ValueError):
         run_trial(recording, list(tokens(6, 1).split(2)), heldout, tokens(1, 3)[:, :16], tmp_path, Thresholds(), Plan(3, 1))
@@ -981,7 +981,7 @@ def test_reload_check_catches_a_loader_that_swaps_two_close_experts(tmp_path: Pa
     module = model.layers[0].feed_forward
     assert isinstance(module, RoutedSwiGLU) and len(module.experts) == 3
     with torch.no_grad():
-        module.experts[2].w2.weight.mul_(1 + 1e-6)
+        module.experts[2].get_parameter("w2.weight").mul_(1 + 1e-6)
     state = {k: v.clone() for k, v in model.state_dict().items()}
     swapped = dict(state)
     for name in ("w1", "w2", "w3"):

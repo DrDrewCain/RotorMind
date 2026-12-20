@@ -14,7 +14,6 @@ from torch.nn import functional as F
 
 from src.speech.audio import RATE, from_pcm
 from src.speech.command_encoder import (
-    FRAMES,
     TEMPERATURE,
     THRESHOLD,
     AudioInput,

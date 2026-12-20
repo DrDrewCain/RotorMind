@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import suppress
 import json
 import sys
 import threading
@@ -171,7 +172,7 @@ class LocalHandler(BaseHTTPRequestHandler):
         try:
             self.wfile.write(data)
         except (BrokenPipeError, ConnectionResetError):
-            pass
+            self.close_connection = True
 
 
 def handler(session: Session) -> type[BaseHTTPRequestHandler]:
@@ -242,10 +243,8 @@ def main() -> None:
         worker = (threading.Thread(target=session.read, args=(sys.stdin.buffer,), daemon=True)
                   if args.stdin else threading.Thread(target=session.replay, daemon=True))
         worker.start()
-        try:
+        with suppress(KeyboardInterrupt):
             server.serve_forever()
-        except KeyboardInterrupt:
-            pass
 
 
 if __name__ == "__main__":

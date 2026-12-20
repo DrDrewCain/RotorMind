@@ -651,7 +651,7 @@ function ask(chooser,question,count){
   return Number.isInteger(answer)&&answer>=0&&answer<count?answer:null;
 }
 
-function groundVehicle(net,{id,dock,charge,delay,crossing,clear,waitAt,source,drain,steer=null,routes=null}){
+function groundVehicle(net,{id,dock,charge,delay,crossing,clear,waitAt,source,drain,steer=null,routes=null,stepOn=()=>true}){
   const spec=net.spec,scale=net.scale,component=net.component[net.edges[dock.edge].from];
   const live={x:dock.bay.x,y:0,z:dock.bay.z,yaw:dock.yaw};
   let mode="docked",route=null,cum=null,along=0,index=1,wait=0,hold=0,order=null,lid=0,battery=charge,clock=0,since=0;
@@ -765,6 +765,12 @@ function groundVehicle(net,{id,dock,charge,delay,crossing,clear,waitAt,source,dr
     const s0=cum[lo-1],s1=cum[lo],t=s1>s0?Math.min(1,Math.max(0,(s-s0)/(s1-s0))):1;
     return [pts[lo-1][0]+(pts[lo][0]-pts[lo-1][0])*t,pts[lo-1][1]+(pts[lo][1]-pts[lo-1][1])*t];
   };
+  const stepFree=next=>{
+    const body=spec.half*scale,total=cum[cum.length-1],end=Math.min(total,next.s+next.span),far=Math.min(total,end+4*body+CLEAR_AHEAD*scale),lane=[],beyond=[];
+    for(let s=next.s;s<end+SAMPLE/2;s+=SAMPLE/2)lane.push(pointAt(Math.min(s,end)));
+    for(let s=end;s<far+SAMPLE/2;s+=SAMPLE/2)beyond.push(pointAt(Math.min(s,far)));
+    return stepOn(next.node,lane,beyond,body,next.span/(spec.speed*scale),live);
+  };
   const pathClear=move=>{
     const body=spec.half*scale,end=Math.min(cum[cum.length-1],along+move+body+CLEAR_AHEAD*scale),step=SAMPLE/2;
     for(let s=along+body;s<=end+1e-9;s+=step){const [x,z]=pointAt(Math.min(s,end));if(!clear(live.x,live.z,x,z,body))return false;}
@@ -779,6 +785,7 @@ function groundVehicle(net,{id,dock,charge,delay,crossing,clear,waitAt,source,dr
     while(hold<route.holds.length&&route.holds[hold].s<along-1e-9)hold++;
     const next=route.holds[hold];
     if(next&&along+move>=next.s-1e-9&&!crossing(next.node,clock,next.span/(spec.speed*scale),{x:live.x,z:live.z})){move=Math.max(0,next.s-along);if(move<1e-9){waited("signal",dt);return false;}}
+    if(next&&along+move>=next.s-1e-9&&!stepFree(next)){move=Math.max(0,next.s-along);if(move<1e-9){gaveWay+=dt;blocking+=dt;waited("giveWay",dt);return false;}}
     if(!pathClear(move)){gaveWay+=dt;blocking+=dt;waited("giveWay",dt);return false;}
     if(move>1e-9){still=0;blocking=0;chosenStill=0;}
     const was=along;
@@ -905,12 +912,12 @@ function groundVehicle(net,{id,dock,charge,delay,crossing,clear,waitAt,source,dr
   return vehicle;
 }
 
-export function createGroundFleet(net,{home,count=3,seed=1,docks:given=null,crossing=(node,time)=>crossingOpen(net,node,time),wait=signalWait,clear=()=>true,charge=null,source=null,drain=0,steer=null,routes=null}={}){
+export function createGroundFleet(net,{home,count=3,seed=1,docks:given=null,crossing=(node,time)=>crossingOpen(net,node,time),wait=signalWait,clear=()=>true,stepOn=()=>true,charge=null,source=null,drain=0,steer=null,routes=null}={}){
   const docks=given??dockSpots(net,home,count),random=seededRandom("fleet:"+seed);
   let clock=0;
   const vehicles=docks.map((dock,i)=>{
     const drawn=70+Math.floor(random()*30);
-    return groundVehicle(net,{id:net.spec.prefix+(i+1),dock,charge:charge??drawn,delay:i*STAGGER_S,crossing,clear,waitAt:wait,source,drain,steer,routes});
+    return groundVehicle(net,{id:net.spec.prefix+(i+1),dock,charge:charge??drawn,delay:i*STAGGER_S,crossing,clear,stepOn,waitAt:wait,source,drain,steer,routes});
   });
   return {
     net,home,docks,vehicles,scale:net.scale,
@@ -1218,7 +1225,7 @@ export function cityGround(T,{site,parent,assets,host,labelHost=null,camera,onFo
   };
 }
 
-function servesOrders(net,dock,stops){
+export function servesOrders(net,dock,stops){
   const component=net.component[net.edges[dock.edge].from];
   const spots=role=>stops.filter(p=>p.role===role).map(p=>spotFor(net,p,component)).filter(Boolean);
   const from=spots("pickup").filter(spot=>groundRoute(net,dock,spot)),to=spots("drop").filter(spot=>groundRoute(net,spot,dock));
@@ -1315,7 +1322,8 @@ export function streetFleet(net,lifeOf,{home,count,seed,source=null,docks=null,s
   return createGroundFleet(net,{home,count,seed,source,docks,steer,routes,
     crossing:(node,time,need,point)=>lifeOf().mayCross(node,time,need,point),
     wait:(node,need)=>lifeOf().crossingWait(node,need),
-    clear:(x0,z0,x,z,r)=>!lifeOf().bodyAt(x,z,r)&&!lifeOf().personNearer(x0,z0,x,z,r)});
+    clear:(x0,z0,x,z,r)=>!lifeOf().bodyAt(x,z,r)&&!lifeOf().personNearer(x0,z0,x,z,r),
+    stepOn:(node,lane,beyond,r,seconds,self)=>lifeOf().mayStep(node,lane,beyond,r,seconds,self)});
 }
 
 export function groundAhead(camera,dir,out){
