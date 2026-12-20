@@ -14,7 +14,6 @@ keywords = ["robotics", "world model", "mixture of experts", "continual learning
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -38,6 +37,9 @@ Homepage = "https://github.com/DrDrewCain/RotorMind"
 Documentation = "https://github.com/DrDrewCain/RotorMind/tree/main/docs"
 Repository = "https://github.com/DrDrewCain/RotorMind"
 "Bug Tracker" = "https://github.com/DrDrewCain/RotorMind/issues"
+
+[tool.setuptools]
+license-files = ["LICENSE", "LICENSES/Legacy-MIT.txt"]
 
 [tool.setuptools.packages.find]
 include = ["src", "src.*"]

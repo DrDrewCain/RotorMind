@@ -466,7 +466,12 @@ Direction of current work, not implemented:
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+RotorMind v1 is source-available under the
+[RotorMind Research and Commercial AI License 1.0](LICENSE).
+Noncommercial research is permitted. Commercial AI use requires separate
+written permission for everyone, including Anthropic. See the
+[earlier MIT notice](LICENSES/Legacy-MIT.txt) and data credits above for
+materials covered by other terms.
 
 ## Contact
 

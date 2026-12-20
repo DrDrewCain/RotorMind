@@ -69,7 +69,8 @@ speakers and real rotor recordings remain untested. See
 
 ## Distribution
 
-The [MIT license](LICENSE) covers the code. Trained weights, private
+The [RotorMind license](LICENSE) permits noncommercial research. Commercial
+AI use requires separate written permission. Trained weights, private
 examples and recordings stay local. See the [data credits](README.md#data-licences-and-credits)
 for map, simulation and asset sources. The internal `minimac-13` path
 preserves compatibility with existing checkpoints.

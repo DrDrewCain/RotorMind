@@ -36,6 +36,12 @@ Apple Silicon or generated scene assets. With the Q8 package available,
 `MINIMAC_MODEL=1 node --test tests/unit/minimac_worker.test.mjs` checks
 actual inference.
 
+## Licensing
+
+Review the [project license](LICENSE) before contributing. Only submit work
+you have the right to share under those terms. Identify third-party files
+and keep their licenses and attribution intact.
+
 ## Review checklist
 
 - Explain what changed, how to reproduce it and what remains untested.

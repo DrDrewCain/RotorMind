@@ -2,6 +2,8 @@
 
 ## RotorMind v1 · Unreleased
 
+- Allow noncommercial research and require written permission for commercial
+  AI use under the [RotorMind license](LICENSE). Preserve earlier MIT grants.
 - Run the local sparse model with reusable expert slots using `?edge=1`.
   The full-resident mode remains available for throughput comparisons.
 - Learn trip estimates from completed deliveries and compare visual and

@@ -1,22 +1,55 @@
-MIT License
+RotorMind Research and Commercial AI License 1.0
+SPDX-License-Identifier: LicenseRef-RotorMind-Research-1.0
 
-Copyright (c) 2025 Continual LLM Contributors
 Copyright (c) 2026 RotorMind Contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Scope and permission
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This license covers the original RotorMind code, documentation, evaluation
+materials, and model artifacts that their rights holders distribute under
+these terms (the "Work"). Each rights holder grants you a worldwide,
+nonexclusive, royalty-free license to use, copy, modify, publish, distribute,
+and sublicense the Work, subject to the conditions below.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. Noncommercial research
+
+Noncommercial research, teaching, independent study, experimentation, and
+publication of research findings are permitted. You may train, fine-tune,
+test, and share research models for those purposes. A researcher's employer
+or funding source alone does not determine whether a use is commercial.
+
+3. Separate permission for commercial AI use
+
+You must obtain a separate written license from the applicable rights
+holders before any commercial AI use. Commercial AI use means using the
+Work or any portion or modification of it to develop, train, fine-tune,
+distill, evaluate, benchmark, improve, operate, distribute, or monetize an
+AI system, model, dataset, product, or service for commercial advantage or
+financial gain. This includes internal commercial development, paid
+services, commercial robotics, and using outputs or synthetic training
+data derived from the Work for those purposes. A research label or
+intermediary does not exempt a commercial use.
+
+The same rule applies to all persons and organizations, including Anthropic
+and operators of Claude and Claude Code. No commercial AI permission is
+implied by public availability, research access, or a lack of response to
+a request. Permission must identify the authorized use and be in writing.
+
+4. Redistribution and existing rights
+
+Include this license and the applicable copyright and attribution notices
+with each copy or substantial portion of the Work. You may not grant others
+commercial AI rights that you have not received. These restrictions apply
+only to material the rights holders may license under these terms. Prior
+grants remain in effect for the versions and material they cover. Earlier
+MIT notices are preserved in LICENSES/Legacy-MIT.txt. Third-party material
+remains under its own terms. This license does not restrict rights you
+already have under applicable law.
+
+5. Disclaimer
+
+The Work is provided "as is" without warranties of any kind, including
+merchantability, fitness for a particular purpose and noninfringement.
+To the fullest extent permitted by law, the authors and rights holders
+are not liable for claims, damages, or other liability arising from the
+Work or its use.
