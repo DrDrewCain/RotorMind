@@ -16,9 +16,11 @@ export function direction(v){
 }
 
 /** @param {Reading} past @param {Reading} now @param {number} scale */
-export function features(past,now,scale){
+export function features(past,now,scale,motionOnly=false){
   if(!(scale>0&&scale<=1))throw Error("Invalid map scale");
-  const {position:p,target:t,instruments:s}=now,v=now.velocity.map(x=>x/scale);
+  const p=now.position,v=now.velocity.map(x=>x/scale);
+  const t=motionOnly?null:now.target;
+  const s=motionOnly?[...now.instruments.slice(0,3),...Array(30).fill(0)]:now.instruments;
   const gap=p.map((x,i)=>t?(t[i]-x)/scale:0);
   const distance=Math.hypot(...gap),remaining=Math.hypot(gap[0],gap[2]),speed=Math.hypot(v[0],v[2]);
   const closing=(v[0]*gap[0]+v[2]*gap[2])/Math.max(.01,remaining);
@@ -26,7 +28,7 @@ export function features(past,now,scale){
     ...v.map(x=>x/10),...v.map((x,i)=>(x-past.velocity[i]/scale)/5),
     ...p.map((x,i)=>((x-past.position[i])/scale-v[i])/3),
     ...gap.map(x=>x/Math.max(.01,distance)),...gap.map(x=>Math.sign(x)*Math.log1p(Math.abs(x))/6),
-    ...gap.map(x=>clip(x/10)),Number(!!t),Math.min(1,distance/30),p[1]/(scale*100),now.charge/100,
+    ...gap.map(x=>clip(x/10)),Number(!!t),Math.min(1,distance/30),motionOnly?0:p[1]/(scale*100),motionOnly?0:now.charge/100,
     scale,Number(!!t&&t.some((x,i)=>past.target&&Math.abs(x-past.target[i])>.01)),
     ...v.map((x,i)=>clip((x-s[i]/scale)/.75)),...s.slice(3,7),...v.map(x=>Math.abs(x)/10),
     speed/15,Math.min(1,remaining/10),closing/15,clip((remaining-speed*speed/10)/5),
@@ -37,13 +39,13 @@ export function features(past,now,scale){
 }
 
 /** @param {ArrayBuffer} binary */
-export function flightModel(binary){
+export function flightModel(binary,motionOnly=false){
   if(binary.byteLength!==FLIGHT_BYTES)throw Error("Unexpected flight weights size");
   const w=new Float32Array(binary);
   if(!w.every(Number.isFinite))throw Error("Non-finite flight weights");
   /** @param {Reading} past @param {Reading} current @param {number} scale @returns {Forecast} */
   return (past,current,scale)=>{
-    const {input,v}=features(past,current,scale);
+    const {input,v}=features(past,current,scale,motionOnly);
     // Rotate and reflect the horizontal axes, preserving vertical motion.
     const heading=Math.max(Math.abs(v[0]),Math.abs(v[2]))>=.25?v:input[49]>0?input.slice(46,49):input.slice(9,12);
     const axes=Math.abs(heading[0])<Math.abs(heading[2])?[2,1,0]:[0,1,2];
@@ -75,14 +77,14 @@ export function flightModel(binary){
 }
 
 /** @param {string} digest */
-export async function loadFlight(digest){
+export async function loadFlight(digest,motionOnly=false){
   if(!/^[a-f0-9]{64}$/.test(digest))throw Error("Invalid flight digest");
   const response=await fetch("/flight.bin",{cache:"no-store"});
   if(!response.ok)throw Error("Flight weights unavailable");
   const binary=await response.arrayBuffer();
   const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",binary));
   if(Array.from(hash,x=>x.toString(16).padStart(2,"0")).join("")!==digest)throw Error("Flight weights mismatch");
-  return flightModel(binary);
+  return flightModel(binary,motionOnly);
 }
 
 /**
@@ -94,7 +96,12 @@ export async function loadFlight(digest){
 const xyz=p=>[p.x,p.y,p.z];
 
 /** @param {Fleet} fleet @param {Point[]} old */
-function readings(fleet,old){
+function readings(fleet,old,motionOnly=false){
+  if(motionOnly){
+    const velocities=fleet.velocities;
+    return fleet.poses.map((p,i)=>({position:xyz(p),velocity:xyz(velocities[i]),
+      target:null,charge:0,instruments:[...xyz(old[i]),...Array(30).fill(0)]}));
+  }
   const jobs=new Map(fleet.errands.map(job=>[job.index,job])),targets=fleet.targets,v=fleet.velocities;
   return fleet.poses.map((p,i)=>{
     const job=jobs.get(i),w=job?.winch,t=job?.point??targets[i];
@@ -105,7 +112,7 @@ function readings(fleet,old){
 }
 
 /** @param {ReturnType<typeof flightModel>} predict */
-export function flightMonitor(predict){
+export function flightMonitor(predict,motionOnly=false){
   /** @type {Fleet|undefined} */
   let source;
   /** @type {Point[]|undefined} */
@@ -130,12 +137,14 @@ export function flightMonitor(predict){
       if(!short&&time+1e-8>=next-.15)short=fleet.velocities;
       return;
     }
-    const now=readings(fleet,short??fleet.velocities),scale=fleet.space.site.city?.scale??1;
-    idle=now.some(r=>r.instruments[4])?0:Math.min(6,idle+1);
-    const winches=now.map(r=>r.instruments[3]),busy=now.filter(r=>r.instruments[5]).length;
-    const intent=fleet.flightIntent;
-    for(const [i,r] of now.entries()){
-      r.instruments.push(idle/6,busy/now.length,Math.max(...winches),Math.min(...winches),...(intent?.[i]??Array(20).fill(0)));
+    const now=readings(fleet,short??fleet.velocities,motionOnly),scale=fleet.space.site.city?.scale??1;
+    if(!motionOnly){
+      idle=now.some(r=>r.instruments[4])?0:Math.min(6,idle+1);
+      const winches=now.map(r=>r.instruments[3]),busy=now.filter(r=>r.instruments[5]).length;
+      const intent=fleet.flightIntent;
+      for(const [i,r] of now.entries()){
+        r.instruments.push(idle/6,busy/now.length,Math.max(...winches),Math.min(...winches),...(intent?.[i]??Array(20).fill(0)));
+      }
     }
     short=undefined;next=time+1;
     const past=previous;

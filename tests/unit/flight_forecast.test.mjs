@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {direction,flightModel,flightMonitor,FLIGHT_BYTES,loadFlight} from "../../scripts/flight_forecast.js";
+import {direction,features,flightModel,flightMonitor,FLIGHT_BYTES,loadFlight} from "../../scripts/flight_forecast.js";
 import {auditFleet} from "../../scripts/flight_trials.mjs";
 
 test("world axes, signs, dead band and ties are unambiguous",()=>{
@@ -45,4 +45,35 @@ test("audit counts near misses even if a later tick is safe",()=>{
   assert.equal(audit.result.separationTicks,1);
   assert.equal(audit.result.unsafeTicks,1);
   assert.throws(()=>audit.event({event:"delivered",drone:1},1),/Unmatched/);
+});
+
+test("motion only works with no job, intent, target, scanner or charge feed",()=>{
+  let samples=0;
+  const monitor=flightMonitor((past,now)=>{
+    samples++;
+    assert.equal(now.target,null);
+    assert.equal(now.charge,0);
+    assert.equal(now.instruments.length,33);
+    assert.ok(now.instruments.slice(3).every(x=>x===0));
+    return {action:1,displacement:[1,0,0]};
+  },true);
+  const fleet={clock:0,stopped:false,space:{site:{}},poses:[{x:0,y:1,z:0}],velocities:[{x:1,y:0,z:0}]};
+  for(const key of ["targets","flightIntent","charge","errands","scanning","watchSeconds"]){
+    Object.defineProperty(fleet,key,{get:()=>assert.fail("Read planning state: "+key)});
+  }
+  for(let i=0;i<4;i++){
+    fleet.clock=i;
+    fleet.poses[0].x=i;
+    const result=monitor(fleet);
+    if(i===3)assert.match(result,/Action\s+100.0%/);
+  }
+  assert.equal(samples,2);
+});
+
+test("direct motion-only predictions exclude privileged fields even if supplied",()=>{
+  const sample={position:[1,8,2],velocity:[1,2,3],instruments:[.3,.2,.1,...Array(30).fill(999)]};
+  const clean={...sample,target:null,charge:0,position:[1,0,2],instruments:[.3,.2,.1,...Array(30).fill(0)]};
+  for(const key of ["charge","target"])Object.defineProperty(sample,key,{get:()=>assert.fail(key)});
+  assert.deepEqual(features(sample,sample,1,true),features(clean,clean,1));
+  assert.doesNotThrow(()=>flightModel(new ArrayBuffer(FLIGHT_BYTES),true)(sample,sample,1));
 });

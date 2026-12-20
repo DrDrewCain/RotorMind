@@ -29,9 +29,9 @@ async function three(){
   return {T,assets};
 }
 
-function chicago(){
-  const places=placeIndex(json("assets/places.json")),named=places("Chicago");
-  const request=cityRequest(json("assets/cities/index.json").cities,"Chicago",named,places.population);
+function mappedCity(name="Chicago"){
+  const places=placeIndex(json("assets/places.json")),named=places(name);
+  const request=cityRequest(json("assets/cities/index.json").cities,name,named,places.population);
   const layer=JSON.parse(gunzipSync(readFileSync(new URL("../../assets/cities/"+request.city.slug+".json.gz",import.meta.url))));
   return {request,layer};
 }
@@ -114,7 +114,7 @@ test("a person's order is planned with twice the looks of a step until its plan 
 });
 
 test("one seeded Chicago episode with the page's own values gives the same rows, trips and tracks from the recorder with a still camera and from the page's frame loop with a roaming camera that follows one machine after another, at 120 Hz, at 60 Hz with rate 4 and under uneven frames at rate 2, and drawing never moves a machine",async()=>{
-  const kit=await three(),city=chicago();
+  const kit=await three(),city=mappedCity();
   const recorded=recordWorld(cityWorld(kit,city),{seconds});
   const loops=[[[1/120],1],[[1/60],4],[[1/60,1/30,.1,.05,1/120,.2],2]].map(([frames,rate])=>{
     const camera=new kit.T.PerspectiveCamera(39,4/3,.1,4000);
@@ -147,7 +147,7 @@ test("one seeded Chicago episode with the page's own values gives the same rows,
 });
 
 test("the setup's variable parts make another episode and the header says which: another seed or another starting charge",async()=>{
-  const kit=await three(),city=chicago(),short=20;
+  const kit=await three(),city=mappedCity(),short=20;
   const base=recordWorld(cityWorld(kit,city),{seconds:short});
   const levels=[40,45,50,55,60,65];
   const charged=recordWorld(cityWorld(kit,city,{charge:{drones:levels}}),{seconds:short});
@@ -159,7 +159,7 @@ test("the setup's variable parts make another episode and the header says which:
 });
 
 test("in Chicago a person's order to a flying drone is planned within half a second with more looks per step, and the asking ends when its plan is in",async()=>{
-  const kit=await three(),city=chicago(),world=cityWorld(kit,city),fleet=world.core.fleet;
+  const kit=await three(),city=mappedCity(),world=cityWorld(kit,city),fleet=world.core.fleet;
   world.run(60);
   const flying=fleet.velocities.findIndex(v=>Math.hypot(v.x,v.y,v.z)>0);
   assert.ok(flying>=0,"a drone is flying");
@@ -193,4 +193,22 @@ test("a reader refuses a record of another version, an unknown table or other fi
   assert.throws(()=>isWorldRecord({...record,header:{...header,tables:{...TABLES,ground:{...TABLES.ground,fields:[...TABLES.ground.fields,"extra"]}}}}),/fields/);
   assert.throws(()=>isWorldRecord({...record,header:{...header,tables:{...TABLES,trips:{...TABLES.trips,privileged:[]}}}}),/privileged/);
   assert.throws(()=>isWorldRecord({format:"other"}),/not a world record/);
+});
+
+for(const cityName of ["New York","Chicago"])test(cityName+" searches all parcel pads while deliveries keep moving",async()=>{
+  const events=[],world=cityWorld(await three(),mappedCity(cityName),{record:event=>events.push(event)});
+  try{
+    world.run(30);
+    const fleet=world.core.fleet;
+    world.ask(()=>fleet.send("Find the purple parcel"));
+    world.run(300);
+    const scans=events.filter(e=>e.event==="scan"&&e.expected===135);
+    assert.ok(scans.length>0,"a search should not wait for the entire delivery fleet");
+    const pads=world.core.space.pads;
+    assert.equal(pads.length,6);
+    for(const p of pads)assert.ok(scans.some(({xyz:[x,y,z]})=>Math.hypot(x-p.x,y-p.y,z-p.z)<.02),"every pad inspected");
+    assert.ok(scans.every(e=>e.observed===null&&e.frames===5),"blank frames are inconclusive");
+    assert.ok(!events.some(e=>e.event==="confirmed"));
+    assert.ok(events.some(e=>e.event==="delivered"));
+  }finally{world.dispose();}
 });

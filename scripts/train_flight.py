@@ -26,7 +26,7 @@ def directions(v: torch.Tensor) -> torch.Tensor:
     return torch.where(magnitude < 0.25, 0, 1 + 2 * axis + sign.long())
 
 
-def examples(track: torch.Tensor, scale: float, sensors: torch.Tensor) -> tuple[torch.Tensor, ...]:
+def examples(track: torch.Tensor, scale: float, sensors: torch.Tensor, *, motion_only: bool = False) -> tuple[torch.Tensor, ...]:
     """Use current and past telemetry only. Labels come from t+1."""
     if not 0 < scale <= 1 or track.ndim != 2 or track.size(1) != len(FIELDS) or len(track) < 3:
         raise ValueError("Invalid track dimensions or scale")
@@ -34,6 +34,12 @@ def examples(track: torch.Tensor, scale: float, sensors: torch.Tensor) -> tuple[
         raise ValueError("Expected finite telemetry at one-second intervals")
     if sensors.shape != (len(track), 33) or not sensors.isfinite().all():
         raise ValueError("Missing instruments")
+    if motion_only:
+        track = track.clone()
+        track[:, 8:10] = 0
+        track[:, 10:] = torch.nan
+        sensors = sensors.clone()
+        sensors[:, 3:] = 0
     previous, current, future = track[:-2], track[1:-1], track[2:]
     pos = current[:, 1:4]
     velocity = current[:, 5:8] / scale
@@ -79,6 +85,8 @@ def examples(track: torch.Tensor, scale: float, sensors: torch.Tensor) -> tuple[
         ),
         1,
     )
+    if motion_only:
+        features[:, 20] = 0  # No absolute altitude or site origin.
     target = (future[:, 1:4] - pos) / scale
     label = directions(future[:, 5:8] / scale)
     return features, velocity, target, label
@@ -111,7 +119,7 @@ def local_actions(axes: torch.Tensor, signs: torch.Tensor) -> torch.Tensor:
     return F.pad(actions.flatten(1), (1, 0))
 
 
-def load(folder: Path) -> tuple[tuple[torch.Tensor, ...], dict[str, str], list[dict]]:
+def load(folder: Path, *, motion_only: bool = False) -> tuple[tuple[torch.Tensor, ...], dict[str, str], list[dict]]:
     tensors = []
     digests: dict[str, str] = {}
     audits = []
@@ -123,10 +131,11 @@ def load(folder: Path) -> tuple[tuple[torch.Tensor, ...], dict[str, str], list[d
         if "audit" in data:
             audits.append(
                 {
+                    **data["audit"],
                     "site": meta["city"] or meta["kind"],
                     "seed": meta["seed"],
                     "weather": meta["weather"],
-                    **data["audit"],
+                    "track_lengths": [len(row) for row in data["tracks"].values()],
                 }
             )
         # Generated landscapes use metres. Only mapped cities scale motion.
@@ -159,7 +168,7 @@ def load(folder: Path) -> tuple[tuple[torch.Tensor, ...], dict[str, str], list[d
             personal = torch.tensor(data["instruments"][drone], dtype=torch.float32)
             sensors = torch.cat((personal[:, :9], fleet, personal[:, 9:]), 1)
             tensors.append(
-                examples(torch.from_numpy(np.asarray(track, dtype=np.float32)), scale, sensors)
+                examples(torch.from_numpy(np.asarray(track, dtype=np.float32)), scale, sensors, motion_only=motion_only)
             )
     if not tensors:
         raise ValueError(f"No tracks in {folder}")
@@ -223,19 +232,33 @@ def evaluate(nets: nn.ModuleList, batch: tuple[torch.Tensor, ...]) -> dict:
     return result
 
 
-def run(root: Path, epochs: int, output: Path) -> None:
+def run(root: Path, epochs: int, output: Path, transition_weight: float = 3.25, motion_only: bool = False) -> None:
+    if not 1 <= transition_weight <= 20:
+        raise ValueError("Transition weight must be between 1 and 20")
     if not 1 <= epochs <= 200:
         raise ValueError("Invalid epoch count")
     torch.set_num_threads(2)
     torch.manual_seed(227)
     output.mkdir(parents=True, exist_ok=False)
-    train, seen, _ = load(root / "train")
-    valid, held, _ = load(root / "validation")
+    train, seen, _ = load(root / "train", motion_only=motion_only)
+    valid, held, _ = load(root / "validation", motion_only=motion_only)
+    fit_flight(root, output, epochs, train, valid, seen, held, transition_weight, motion_only)
+
+
+def fit_flight(
+    root: Path, output: Path, epochs: int, train: tuple[torch.Tensor, ...], valid: tuple[torch.Tensor, ...],
+    seen: dict[str, str], held: dict[str, str], transition_weight: float, motion_only: bool, *, inertial: bool = False, balanced: bool = False,
+) -> None:
     if seen.keys() & held.keys() or set(seen.values()) & set(held.values()):
         raise ValueError("Training and validation overlap")
     nets = nn.ModuleList([expert(), expert()])
     params = torch.optim.AdamW(nets.parameters(), lr=0.004)
     x, v, target, labels = train
+    # Count classes before rotating labels into the local frame. Otherwise
+    # heading normalization would make a common compass direction look rare.
+    frequency = torch.bincount(labels, minlength=len(ACTIONS)).float().clamp_min(1)
+    importance = frequency[labels].rsqrt() if balanced else torch.ones_like(labels, dtype=x.dtype)
+    importance /= importance.mean()
     x, axes, signs = local_frame(x, v)
     labels = (local_actions(axes, signs) == labels[:, None]).long().argmax(1)
     v = v.gather(1, axes) * signs
@@ -256,7 +279,7 @@ def run(root: Path, epochs: int, output: Path) -> None:
                 values = net(x[ids])
                 classification = F.cross_entropy(values[:, :7], labels[ids], reduction="none")
                 transition = labels[ids] != directions(v[ids])
-                loss = (classification * (1 + 2.25 * transition.float())).mean()
+                loss = (importance[ids] * classification * (1 + (transition_weight - 1) * transition.float())).mean()
                 loss += 2 * F.smooth_l1_loss(values[:, 7:], target[ids] - v[ids], beta=0.2)
                 params.zero_grad(set_to_none=True)
                 loss.backward()
@@ -268,11 +291,17 @@ def run(root: Path, epochs: int, output: Path) -> None:
             "epoch": epoch,
             "epochs": epochs,
             **stats["moving"]["learned"],
+            "starting": stats["starting"]["learned"]["action"],
             "changed": stats["changed"]["learned"]["action"],
         }
+        objective = row["action"] + row["within_metre"] + row["changed"] * 0.8
+        if balanced:
+            cm = torch.tensor(stats["confusion"])
+            macro = float((2 * cm.diag() / (cm.sum(0) + cm.sum(1)).clamp_min(1)).mean())
+            row["macro_f1"] = macro
+            objective += macro
         history.append(row)
         print(json.dumps(row), flush=True)
-        objective = row["action"] + row["within_metre"] + row["changed"] * 0.8
         if objective > best:
             best, selected = objective, epoch
             weights = b"".join(
@@ -281,11 +310,13 @@ def run(root: Path, epochs: int, output: Path) -> None:
             torch.save(nets.state_dict(), output / "flight.pt")
             (output / "flight.bin").write_bytes(weights)
     nets.load_state_dict(torch.load(output / "flight.pt", weights_only=True))
-    orders = fit_orders(root / "train")
+    orders = None if motion_only else fit_orders(root / "train")
     report: dict = {
-        "frame": "intent-v3",
+        "transition_weight": transition_weight,
+        "balanced": balanced,
+        "frame": "inertial-v1" if inertial else "motion-only-v1" if motion_only else "intent-v3",
         "orders": orders,
-        "validation_orders": assess_orders(root / "validation", orders),
+        "validation_orders": assess_orders(root / "validation", orders) if orders else None,
         "actions": ACTIONS,
         "selected": selected,
         "train": seen,
@@ -308,5 +339,7 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--epochs", type=int, default=28)
+    parser.add_argument("--transition-weight", type=float, default=3.25)
+    parser.add_argument("--motion-only", action="store_true", help="Use only past and current kinematics")
     options = parser.parse_args()
-    run(options.root, options.epochs, options.output)
+    run(options.root, options.epochs, options.output, options.transition_weight, options.motion_only)

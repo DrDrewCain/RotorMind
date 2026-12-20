@@ -508,6 +508,7 @@ class Lab:
         self.weather = weather
         self.thoughts = thoughts
         self.vision: bytes | None = None
+        self.motion_only = False
         self.flight: bytes | None = None
         self.audio: bytes | None = None
         self.model_path = WEB_MODEL
@@ -628,6 +629,8 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
                     html = html.replace(b'<html lang="en"', b'<html lang="en"' + tag, 1)
                 if lab.thoughts is not None:
                     html = html.replace(b'<html lang="en"', b'<html lang="en" data-keep-decisions="1"', 1)
+                if lab.motion_only:
+                    html = html.replace(b'<html lang="en"', b'<html lang="en" data-motion-only="1"', 1)
                 for field_name, data in ((b"vision", lab.vision), (b"flight", lab.flight), (b"audio", lab.audio)):
                     if data is not None:
                         attr = b' data-' + field_name + b'="' + sha256(data).hexdigest().encode("ascii") + b'"'
@@ -810,6 +813,7 @@ def main() -> None:
     parser.add_argument("--model-dir", type=Path, help="Local Q8 package for a validated model")
     parser.add_argument("--manifest-sha256", help="Approved digest printed by the Q8 exporter")
     parser.add_argument("--no-voice", action="store_true", help="Withhold audio weights and block browser microphone access")
+    parser.add_argument("--motion-only", type=Path, help="Use a telemetry-only flight checkpoint directory")
     parser.add_argument("--no-panorama", action="store_true", help="Skip the optional RotorMind visual readout")
     parser.add_argument("--thoughts", type=Path, help="Append RotorMind's decisions from the page to daily files here")
     args = parser.parse_args()
@@ -836,8 +840,18 @@ def main() -> None:
         if FLIGHT.is_file():
             with FLIGHT.open("rb") as weights:
                 lab.flight = weights.read(FLIGHT_BYTES + 1)
-            if len(lab.flight) != FLIGHT_BYTES:
+            if args.motion_only is None and len(lab.flight) != FLIGHT_BYTES:
                 raise ValueError("Unexpected flight checkpoint size")
+        if args.motion_only is not None:
+            with (args.motion_only / "flight.bin").open("rb") as weights:
+                candidate = weights.read(FLIGHT_BYTES + 1)
+            meta = json.loads((args.motion_only / "training.json").read_bytes())
+            if (len(candidate) != FLIGHT_BYTES or not isinstance(meta, dict)
+                    or meta.get("frame") != "motion-only-v1"
+                    or meta.get("sha256") != sha256(candidate).hexdigest()):
+                raise ValueError("Expected matching motion-only weights and metadata")
+            lab.flight = candidate
+            lab.motion_only = True
         if not args.no_panorama and VISION.is_file():
             with VISION.open("rb") as weights:
                 lab.vision = weights.read(VISION_BYTES + 1)

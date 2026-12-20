@@ -38,7 +38,8 @@ def test_seams_see_only_neighbours_and_full_ties_lose() -> None:
     assert metrics(torch.ones(6, 64, 64))["top5"] == 0
 
 
-def test_browser_and_python_agree_for_both_experts_and_every_axis(tmp_path: Path) -> None:
+@pytest.mark.parametrize("motion_only", [False, True])
+def test_browser_and_python_agree_for_both_experts_and_every_axis(tmp_path: Path, motion_only: bool) -> None:
     torch.manual_seed(876)
     nets = nn.ModuleList([expert(), expert()])
     binary = b"".join(p.detach().numpy().astype("<f4").tobytes() for p in nets.parameters())
@@ -61,7 +62,7 @@ def test_browser_and_python_agree_for_both_experts_and_every_axis(tmp_path: Path
         track[1, 8] = 65
         track[1, 10:13] = torch.tensor([-3, 2, 5])
         sensors = torch.rand((3, 33))
-        x, v, _, _ = examples(track, 0.25, sensors)
+        x, v, _, _ = examples(track, 0.25, sensors, motion_only=motion_only)
         local, axes, signs = local_frame(x, v)
         assert local.shape == (1, INPUTS)
         actions = local_actions(axes, signs)
@@ -79,15 +80,74 @@ def test_browser_and_python_agree_for_both_experts_and_every_axis(tmp_path: Path
     source = """
         import {readFileSync} from 'node:fs';
         import {flightModel} from './scripts/flight_forecast.js';
-        const predict=flightModel(Uint8Array.from(readFileSync(process.argv[1])).buffer);
+        const predict=flightModel(Uint8Array.from(readFileSync(process.argv[1])).buffer,JSON.parse(process.argv[3]));
         const rows=JSON.parse(process.argv[2]);
         const past={position:[0,0,0],velocity:[0,0,0],target:[0,0,0]};
         console.log(JSON.stringify(rows.map(r=>predict(past,r,.25))));
     """
     result = subprocess.check_output(
-        ["node", "--input-type=module", "-e", source, filename, json.dumps([r[0] for r in cases])],
+        ["node", "--input-type=module", "-e", source, filename, json.dumps([r[0] for r in cases]), json.dumps(motion_only)],
         cwd=Path(__file__).parents[2],
     )
     for row, (_, action, displacement) in zip(json.loads(result), cases, strict=True):
         assert row["action"] == action
         assert row["displacement"] == pytest.approx(displacement, abs=1e-6)
+
+
+def test_bootstrap_preserves_conditions_and_resamples_whole_fleets() -> None:
+    from scripts.evaluate_flight import episode_intervals
+
+    rows = [
+        {"site": "A", "weather": True, "actions": {"all": [4, 4]}},
+        {"site": "A", "weather": True, "actions": {"all": [0, 4], "starting": [1, 2]}},
+        {"site": "A", "weather": False, "actions": {"all": [2, 2]}},
+    ]
+    result = episode_intervals(rows, draws=1000)
+    assert result == episode_intervals(rows, draws=1000)
+    assert result["strata"] == 2
+    assert result["groups"]["all"]["accuracy"] == pytest.approx(0.6)
+    assert result["groups"]["all"]["p025_p975"] == [0.2, 1.0]
+    assert result["groups"]["starting"]["p025_p975"] == [0.5, 0.5]
+    assert 0 < result["groups"]["starting"]["valid_draws"] < 1000
+    assert "stopping" not in result["groups"]
+    with pytest.raises(ValueError):
+        episode_intervals([])
+
+
+def test_gate_rejects_missing_slices_and_subthreshold_scores_before_rounding() -> None:
+    from scripts.evaluate_flight import ACTIONS, GROUPS, accuracy_gate
+
+    def condition() -> dict:
+        return {
+            "forecast": {
+                k: {"count": 10, "learned": {"action": 0.9, "within_metre": 0.9}}
+                for k in (*GROUPS, *ACTIONS)
+            },
+            "orders": {
+                "coverage": {"multiple": 10},
+                "agreementMultiple": {"learned": 9},
+                "targets": ["seconds", "energy"],
+                "calibrated": {"count": 10, "both": 0.9, "within10pct": [0.9, 0.9]},
+            },
+        }
+
+    run = {"holdout": condition(), "weather": condition()}
+    assert accuracy_gate(run)["passed"]
+    del run["weather"]["forecast"]["starting"]
+    run["holdout"]["forecast"]["turning"]["learned"]["action"] = 0.89999
+    run["weather"]["orders"]["coverage"]["multiple"] = 0
+    result = accuracy_gate(run)
+    assert not result["passed"]
+    assert set(result["failed"]) == {"weather.starting", "weather.dispatch_agreement", "holdout.turning"}
+
+
+def test_motion_only_has_no_route_or_job_features() -> None:
+    track = torch.zeros((6, 13))
+    track[:, 0] = torch.arange(6)
+    sensors = torch.zeros((6, 33))
+    first = examples(track, 1., sensors, motion_only=True)
+    track[:, 2] += 100
+    track[:, 8:] = torch.randn(6, 5)
+    sensors[:, 3:] = torch.randn(6, 30)
+    second = examples(track, 1., sensors, motion_only=True)
+    assert all(torch.equal(a, b) for a, b in zip(first, second, strict=True))
