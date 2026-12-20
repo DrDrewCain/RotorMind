@@ -24,6 +24,58 @@ There has been no validation for operating physical vehicles.
   includes the renderer, browser, cached bytes and other allocations.
   Edge mode trades repeated reads for memory. No board benchmark exists.
 
+## Route-free evaluation
+
+The [browser test](tests/integration/flight_e2e.cjs) exercises autonomous
+survey, voice review, camera label confirmation, delivery and restoration
+of learned state. It uses a prerecorded command and a simulation. The
+controller still plans routes. Motion-only experts receive recent position
+and velocity, with no destination or assignment. An offline variant also
+uses recent orientation.
+
+Across 11 [EuRoC](https://projects.asl.ethz.ch/datasets/euroc-mav/)
+recordings, the simulation-only predictor scored 23.16% on 1,330 one-second
+action forecasts. With whole-flight training, validation and test splits,
+three route-free models scored 60.68% pooled across their test folds.
+Adding orientation gave 61.28% (macro F1 0.472), versus 53.83% for holding
+velocity constant. It missed all 36 climbs, despite predicting position
+within one metre 99.25% of the time. These results use reference telemetry.
+They fall short of the 90% action threshold. They do not measure navigation
+from raw cameras or inertial measurements.
+
+Use the [reference CSV files](https://github.com/HKUST-Aerial-Robotics/VINS-Mono/tree/90dabb5ec79946ae42fd2e1e91d4e69aabe1e25d/benchmark_publisher/config)
+in a local directory. Train one model per fold and keep evaluation data
+separate from training and online adaptation.
+
+```sh
+for fold in 0 1 2; do
+  python -m scripts.train_recorded_motion "$EUROC" "runs/flight-$fold" --fold "$fold" --inertial
+done
+python -m scripts.cross_validate_motion "$EUROC" "$SIM_MOTION_MODEL" \
+  runs/flight-0 runs/flight-1 runs/flight-2 runs/evaluation.json
+```
+
+The baseline uses `scripts.train_flight --motion-only`. The default stride
+uses one outcome per second. With `--stride 1`, adjacent windows overlap
+by 995 ms. Report them separately. The [stress evaluation](scripts/score_cases.py)
+scores each capability independently and accepts `--require-pass`.
+
+### Observe learning locally
+
+```sh
+python -m scripts.train_recorded_motion "$EUROC" runs/mixed --simulation "$SIM_TRACKS"
+python -m scripts.live_motion runs/mixed runs/session --recordings "$EUROC" --simulate
+```
+
+Open `http://127.0.0.1:7481/`. The monitor scores each prediction before
+updating the active expert’s output layer. The four recorded flights play
+once, then new simulated tracks follow at one sample per second. Each change
+is logged to `updates.jsonl` and the current local copy to `candidate.bin`.
+Use a new run directory for each session. Stop with Ctrl+C. To supply a
+local stream instead, replace both source flags with `--stdin` and follow
+the [JSONL input format](scripts/live_motion.py). The base model and flight
+controller are unchanged. Learning can reduce accuracy.
+
 ## Local evaluation
 
 | Measure | Previous | Candidate | Test population |

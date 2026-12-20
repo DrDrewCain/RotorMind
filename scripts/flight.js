@@ -1866,7 +1866,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   let sinceBattery=0;
   const homes=poses.map(({x,y,z})=>({x,y,z}));
   const velocities=poses.map(()=>({x:0,y:0,z:0}));
-  const checks=new Set();
+  const checks=new Set(),inspected=new Set();
   terrainOf(space);
   const coverage=space.site.zones.map(({rect:[x0,x1,z0,z1]})=>{
     const x=(x0+x1)/2,z=(z0+z1)/2,y=Math.max(2.3,space.height(x,z)+.75);
@@ -2123,6 +2123,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     checks.clear();
   }
   function dispatch(){
+    inspected.clear();
     pass++;
     const angle=pass*.74;
     if(order.type==="fly"){
@@ -2168,15 +2169,11 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     if(state.kind==="watch"&&order&&order.type!=="fly"){
       try{
         next=apart(surveyPoints(pass+1).points);
-        // Approximate the next launch corridor with straight lines and current terrain.
-        // Do not run the trajectory planner, advance its budget or sample future frames.
-        const tops=poses.map((p,i)=>{
-          const q=next[i];
-          let y=Math.max(p.y,q.y);
-          for(let j=1;j<32;j++)y=Math.max(y,space.height(p.x+(q.x-p.x)*j/32,p.z+(q.z-p.z)*j/32));
-          return y;
-        });
-        lanes=laneHeights(poses,next.map(q=>[q]),poses.map((p,i)=>distance(p,next[i])<.01),null,Infinity,1.5,tops);
+        // Measure the full corridor on the current terrain. Point sampling
+        // misses narrow obstacles and invents climbs from sparse readings.
+        const terrain=terrainOf(space);
+        const tops=poses.map((p,i)=>Math.max(p.y,terrain.top(p,next[i])));
+        lanes=laneHeights(poses,next.map(q=>[q]),poses.map((p,i)=>keeps(p,next[i])),null,Infinity,1.5,tops);
       }catch{next=[];}
     }
     return poses.map((p,i)=>{
@@ -2282,7 +2279,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     }
     const queue=[];
     points.forEach((point,index)=>{
-      if(space.pads.includes(point))queue.push({point,index,reads:0,last:null,stable:0});
+      if(space.pads.includes(point)&&!inspected.has(point))queue.push({point,index,reads:0,last:null,stable:0});
     });
     if(queue.length)state={kind:"scan",queue};
     else watch();
@@ -2326,7 +2323,15 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const held=state.kind==="hold"?state:state.held;
     return !order||Boolean(held)&&(Boolean(held.paused)||order.label!=="Home");
   }
+  function unvisited(i,points){
+    const taken=points.filter((_,k)=>k!==i);
+    return space.pads.find(p=>!inspected.has(p)&&!crowds(p,taken));
+  }
   function surveySpot(i,points){
+    if(order?.type==="search"&&!lock){
+      const pad=unvisited(i,points);
+      if(pad)return pad;
+    }
     const taken=points.filter((_,k)=>k!==i);
     let best=null;
     for(const spot of [...space.pads,...coverage])if(!crowds(spot,taken)&&(!best||distance(spot,poses[i])<distance(best,poses[i])))best=spot;
@@ -2703,7 +2708,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     get standing(){return stopped()&&!excused(i);},
     routeTo:(point,from,{payload,handling=false})=>droneRoute(i,point,from??poses[i],payload,handling?winchDown+winchUp:0),
     assign:job=>sendErrand(i,job),
-    get busy(){return errands.has(i)||i===lock?.index||asked.has(i);},
+    get busy(){return errands.has(i)||i===lock?.index||asked.has(i)||inspecting(i);},
     get charging(){return energy?.recharging(i)??false;},
     get charge(){return energy?energy.charge(i):undefined;}}));
   let tripFailures=0;
@@ -3139,10 +3144,33 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     pose.x=data[k];pose.y=data[k+1];pose.z=data[k+2];pose.yaw=data[k+6];
     velocity.x=data[k+3];velocity.y=data[k+4];velocity.z=data[k+5];
   }
+  // Keep automatic jobs from claiming the last uninspected pad's drone.
+  // Existing deliveries and charging diversions retain priority.
+  function inspecting(i){
+    if(order?.type!=="search"||lock||pins.has(i)||state.held)return false;
+    if(state.kind==="scan")return state.queue.some(check=>check.index===i);
+    return state.kind==="transit"&&state.purpose!=="stop"&&space.pads.includes(state.points[i])&&!inspected.has(state.points[i]);
+  }
+  // A courier can still be kilometres away when a search drone reaches a pad.
+  // Inspect only settled drones, keeping the other tracks and their clocks live.
+  function searchWhileFlying(){
+    if(state.kind!=="transit"||state.held||state.purpose==="stop"||order?.type!=="search"||lock||state.check||!pins.size)return;
+    const index=state.points.findIndex((point,i)=>{
+      if(!inspecting(i))return false;
+      const p=poses[i],v=velocities[i];
+      return distance(p,point)<.001&&Math.abs(p.y-point.y)<.001&&Math.hypot(v.x,v.y,v.z)<.001;
+    });
+    if(index>=0)state.check={point:state.points[index],index,reads:0,last:null,stable:0};
+  }
+  function activeCheck(){
+    if(state.kind==="scan")return state.queue[0];
+    if(state.kind==="transit"&&!state.held&&state.check&&!pins.has(state.check.index))return state.check;
+    return null;
+  }
   function observe(pixels,w,h){
     const reading=readLabel(pixels,w,h);
-    if(state.kind!=="scan")return reading;
-    const check=state.queue[0];
+    const check=activeCheck();
+    if(!check)return reading;
     check.reads++;
     check.stable=reading?(reading.id===check.last?check.stable+1:1):0;check.last=reading?.id;
     if(check.stable<2&&check.reads<5)return reading;
@@ -3159,13 +3187,23 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     }else if(lock?.index===index){
       log("lost",{...at,expected:order.id,observed:id});lock=null;
     }
+    if(state.kind==="transit"){
+      delete state.check;
+      inspected.add(point);
+      if(!lock&&unvisited(index,state.points)){
+        freed.add(index);
+        retask();
+      }
+      return reading;
+    }
     state.queue.shift();
     if(!state.queue.length)watch();
     return reading;
   }
   function others(){
     if(stopped())return "others holding";
-    return order?.type==="survey"?"others surveying":order?(order.type==="fly"?"others on ":"others with ")+order.label:"others holding";
+    if(order?.type==="search")return (lock?"watching ":"looking for ")+order.label;
+    return order?.type==="survey"?"others surveying":order?"others on "+order.label:"others holding";
   }
   function askedStatus(index=[...asked.keys()].at(-1)){
     if(index===undefined||!asked.has(index)||!energy)return false;
@@ -3232,7 +3270,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     report(activity,phase+" · "+summary);
   }
   return {
-    tick:dt=>attempt(()=>{clock+=dt;advance(dt);watchErrands(dt);if(energy)energize(dt);}),observe,status,stop:stopAll,
+    tick:dt=>attempt(()=>{clock+=dt;advance(dt);watchErrands(dt);if(energy)energize(dt);searchWhileFlying();}),observe,status,stop:stopAll,
     deliver(order){
       const job={id:order.id,kind:"deliver",tier:order.tier??"express",label:capitalFirst(order.parcel.label)+" to "+order.to.name,from:order.from,to:order.to,parcel:order.parcel,
         payload:order.payload??order.parcel.kg,due:order.due,placed:placings.has(order.placed)?order.placed:null,stage:"pickup",point:hoverOver(space,order.from.set),placedAt:clock,distance:0,carrying:false,winch:null};
@@ -3314,9 +3352,9 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     get focus(){return poses[focus];},
     get holding(){return state.kind==="hold"||Boolean(state.held);},
     get stopped(){return stopped();},
-    get cameraIndex(){return state.kind==="scan"?state.queue[0].index:focus;},
+    get cameraIndex(){return activeCheck()?.index??focus;},
     get targets(){return state.kind==="transit"?state.points:[];},
-    get scanning(){return state.kind==="scan";},
+    get scanning(){return Boolean(activeCheck());},
     get flightIntent(){return flightIntent();},
     get watchSeconds(){return state.kind==="watch"?state.remaining:0;},
     get velocities(){return velocities.map(v=>({...v}));},
