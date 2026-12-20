@@ -8,7 +8,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.world.running_ridge import (CAP, WINDOWS, count_switches, create_bank, fit_window, learn_lessons, predict_bank, predict_fit, ridge_forecasts)
+from src.world.running_ridge import (CAP, WIDE_RATIOS, WINDOWS, count_switches, create_bank, dual_solutions, fit_window, learn_lessons, predict_bank,
+                                     predict_fit, primal_solutions, ridge_forecasts)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -120,3 +121,52 @@ def test_forecasts_come_only_at_asked_moments_clipped_to_chances_and_use_no_less
     again = ridge_forecasts(lambda second: frames[second], asked, changed, 0)
     assert np.array_equal(np.nan_to_num(found[:101], nan=-1), np.nan_to_num(again[:101], nan=-1))
     assert not np.array_equal(np.nan_to_num(found[101:], nan=-1), np.nan_to_num(again[101:], nan=-1))
+
+
+def brute_grouped_error(rows: np.ndarray, centred: np.ndarray, delta: float, groups: np.ndarray) -> float:
+    errors = np.empty(len(centred))
+    for group in np.unique(groups):
+        out = groups == group
+        kept, middle, level = rows[~out], rows[~out].mean(axis=0), centred[~out].mean()
+        weights = np.linalg.solve((kept - middle).T @ (kept - middle) + delta * np.eye(rows.shape[1]), (kept - middle).T @ (centred[~out] - level))
+        errors[out] = centred[out] - level - (rows[out] - middle) @ weights
+    return float(np.mean(errors ** 2))
+
+
+@pytest.mark.parametrize("shape", [(40, 5), (12, 30)])
+def test_leaving_out_whole_groups_gives_the_error_of_refitting_without_each_group_constant_included(shape: tuple[int, int]) -> None:
+    random = np.random.default_rng(shape[0])
+    rows, centred = random.normal(size=shape), random.normal(size=shape[0])
+    rows, centred = rows - rows.mean(axis=0), centred - centred.mean()
+    groups = random.integers(0, 4, shape[0])
+    solve = dual_solutions if shape[0] <= shape[1] else primal_solutions
+    found = solve(rows, centred, [0.5, 7.0], groups)
+    assert np.allclose([e for _, e in found], [brute_grouped_error(rows, centred, d, groups) for d in (0.5, 7.0)])
+
+
+def test_near_copies_inside_one_group_no_longer_pull_the_choice_to_the_weakest_strength() -> None:
+    random = np.random.default_rng(5)
+    base = random.normal(size=(40, 60))
+    xs = np.repeat(base, 5, axis=0) + 1e-3 * random.normal(size=(200, 60))
+    ys = np.repeat((random.random(40) < 0.5).astype(float), 5)
+    groups = np.repeat(np.arange(40), 5)
+    alone, grouped = fit_window(xs, ys, WIDE_RATIOS), fit_window(xs, ys, WIDE_RATIOS, groups)
+    assert alone is not None and grouped is not None
+    assert alone.chosen == 0 and grouped.chosen == len(WIDE_RATIOS) - 1
+    assert abs(float(predict_fit(grouped, random.normal(size=(1, 60)))[0]) - ys.mean()) < 0.05
+
+
+def test_the_bank_keeps_each_lesson_s_group_through_the_cap() -> None:
+    bank = create_bank()
+    xs, ys = lessons(CAP + 50, 6)
+    for k in range(0, len(xs), 10):
+        learn_lessons(bank, xs[k: k + 10], ys[k: k + 10], np.arange(k, k + 10) // 7, WIDE_RATIOS)
+    assert len(bank.groups) == len(bank.inputs) == CAP
+    assert bank.groups == (np.arange(50, CAP + 50) // 7).tolist()
+    assert all(fit is not None and fit.chosen < len(WIDE_RATIOS) for fit in bank.fits)
+
+
+def test_a_window_holding_one_group_cannot_be_checked_and_takes_the_strongest_strength() -> None:
+    xs, ys = lessons(30, 7)
+    fit = fit_window(xs, ys, WIDE_RATIOS, np.zeros(30, dtype=np.int64))
+    assert fit is not None and fit.chosen == len(WIDE_RATIOS) - 1
