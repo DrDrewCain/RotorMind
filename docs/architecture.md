@@ -41,8 +41,7 @@ task from local examples without changing the underlying checkpoint.
 | Training a motion, visual or audio component | The corresponding component checkpoint |
 | [Sparse training](../README.md#routed-experts-that-must-earn-their-parameters) | Model weights and, for accepted growth trials, expert count |
 
-The original dense network and continual-learning modules have a separate
-[historical architecture](archive/text/architecture.md). See the
+See the
 [model card](../MODEL_CARD.md) for the current checkpoint.
 
 [Documentation](README.md)

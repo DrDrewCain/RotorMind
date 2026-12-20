@@ -19,8 +19,7 @@ metrics and the [guides](../README.md) for supported workflows.
 Plans document hypotheses and intended tests. Read the corresponding
 reports before treating a proposal as implemented.
 
-- **Learning** — [Initial world model](proposals/minimac-learns-the-world.md),
-  [decision design](proposals/thinking.md), [long run](proposals/live-long-plan.md),
+- **Learning** — [long run](proposals/live-long-plan.md),
   [encoder comparison](proposals/live-next-plan.md), [possible uses for R1](proposals/where-r1-could-act.md).
 - **Deliveries** — [Visible orders](proposals/orders-in-sight.md),
   [deadlines](proposals/due-time.md), [shop waits](proposals/shop-wait-test.md),

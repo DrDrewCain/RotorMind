@@ -97,4 +97,4 @@ Earlier measurements found little to gain from the choice of route: under 0.1% o
 
 ## Record
 
-Every decision is kept with its offers, what was expected of each, who chose and why, as described in `docs/research/proposals/thinking.md`. The outcome is added when the trip ends.
+Every decision is kept with its offers, what was expected of each, who chose and why, as described in the original decision design (see `docs/thinking.md` at revision `f60326c`). The outcome is added when the trip ends.

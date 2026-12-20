@@ -29,6 +29,5 @@ from completed trips or try voice commands. Physical flight is unvalidated.
 [Contributing](../CONTRIBUTING.md) · [Security checks](maintenance/security.md) · [Release checklist](maintenance/release.md) · [License](../LICENSE)
 
 Use the [research index](research/README.md) for experiment reports and
-proposals. The [text model archive](archive/text/README.md) preserves the
-earlier Python training work. For current scores and limitations, use the
+proposals. For current scores and limitations, use the
 [model card](../MODEL_CARD.md).
