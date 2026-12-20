@@ -150,8 +150,8 @@ const names={
  time:["Arrival time","orders","Delivered orders with duration estimates within 10% of elapsed time."],
  energy:["Energy use","orders","Delivered orders with energy estimates within 10% of consumption."],
  action:["Voice → parcel","requests","Recognize a spoken request and locate the correct slot from an earlier tag observation."],
- recorded:["Recorded flight","steps","EuRoC replay completed. Each one-second direction was scored before updating."],
- simulation:["Simulated flight","steps","Fresh simulator directions scored before each update. No route hints."],
+ recorded:["Recorded flight","steps","Separate motion predictor · EuRoC replay. Simulation updates cannot change past scores."],
+ simulation:["Simulated flight","steps","Separate motion predictor · One second ahead without route hints."],
  reject_unknown:["Unknown audio","clips","Fraction of noncommand clips correctly ignored."],
  reject_corrupt:["Corrupt tags","tags","Complement check on damaged tags. This check uses a fixed rule."]};
 for(const key of ["background","floor","wall","crate","dock"])names["recall_"+key]=[key[0].toUpperCase()+key.slice(1)+" recall","pixels","Correctly classified pixels among all "+key+" pixels."];
@@ -216,12 +216,22 @@ function detail(){
  const [tag,body]=[document.createElement("b"),document.createElement("span")];
  tag.textContent=name+"  ·  ";
  body.textContent=explain+" "+(motion?fmt(motion.helped)+" improved and "+fmt(motion.hurt)+" worsened vs original.":fmt(state.totals[k]?.[1])+" training "+unit+" scored. ")+(score?" "+fmt(score[0])+" of "+fmt(score[1])+" correct on "+(motion?"the full stream.":"validation."):"");
+ const split=(pairs)=>pairs.filter(([,v])=>v?.[1]).map(([label,v])=>label+" "+fmt(v[0])+"/"+fmt(v[1])).join(" · ");
+ const metrics=state.validation;
+ const info=k==="panorama"?split([["Sides",metrics.panorama_sides],["Up",metrics.panorama_up],["Down",metrics.panorama_down]]):
+ k==="action"?split([["Understood",metrics.action_heard],["Correct slot when understood",metrics.action_slot]]):
+ motion?.directions?split([["Climb",motion.directions.climb],["Descend",motion.directions.descend]]):"";
+ if(info)body.textContent+=" "+info+".";
+ if(motion?.directions){
+   const recalls=Object.values(motion.directions).filter(v=>v[1]>0).map(rate);
+   if(recalls.length)body.textContent+=" Mean recall across "+recalls.length+" directions "+pct(recalls.reduce((sum,r)=>sum+r,0)/recalls.length)+".";
+ }
  const start=state.checks[0];
  if(!motion&&start.step===0&&start.score[k])body.textContent+=" At the start of this run, "+pct(rate(start.score[k]))+" passed.";
  $("description").replaceChildren(tag,body);
  for(const id of ["recent","fixed"])$(id).setAttribute("aria-pressed",String((id==="fixed")===fixed));
 }
-const parts={sound:"Audio encoder",language:"Text adapter",keys:"Command vectors",charge:"Charge vector",camera:"Camera",visual:"Tag decoder",panorama:"Panorama",assignment:"Dispatch",calibration:"Time and energy",log_temperature:"Voice matching"};
+const parts={words:"Vocabulary",acoustic:"Spectrogram",sound:"Audio encoder",language:"Text adapter",keys:"Command vectors",charge:"Charge vector",camera:"Camera",visual:"Tag decoder",panorama:"Panorama",assignment:"Dispatch",calibration:"Time and energy",log_temperature:"Voice matching"};
 let scopeKey="";
 function scope(c){
  if(!c)return;
@@ -286,7 +296,7 @@ function draw(){
   cells[6].textContent=fmt(motion?.updates??s.updates[k]);
   const delta=motion?.delta??s.deltas[k];cells[7].textContent=delta==null?"—":delta.toExponential(2);
  }
- set("info",fmt(s.excluded)+" training orders excluded · "+fmt(s.excludedValidation)+" validation orders excluded · Flight rows use cumulative pre-update scores"+(!s.motionAt||s.at-s.motionAt>15?" · Motion feed stale":""));
+ set("info",fmt(s.excluded)+" training orders excluded · "+fmt(s.excludedValidation)+" validation orders excluded · Flight rows score a separate motion predictor before each update"+(!s.motionAt||s.at-s.motionAt>15?" · Motion feed stale":""));
  detail();
 }
 $("recent").onclick=()=>{fixed=false;detail()};

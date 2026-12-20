@@ -28,6 +28,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .live_sensors import LocalHandler
+from . import flight_history
 from .recorded_eval import TEST, load_predictor
 from .train_flight import ACTIONS, directions, examples, local_actions, local_frame
 
@@ -59,7 +60,10 @@ def validate(row: dict) -> tuple[str, int, torch.Tensor]:
 class Learner:
     """Score the previous forecast before updating only its routed output layer."""
 
-    def __init__(self, base: nn.ModuleList):
+    def __init__(self, base: nn.ModuleList, history: flight_history.Temporal | None = None):
+        self.history = history
+        self.origin = torch.zeros(3)
+        self.recent: deque[torch.Tensor] = deque(maxlen=flight_history.HISTORY)
         self.base = base.requires_grad_(False).eval()
         self.model = deepcopy(self.base)
         for net in self.model:
@@ -77,7 +81,7 @@ class Learner:
         self.events: deque[dict] = deque(maxlen=120)
 
     @torch.no_grad()
-    def predict(self, old: torch.Tensor, now: torch.Tensor) -> dict:
+    def predict(self, old: torch.Tensor, now: torch.Tensor, stream: str = "local") -> dict:
         # Only two observations exist. The third placeholder is ignored by the feature path.
         track = torch.zeros(3, 13)
         track[:, 0] = torch.arange(3)
@@ -91,14 +95,26 @@ class Learner:
         index = int(directions(v).item() != 0)
         logits = self.model[index](x)[0]
         frozen = self.base[index](x)[0]
+        correction = torch.zeros(7)
+        if self.history is not None:
+            head, gains = self.history.model, self.history.gains
+            if stream not in gains:
+                raise ValueError("Temporal model requires a known recording or simulation feed")
+            if gains[stream]:
+                readings = torch.stack(list(self.recent))
+                hist = flight_history.windows(readings)[-1:]
+                feats = flight_history.features(hist, axes, signs, frozen[None, :7])
+                correction = gains[stream] * head(feats)[0]
+            correction[3:5] += self.history.vertical[stream]
         return dict(
+            correction=correction,
             x=x,
             axes=axes[0],
             signs=signs[0],
             actions=actions,
             index=index,
             velocity=v[0],
-            action=int(actions[logits[:7].argmax()]),
+            action=int(actions[(logits[:7] + correction).argmax()]),
             frozen=int(actions[frozen[:7].argmax()]),
             reference=v[0].scatter_add(0, axes[0], frozen[7:] * signs[0]),
             displacement=v[0].scatter_add(0, axes[0], logits[7:] * signs[0]),
@@ -115,7 +131,9 @@ class Learner:
         outputs = net(pending["x"])
         target = (movement - pending["velocity"])[pending["axes"]] * pending["signs"]
         local = (pending["actions"] == label).long().argmax().view(1)
-        loss = F.cross_entropy(outputs[:, :7], local) + F.smooth_l1_loss(outputs[0, 7:], target, beta=0.2)
+        loss = F.cross_entropy(outputs[:, :7] + pending["correction"], local) + F.smooth_l1_loss(
+            outputs[0, 7:], target, beta=0.2
+        )
         gradients = torch.autograd.grad(loss, params)
         size = sum(g.square().sum().item() for g in gradients) ** 0.5
         if not math.isfinite(size):
@@ -124,9 +142,10 @@ class Learner:
         with torch.no_grad():
             # Clip each step and project the readout back into a fixed radius of the base.
             anchors = list(origin.parameters())
-            step = 0.002 / max(1.0, size)
+            step = (0.00025 if self.history else 0.002) / max(1.0, size)
             offsets = [p - step * g - a for p, g, a in zip(params, gradients, anchors, strict=True)]
-            shrink = min(1.0, 0.08 / max(1e-12, math.sqrt(sum(z.square().sum().item() for z in offsets))))
+            radius = 0.01 if self.history else 0.08
+            shrink = min(1.0, radius / max(1e-12, math.sqrt(sum(z.square().sum().item() for z in offsets))))
             updated = [a + shrink * z for a, z in zip(anchors, offsets, strict=True)]
             delta = math.sqrt(sum((p - u).square().sum().item() for p, u in zip(params, updated, strict=True)))
             for param, new in zip(params, updated, strict=True):
@@ -148,7 +167,7 @@ class Learner:
             control=self.frozen / self.scored,
         )
 
-    def ingest(self, row: dict) -> dict | None:
+    def ingest(self, row: dict, stream: str = "local") -> dict | None:
         try:
             source, stamp, now = validate(row)
         except ValueError:
@@ -159,11 +178,16 @@ class Learner:
             self.rejected += 1
             return None
         if self.source != source or stamp != last + 1:
+            if self.history and source in self.history.sources:
+                raise ValueError("Refusing a motion training or selection flight")
+            self.origin = now[:3].clone()
+            self.recent.clear()
             self.previous = self.pending = None
             self.gaps += int(last >= 0)
         self.source = source
         self.last[source] = stamp
         self.rows += 1
+        self.recent.append(torch.cat((now[:3] - self.origin, now[3:])))
         event = None
         if self.previous is not None:
             if self.pending is not None:
@@ -172,7 +196,7 @@ class Learner:
                 )
                 event["update"] = self.updated
                 self.events.append(event)
-            self.pending = self.predict(self.previous, now)
+            self.pending = self.predict(self.previous, now, stream)
         self.previous = now
         return event
 
@@ -194,11 +218,12 @@ class Learner:
         )
 
 
-def replay(folder: Path, meta: dict) -> Iterator[dict]:
+def replay(folder: Path, meta: dict, excluded: frozenset[str] = frozenset()) -> Iterator[dict]:
     known = {**meta["train"], **meta["validation"]}
     for name in TEST:
         raw = (folder / (name + ".csv")).read_bytes()
-        if name in known or sha256(raw).hexdigest() in known.values():
+        digest = sha256(raw).hexdigest()
+        if name in known or digest in known.values() or digest in excluded:
             raise ValueError("Training or selection flight in replay")
         records = csv.reader(io.StringIO(raw.decode("ascii")))
         if not next(records)[8].strip().startswith("v_RS_R_x"):
@@ -219,9 +244,11 @@ def replay(folder: Path, meta: dict) -> Iterator[dict]:
                 )
 
 
-def feed(args: argparse.Namespace, meta: dict) -> Iterator[tuple[str, dict]]:
+def feed(
+    args: argparse.Namespace, meta: dict, excluded: frozenset[str] = frozenset()
+) -> Iterator[tuple[str, dict]]:
     if args.recordings:
-        for row in replay(args.recordings, meta):
+        for row in replay(args.recordings, meta, excluded):
             yield "EuRoC replay", row
     if args.stdin:
         while line := sys.stdin.readline(4097):
@@ -253,7 +280,7 @@ def serve(args: argparse.Namespace) -> None:
     nets, meta = load_predictor(args.model)
     if meta["frame"] != "motion-only-v1":
         raise ValueError("Use a motion-only checkpoint")
-    learner = Learner(nets)
+    learner = Learner(nets, flight_history.load(args.history, meta) if args.history else None)
     state = dict(learner.state(), status="Waiting", mode="Local")
     args.output.mkdir(parents=True, exist_ok=False)
 
@@ -262,11 +289,12 @@ def serve(args: argparse.Namespace) -> None:
         try:
             with (args.output / "updates.jsonl").open("x") as log:
                 due = time.monotonic()
-                for mode, item in feed(args, meta):
-                    if mode != "Local stream":
+                for mode, item in feed(args, meta, learner.history.recordings if learner.history else frozenset()):
+                    if mode != "Local stream" and not (mode == "EuRoC replay" and args.fast_replay):
                         time.sleep(max(0, due - time.monotonic()))
                         due = time.monotonic() + 1
-                    event = learner.ingest(item)
+                    profile = {"EuRoC replay": "recorded", "Simulation": "simulated"}.get(mode, "local")
+                    event = learner.ingest(item, profile)
                     if event:
                         tmp = args.output / "candidate.tmp"
                         tmp.write_bytes(binary(learner.model))
@@ -302,10 +330,16 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--port", type=int, default=7481)
     parser.add_argument("--recordings", type=Path)
+    parser.add_argument("--history", type=Path, help="Use a validated temporal direction correction")
+    parser.add_argument(
+        "--fast-replay", action="store_true", help="Score stored recordings without sleeping between observations"
+    )
     stream = parser.add_mutually_exclusive_group()
     stream.add_argument("--stdin", action="store_true")
     stream.add_argument("--simulate", action="store_true")
     options = parser.parse_args()
     if not (options.stdin or options.simulate or options.recordings):
         parser.error("Select a stream source")
+    if options.history and options.stdin:
+        parser.error("A temporal checkpoint requires --recordings or --simulate")
     serve(options)

@@ -164,6 +164,123 @@ are separate from the two monitored environments.
   readiness. Passing only indicates eligibility for a separate real-time
   end-to-end test. Neither training nor passing changes the controller.
 
+### Why recorded flight can stay flat
+
+The one-second direction score comes from a separate pair of small motion
+experts. The 1B core receives language and spoken-command updates. It does
+not make this prediction. The dashboard retains all decisions made before
+each motion update. After the four EuRoC flights finish, new simulation
+observations cannot change that recorded score.
+
+Use a motion-only model directory in `$base` and the eleven EuRoC CSVs
+in `$euroc`. Start with fresh directories for each run. The deterministic
+generator accepts a first seed and episode count. Without arguments it
+keeps its random, single-flight behavior.
+
+```sh
+mkdir "$data"
+node scripts/motion_feed.mjs 121700001 288 > "$data/train.jsonl"
+node scripts/motion_feed.mjs 231700001 54 > "$data/dev.jsonl"
+node scripts/motion_feed.mjs 341700001 96 > "$data/test.jsonl"
+python -m scripts.flight_history "$base" "$euroc" "$data" "$history" --epochs 28
+python -m scripts.evaluate_history "$base" "$history/history.pt" "$euroc" \
+  "$data/test.jsonl" "$data/paired.json"
+python -m scripts.live_motion "$base" "$stream" --recordings "$euroc" \
+  --history "$history/history.pt" --fast-replay --simulate --port 7484
+```
+
+Point the dashboard at `$stream/updates.jsonl`. Fast replay removes sleep
+between stored observations. Each prediction still looks one second ahead.
+The optional residual uses the most recent six observations, velocity from
+150 ms earlier, position changes and elevation relative to the start.
+Development data selects the strength of the correction and a vertical
+class offset for each source. A zero strength disables the learned residual.
+The adaptive readout then still learns with a smaller update bound. The
+standalone readout bytes omit the residual, its calibration and its history.
+Keep the history checkpoint with the experiment. This path is offline or
+simulator only.
+
+Run the following audit in a second terminal after replay finishes. The
+log must start with the four recordings in test order. Append additional
+model directories to check different frozen predictors.
+
+```sh
+python -m scripts.diagnose_recorded "$euroc" "$stream/updates.jsonl" \
+  "$data/diagnosis.json" "$base"
+```
+
+The audit checks the live labels against the original velocity columns,
+counts false climb predictions and separates steady from changing motion.
+It compares identical target times across horizons. Each diagnostic model
+gets 400 updates per seed with three seeds. The two-flight result averages
+all ten pairs in the training split. The 20 overlapping sampling offsets
+measure sensitivity only. They do not provide independent test flights.
+
+#### Recorded experiment on December 20, 2026
+
+Five training flights contained 20 climbs in 682 one-second targets. The
+four monitored flights had 15 in 448 targets. Only one of those 15 was
+already climbing at prediction time. All 448 live labels matched. The
+frozen mixed predictor missed all 299 overlapping climb windows across
+the 20 offsets. These results describe the same four flights throughout.
+
+| One-second prediction | Correct | Accuracy |
+| --- | ---: | ---: |
+| Keep the current direction | 230/448 | 51.34% |
+| Previous adaptive readout | 241/448 | 53.79% |
+| Frozen mixed experts | 248/448 | 55.36% |
+| Smaller updates alone | 248/448 | 55.36% |
+| Smaller updates and calibration | 249/448 | 55.58% |
+| Expanded history experiment | 253/448 | 56.47% |
+
+The live run used zero history gain for recordings and 0.75 for simulation.
+It scored 196/230 on steady motion and 53/218 on changes, with zero climb
+predictions. The expanded run trained on 864 simulated flights and used
+192 fresh flights starting at seed 451700001 for evaluation. It improved
+simulation from 19,870 to 20,667 correct in 22,848 steps (90.45%). It
+missed all 15 climbs and 15 descents in the recordings. It remains a
+research candidate. Neither run qualified for the full test.
+
+| Diagnostic network | Accuracy | Keep direction |
+| --- | ---: | ---: |
+| 1 second ahead | 48.59% | 51.34% |
+| 500 ms ahead | 66.59% | 64.73% |
+| 250 ms ahead | 81.18% | 80.13% |
+| 100 ms ahead | 92.93% | 91.52% |
+
+At one second, the same diagnostic network averaged 44.00% using two
+training flights and 48.59% using five. A linear classifier scored 53.35%.
+The five-flight network reached 75.33% on training windows. These gaps
+suggest limited generalization. The shorter horizons cannot satisfy the
+one-second gate. A new test needs independent recordings with more
+changes in direction and synchronized sensor measurements before onset.
+
+### Optional language, speech and panorama evaluation
+
+Train a spectrogram branch using the same command space. Development
+speakers must be separate and both clean and noisy unknown rejection must
+reach 90%. The lexical branch fits only training wordings and additional
+authored vocabulary. The panorama branch compares visible seams at three
+scales. All original directions, ties and rejected commands still count.
+
+```sh
+python -m scripts.world_audio "$root" "$audio" --epochs 44
+python -m scripts.evaluate_refinements "$root" "$frames" "$initial" \
+  "$audio/audio.pt" "$data/paired-views.json"
+python -m scripts.live_world "$root" "$run" --core "$parent" \
+  --initial "$initial" --refine "$audio/audio.pt" --frames "$frames" \
+  --motion "$stream/updates.jsonl" --port 7483
+```
+
+Use an unrefined adapter checkpoint without FP32 updates for `$initial`.
+The paired evaluator compares cached Q8 representations before live
+training. It also checks 45 additional wordings plus different noise on
+the same speakers and cities. The latter are repeat measurements.
+A refined checkpoint already includes the new branches. Omit `--refine`
+when resuming it. The dashboard separates successful command recognition
+from parcel selection conditional on recognition and shows panorama scores
+for sides, upward views and downward views.
+
 ### Verification and recovery
 
 `state.json` exposes the last snapshot. `updates.jsonl` logs per-batch

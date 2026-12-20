@@ -32,6 +32,8 @@ from .world_adapter import (
 )
 from .world_batches import Inputs, remember, validation
 from .world_core import CoreTrainer
+from .world_audio import AcousticEncoder, load_patch
+from .world_intent import WIDTH, fit as fit_intent
 from .world_spatial import load as load_spatial
 
 GUARDS = (
@@ -99,6 +101,7 @@ class Motion:
         self.rows: dict[str, FlightStats] = {
             k: FlightStats(score=[0, 0], base=[0, 0], helped=0, hurt=0, updates=0, delta=0.0) for k in MOTION
         }
+        self.directions: dict[str, dict[str, list[int]]] = {k: {} for k in MOTION}
         self.windows: dict[str, deque[int]] = {k: deque(maxlen=120) for k in MOTION}
         self.original: dict[str, deque[int]] = {k: deque(maxlen=120) for k in MOTION}
         self.cumulative: dict[str, deque[float]] = {k: deque(maxlen=100) for k in MOTION}
@@ -130,6 +133,9 @@ class Motion:
                     raise ValueError("Unrecognized motion source")
                 ok = int(event["predicted"] == event["actual"])
                 base = int(event["baseline"] == event["actual"])
+                entry = self.directions[key].setdefault(event["actual"], [0, 0])
+                entry[0] += ok
+                entry[1] += 1
                 r = self.rows[key]
                 r["score"][0] += ok
                 r["score"][1] += 1
@@ -148,6 +154,7 @@ class Motion:
         return {
             k: dict(
                 **r,
+                directions={name: list(count) for name, count in self.directions[k].items()},
                 window=[sum(self.windows[k]), len(self.windows[k])],
                 history=list(self.history[k]),
                 originalWindow=[sum(self.original[k]), len(self.original[k])],
@@ -182,7 +189,9 @@ def capacity(core: dict, model: torch.nn.Module) -> dict:
     )
 
 
-def initialize(inputs: Inputs, initial: Path | None, spatial: Path | None) -> tuple[Online, dict]:
+def initialize(
+    inputs: Inputs, initial: Path | None, spatial: Path | None, refine: Path | None = None
+) -> tuple[Online, dict]:
     model = WorldAdapter(inputs)
     context = load_spatial(model.camera, spatial) if spatial else None
     source = {}
@@ -216,11 +225,24 @@ def initialize(inputs: Inputs, initial: Path | None, spatial: Path | None) -> tu
                 **{k: v for k, v in state.items() if not k.startswith("camera.")},
                 **{"camera." + k: v for k, v in model.camera.state_dict().items()},
             }
+        if "semantic.words.weight" in state:
+            if refine is not None:
+                raise ValueError("Refinements already attached to this checkpoint")
+            inputs.refine = True
+            model.semantic.words = torch.nn.Linear(WIDTH, 3, bias=False)
+            model.semantic.acoustic = AcousticEncoder()
         model.load_state_dict(state)
         online.digest = fingerprint(model)
         online.camera_anchor = (
             [p.detach().clone() for p in model.camera.parameters()] if context is not None else []
         )
+    if refine is not None:
+        model.semantic.acoustic = load_patch(refine, inputs.text["manifest"])
+        model.semantic.words = fit_intent()
+        inputs.refine = True
+    if inputs.refine:
+        model.multiscale = True
+        online.reset_optimizer()
     return online, source
 
 
@@ -299,7 +321,7 @@ def run(args: argparse.Namespace, monitor: Monitor, stop: threading.Event) -> No
     torch.manual_seed(834)
     torch.set_num_threads(2)
     inputs = Inputs(args.root, args.frames)
-    online, monitor.source = initialize(inputs, args.initial, args.spatial)
+    online, monitor.source = initialize(inputs, args.initial, args.spatial, args.refine)
     monitor.capacity = capacity(inputs.core, online.model)
     prior_steps = monitor.source.get("coreStep", 0)
     if prior_steps and not args.core:
@@ -419,6 +441,9 @@ if __name__ == "__main__":
     parser.add_argument("--frames", type=Path, required=True)
     parser.add_argument("--motion", type=Path, required=True)
     parser.add_argument("--initial", type=Path, help="Warm start from an isolated local checkpoint")
+    parser.add_argument(
+        "--refine", type=Path, help="Attach a local audio patch, vocabulary and multiscale panorama scoring"
+    )
     parser.add_argument("--spatial", type=Path, help="Attach a qualified camera context module")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(

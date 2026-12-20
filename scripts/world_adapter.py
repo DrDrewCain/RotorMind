@@ -15,6 +15,7 @@ from torch.nn import functional as F
 from src.speech.command_encoder import AudioInput, TEMPERATURE, THRESHOLD, prototypes
 from .match_detail import classifier
 from .world_core import CoreTrainer
+from .world_audio import AcousticEncoder, combine_audio
 from .world_batches import Batch, Inputs
 
 GOAL = 0.90
@@ -102,6 +103,8 @@ class Semantic(nn.Module):
 
     def __init__(self, inputs: Inputs):
         super().__init__()
+        self.words: nn.Linear | None = None
+        self.acoustic: AcousticEncoder | None = None
         self.sound = AudioInput()
         self.sound.load_state_dict(
             torch.load(inputs.root / "audio1/input.pt", map_location="cpu", weights_only=True)
@@ -125,10 +128,17 @@ class Semantic(nn.Module):
             x = F.normalize(b["text"] - self.centre, dim=1)
             labels = torch.stack((F.normalize(self.charge, dim=0), keys[4], keys[3]))
             result["language"] = 16 * F.normalize(x + self.language(x), dim=1) @ labels.T
+            if self.words is not None:
+                # Bound the embedding contribution so a single very confident
+                # training phrase cannot dominate the lexical evidence.
+                result["language"] = 2 * torch.tanh(result["language"] / 6) + 8 * self.words(b["lexicon"])
         if "marker" in b:
             result["marker"] = self.visual(2 * b["marker"] - 1)
         if "speech" in b:
             query, _ = self.sound(b["speech"])
+            if self.acoustic is not None:
+                detail, _ = self.acoustic(b["speech"])
+                query = combine_audio(query, detail, keys)
             result["speech"] = TEMPERATURE * query @ keys.T
             if "memory" in b:
                 # Store the visual embeddings by observation slot, with no parcel IDs.
@@ -141,6 +151,8 @@ class Semantic(nn.Module):
 
 
 class WorldAdapter(nn.Module):
+    multiscale = False
+
     def __init__(self, inputs: Inputs):
         super().__init__()
         self.camera = Camera(Path(__file__).resolve().parents[1] / "checkpoints/camera-11/camera.npz")
@@ -158,7 +170,11 @@ class WorldAdapter(nn.Module):
         if "camera" in b:
             out["camera"] = self.camera(b["camera"])
         if "panorama" in b:
-            out["panorama"] = self.panorama(b["panorama"]).squeeze(-1).reshape(-1, 64)
+            views = b["panorama"]
+            logits = self.panorama(views[..., :35]).squeeze(-1)
+            if self.multiscale:
+                logits = logits - 50 * views[..., 35]
+            out["panorama"] = logits.reshape(-1, 64)
         if "bids" in b:
             out["assignment"] = (-8 * (b["bids"] @ self.assignment)).masked_fill(~b["feasible"], -1e6)
             out["estimates"] = b["quote"] * (1 + (b["facts"] @ self.calibration.T).clamp(-0.4, 0.4))
@@ -195,7 +211,13 @@ def feedback(out: dict[str, Tensor], b: Batch) -> tuple[Counts, dict[str, Tensor
         target = torch.arange(len(bank)) % 64
         correct = bank.gather(1, target[:, None])
         # Count ties as misses, including indistinguishable sky.
-        record("panorama", (bank >= correct).sum(1) == 1)
+        unique = (bank >= correct).sum(1) == 1
+        record("panorama", unique)
+        if len(bank) % 384 == 0:
+            faces = unique.reshape(-1, 6, 64)
+            record("panorama_sides", faces[:, :4])
+            record("panorama_up", faces[:, 4])
+            record("panorama_down", faces[:, 5])
         losses["panorama"] = F.cross_entropy(bank, target)
     if "speech" in out:
         prob, predicted = out["speech"].softmax(1).max(1)
@@ -213,7 +235,10 @@ def feedback(out: dict[str, Tensor], b: Batch) -> tuple[Counts, dict[str, Tensor
                 answer = (slots[request] == (target[request] - 5)[:, None]).long().argmax(1)
                 scores = out["action"][request]
                 # An ignored request is still a miss. Only valid parcel commands are eligible.
-                record("action", (scores.argmax(1) == answer) & (accepted[request] == target[request]))
+                spoken = accepted[request] == target[request]
+                record("action", (scores.argmax(1) == answer) & spoken)
+                record("action_heard", spoken)
+                record("action_slot", (scores.argmax(1) == answer)[spoken])
                 losses["action"] = F.cross_entropy(scores, answer)
     if "assignment" in out:
         classify("assignment", b["choice"])
@@ -232,6 +257,11 @@ class Online:
         model.camera.spatial = spatial
         self.model = model.eval()
         self.camera_anchor = [p.detach().clone() for p in model.camera.parameters()] if spatial else []
+        self.revision = 0
+        self.reset_optimizer()
+
+    def reset_optimizer(self) -> None:
+        model = self.model.eval()
         sem = model.semantic
         self.optim = torch.optim.AdamW(
             [
@@ -246,7 +276,10 @@ class Online:
             ],
             weight_decay=0.0001,
         )
-        self.revision = 0
+        if sem.words is not None:
+            self.optim.add_param_group(dict(params=sem.words.parameters(), lr=0.0001))
+        if sem.acoustic is not None:
+            self.optim.add_param_group(dict(params=sem.acoustic.parameters(), lr=0.00001))
         self.digest = fingerprint(model)
 
     @torch.no_grad()

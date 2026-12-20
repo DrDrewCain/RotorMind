@@ -20,7 +20,8 @@ from src.speech.audio import from_pcm
 from src.speech.command_encoder import sample_frames, spectrum
 from .flight_orders import facts
 from .match_detail import read_pair, rim_features
-from .panorama_match import backbone, features
+from .panorama_match import backbone, features, edges
+from .world_intent import vectorize
 from .train_audio_input import mixed
 from .train_camera import validate_split
 from .world_inputs import TRAIN, REGRESSION, CHALLENGE
@@ -90,7 +91,20 @@ def markers(templates: Tensor, n: int, gen: torch.Generator) -> Batch:
     return dict(marker=cells[: 6 * n], slots=slots, integrity=ok)
 
 
+def multiscale(rgb: Tensor, face: int) -> Tensor:
+    """Compare bordering pixels at three scales, independently for every query."""
+    query, bank = edges(rgb.float(), face)
+    costs = []
+    for width in (2, 4, 8):
+        a, b = (t.reshape(64, 4, -1, width, 3).mean(3) for t in (query, bank))
+        costs.append(((a[:, None] - b[None]) / 6).square().log1p().mean((2, 3, 4)))
+    return torch.stack(costs).mean(0)
+
+
 class Inputs:
+    refine = False
+    lexicon: Tensor | None = None
+
     def __init__(self, root: Path, frames: Path):
         self.root, self.frames = root, frames
         self.text = torch.load(root / "world-language.pt", map_location="cpu", weights_only=True)
@@ -130,9 +144,16 @@ class Inputs:
 
     def language(self, split: int) -> Batch:
         take = self.text["split"] == split
-        return dict(
+        batch = dict(
             text=self.text["states"][take], intent=self.text["target"][take], word_index=torch.where(take)[0]
         )
+        if self.refine:
+            if self.lexicon is None:
+                self.lexicon = vectorize(
+                    [s for groups in (TRAIN, REGRESSION, CHALLENGE) for group in groups for s in group]
+                )
+            batch["lexicon"] = self.lexicon[take]
+        return batch
 
     def camera(self, ids: list[int], rng: np.random.Generator, *, augment: bool = False) -> Batch:
         inputs, targets = [], []
@@ -197,6 +218,9 @@ class Inputs:
             path.write_bytes(((tiles + 32) // 64).byte().numpy().tobytes())
             low = features(self.encoder, self.predictor, path)
         detail = torch.stack([rim_features(rgb, k) for k in range(6)])
+        if self.refine:
+            cost = torch.stack([multiscale(rgb, k) for k in range(6)])
+            return torch.cat([low, detail, cost[..., None]], -1)
         return torch.cat([low, detail], -1)
 
     def training(self, step: int, seed: int) -> tuple[Batch, dict]:
