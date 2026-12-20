@@ -49,19 +49,19 @@ export function countingTimer(looks,asked=looks){
  * @typedef {{seed:number,start?:number[],kind?:string,label?:string,city?:{slug?:string,area?:number,scale?:number}}} Site
  * @typedef {{record:(event:unknown)=>void,enrol:(vehicle:{id:string,kind:string})=>{accepted:boolean,reason?:string}}} Ledger
  * @typedef {{T:object,site:Site,assets:Map<string,unknown>,parent:object,host:{clientWidth:number,clientHeight:number},camera:object,view?:object,
- *   drones?:number,charge?:{drones:number[]|null}|null,start:number,weather?:unknown,looks?:number,asked?:number,
+ *   drones?:number,charge?:{drones:number[]|null}|null,start:number,weather?:unknown,air?:()=>unknown,looks?:number,asked?:number,
  *   record?:(event:unknown)=>void,report?:(status:unknown)=>void,ledger?:Ledger|null,eyes?:(()=>Frame|null)|null,hidden?:()=>boolean,yaw?:number}} WorldOptions
  */
 
 /** @param {WorldOptions} options */
-export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,charge=null,start,weather=null,looks=PLANNER.looks,asked=PLANNER.asked,
+export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,charge=null,start,weather=null,air=()=>null,looks=PLANNER.looks,asked=PLANNER.asked,
   record=()=>{},report=()=>{},ledger=null,eyes=null,hidden=()=>false,yaw=site.start?.[2]??0}){
   if(!Number.isFinite(start))throw Error("a world needs its starting time");
   const planner=countingTimer(looks,asked);
   let askedAt=-1,askedHeard=false;
   function urge(){planner.press(true);askedAt=count;askedHeard=false;}
   const core=droneCore({site,random:LW.rng(LW.hash(site.seed,"parcels")),count:drones,yaw,record,report,levels:charge?.drones??undefined,ledger,
-    timer:planner.timer,sliceMs:planner.sliceMs,urge});
+    air,timer:planner.timer,sliceMs:planner.sliceMs,urge});
   /** @type {{poses:{x:number,z:number}[]}|null} */
   let machinesOnGround=null;
   const hiddenFrom=site.city?LIFE_HIDDEN_M*(site.city.scale??1):0;

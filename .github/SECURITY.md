@@ -6,12 +6,12 @@ Currently supported versions for security updates:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
+| v1 development branch | :white_check_mark: |
 | < 1.0   | :x:                |
 
 ## Reporting a Vulnerability
 
-We take the security of MiniMacLLM seriously. If you discover a security vulnerability, please follow these steps:
+We take the security of RotorMind seriously. If you discover a security vulnerability, please follow these steps:
 
 ### 1. **Do NOT** Create a Public Issue
 
@@ -21,7 +21,7 @@ Security vulnerabilities should not be reported through public GitHub issues.
 
 Please report security vulnerabilities by emailing:
 - **Email**: hello@voxmatch.org
-- **Subject**: [SECURITY] MiniMacLLM Vulnerability Report
+- **Subject**: [SECURITY] RotorMind Vulnerability Report
 
 ### 3. Include in Your Report
 
@@ -173,7 +173,7 @@ When we receive a security report, we will:
 
 ## Credits
 
-We appreciate the security research community and will acknowledge reporters who help us keep MiniMacLLM secure.
+We appreciate the security research community and will acknowledge reporters who help us keep RotorMind secure.
 
 ## Contact
 

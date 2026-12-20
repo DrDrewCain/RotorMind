@@ -1,6 +1,6 @@
 import {airspace,packagesFor,parcels,labelCells,readLabel,createFleet,formation} from "./flight.js";
 import {createEnergy} from "./energy.js";
-import {createOrderStream,createStandardStream} from "./delivery.js";
+import {orderStreams} from "./demand.js";
 export {valley,expedition,regions,worldRequest,vehicleCommand} from "./flight.js";
 export {placeChargers} from "./energy.js";
 export {placeName} from "./dispatch.js";
@@ -150,7 +150,7 @@ function bayState(holder,drones){
   return drones[holder]==="charged"?"full":"charging";
 }
 
-export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,report,levels,ledger,timer,sliceMs,urge}){
+export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,report,levels,ledger,timer,sliceMs,urge,air=()=>null}){
   const packages=packagesFor(site,random);
   const space=airspace(site,packages);
   const homes=formation(space,space.home,count);
@@ -158,12 +158,12 @@ export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,rep
   const before=poses.map(p=>({x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
   const settle=()=>poses.forEach((p,i)=>Object.assign(before[i],{x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
   const energy=createEnergy(space,count,{levels});
-  const fleet=createFleet(space,poses,record,report,{energy,ledger,timer,sliceMs});
-  const seed=Number.isFinite(site.seed)?site.seed:1;
-  const stream=createOrderStream(site,{seed}),standard=createStandardStream(site,{seed});
+  const fleet=createFleet(space,poses,record,report,{energy,air,ledger,timer,sliceMs});
+  const {express:stream,standard}=orderStreams(site);
   function step(dt){
     settle();
     fleet.tick(dt);
+    if(fleet.stopped){stream.wait(dt);standard.wait(dt);return;}
     const placed=stream.next(fleet.clock,fleet.openDeliveries);
     if(placed)fleet.deliver(placed);
     const slower=standard.next(fleet.clock,fleet.standardRoom,order=>fleet.ableFor(order));
@@ -181,10 +181,10 @@ export function drawnPose(from,to,alpha,out,reach=Infinity){
   return Object.assign(out,{x:from.x+(to.x-from.x)*alpha,y:(from.y??0)+((to.y??0)-(from.y??0))*alpha,z:from.z+(to.z-from.z)*alpha,yaw:from.yaw+turn*alpha});
 }
 
-export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey",core=null}) {
+export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey",core=null,air=()=>null}) {
   let handle=null;
   const ledger={record:event=>handle?.ledger?.record(event),enrol:vehicle=>handle?.ledger?.enrol(vehicle)};
-  const own=core??droneCore({site,random,count,yaw:pose.yaw,record,report,ledger});
+  const own=core??droneCore({site,random,count,yaw:pose.yaw,record,report,ledger,air});
   const {packages,space,homes,poses,before,energy,fleet}=own;
   const reach=DRAWN_JUMP_M*(site.scale??1);
   const asked=command=>(...args)=>own.ask(()=>command(...args));
@@ -295,12 +295,15 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
   handle={
     body,ring,inventory,space,tick,draw,drawn,core:own,reset,dispose,camera,poses,
     send:asked(fleet.send),go:asked(fleet.errand),sendTo:asked(fleet.sendTo),stop:fleet.stop,status:fleet.status,observe:fleet.observe,read:readLabel,follow:fleet.follow,
+    get flightIntent(){return fleet.flightIntent;},
+    get watchSeconds(){return fleet.watchSeconds;},
+    get clock(){return fleet.clock;},get velocities(){return fleet.velocities;},charge:i=>energy.charge(i),
     get focus(){return fleet.focus;},get targets(){return fleet.targets;},
-    get held(){return fleet.held;},get resumable(){return fleet.resumable;},
+    get stopped(){return fleet.stopped;},
     get scanning(){return fleet.scanning;},get cameraIndex(){return fleet.cameraIndex;},
     get energy(){return energy.snapshot(poses);},describeCharger,
     get errands(){return fleet.errands;},
-    deliver:asked(fleet.deliver),get dropped(){return fleet.dropped;},get vehicles(){return fleet.vehicles;},join:fleet.join,onTrip:fleet.onTrip
+    deliver:asked(fleet.deliver),get dropped(){return fleet.dropped;},get vehicles(){return fleet.vehicles;},join:fleet.join,onTrip:fleet.onTrip,get tripFailures(){return fleet.tripFailures;}
   };
   return handle;
 }

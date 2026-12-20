@@ -1,14 +1,33 @@
-# Architecture
+# RotorMind v1 architecture
 
-## Overview
+## Inference in the simulator
 
-MiniMacLLM is a brain-inspired continual learning language model that combines modern transformer architecture with neurobiologically-realistic learning mechanisms. Unlike traditional AI, the system decides its own learning dynamics from mathematical principles—no human presets.
+The planner computes feasible routes and dispatches each job. The local Q8
+worker encodes facts known at assignment. Each transformer layer sends
+each token to one expert. Edge mode reuses the largest layer's seven slots.
+An 896-value final state describes the assignment. The browser's optional
+[panorama input](panorama.md) contributes six 16-value views.
 
-## System Architecture
+Matched regressions compare route estimates with and without the visual
+input. Each eligible outcome is scored before it can teach the next trip.
+The [motion readout](flight-evaluation.md) also predicts displacement and
+motion class from current telemetry. None of these predictors sends flight
+commands to physical devices.
+
+The [optional audio encoder](edge-voice.md) compares a short recording with
+command states in the shared representation. The user confirms the resulting
+draft. A [task adapter](fine-tuning.md) can learn a separate classification
+task from local examples without changing the underlying checkpoint.
+
+## Earlier text experiments
+
+The diagram and components below document the original text architecture.
+They describe historical experiments. The browser worker and the simulator
+use the inference path above.
 
 ```text
 ┌─────────────────────────────────────────────────────────┐
-│              MiniMacLLM Brain System                    │
+│              Dense text experiments                     │
 ├─────────────────────────────────────────────────────────┤
 │                                                         │
 │  ┌────────────────────────────────────────────────┐    │

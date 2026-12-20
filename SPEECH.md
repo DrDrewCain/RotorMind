@@ -1,4 +1,11 @@
-# MiniMac's ears and spoken reply
+# RotorMind v1 speech
+
+For the simulator's tap-to-speak commands, microphone switch and current
+training procedure, see [Voice commands on the device](docs/edge-voice.md).
+The text below documents earlier experiments in speech transcription and
+spoken replies.
+
+## Earlier speech experiments
 
 MiniMac hears through its own small audio encoder ("the ears"). The ears turn
 16 kHz speech into scores over MiniMac's existing 8,000-token vocabulary. The
