@@ -6,7 +6,6 @@ MiniMac is a language model so far. It has had only 24 training steps since it w
 
 The simulator is a simulation only, and unarmed: the machines deliver, survey and find things.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ## Status
 
@@ -447,7 +446,7 @@ Direction of current work, not implemented:
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+[RotorMind license](LICENSE). Commercial AI use requires separate written permission.
 
 ## Contact
 

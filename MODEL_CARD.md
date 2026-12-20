@@ -11,7 +11,7 @@
 - **Architecture**: Modern LLM (GQA, RoPE, SwiGLU, RMSNorm)
 - **Primary Feature**: Continual learning without catastrophic forgetting
 - **Training Data**: WikiText-2 (Wikipedia articles)
-- **License**: MIT
+- [RotorMind license](LICENSE)
 
 ---
 
@@ -261,7 +261,7 @@ checkpoint = {
 
 ## License
 
-MIT License - See [LICENSE](LICENSE) file
+[RotorMind license](LICENSE). Commercial AI use requires separate written permission.
 
 ---
 
