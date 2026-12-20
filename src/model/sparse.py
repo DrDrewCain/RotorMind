@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Iterator, Mapping
 import copy
 from dataclasses import dataclass, field
@@ -23,15 +24,23 @@ class GrowthConfig(Protocol):
 
 class GrowableModel(Protocol):
     @property
-    def config(self) -> GrowthConfig: ...
+    @abstractmethod
+    def config(self) -> GrowthConfig:
+        raise NotImplementedError
 
     @property
-    def layers(self) -> nn.ModuleList: ...
+    @abstractmethod
+    def layers(self) -> nn.ModuleList:
+        raise NotImplementedError
 
     @property
-    def training(self) -> bool: ...
+    @abstractmethod
+    def training(self) -> bool:
+        raise NotImplementedError
 
-    def parameters(self, recurse: bool = True) -> Iterator[nn.Parameter]: ...
+    @abstractmethod
+    def parameters(self, recurse: bool = True) -> Iterator[nn.Parameter]:
+        raise NotImplementedError
 
 
 class RoutedSwiGLU(nn.Module):

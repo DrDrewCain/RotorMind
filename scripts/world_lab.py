@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import suppress
 import gzip
 import importlib
 import importlib.util
@@ -829,10 +830,8 @@ def main() -> None:
         return
     with serve(lab, args.port) as server:
         print(f"RotorMind v1 simulator at http://127.0.0.1:{server.server_port}/", flush=True)
-        try:
+        with suppress(KeyboardInterrupt):
             server.serve_forever()
-        except KeyboardInterrupt:
-            pass
 
 
 if __name__ == "__main__":

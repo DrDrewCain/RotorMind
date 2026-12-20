@@ -16,7 +16,7 @@ def main() -> None:
         if any(job.returncode for job in jobs):
             raise SystemExit("Could not start both services. Check that ports 7449 and 7450 are free.")
     except KeyboardInterrupt:
-        pass
+        return
     finally:
         for job in jobs:
             if job.poll() is None:

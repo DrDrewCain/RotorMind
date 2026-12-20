@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import suppress
 import json
 import re
 import threading
@@ -14,12 +15,11 @@ from urllib.parse import urlsplit
 
 from scripts.live_sensors import LocalHandler
 from scripts.robot_data import ROOT
-from scripts.sensor_audit import restore
+from scripts.sensor_audit import load_model as load_model
 from scripts.verify_world import check_world
 from src.continual.robot_world import TICK, World
 from src.continual.robot_vision import FRAME_BYTES, detect
 from src.continual.robot_scenarios import SCENARIOS
-from src.continual.sensor_stream import SensorModel
 
 PAGE = Path(__file__).with_name("robot_lab.html")
 THREE_HASH = "f7cee3c7533449a1505cc12cb5128b89e3d4fd3d7ea62b05f9f5464a217472ee"
@@ -99,13 +99,6 @@ class Library:
         return data
 
 
-def load_model(path: Path) -> SensorModel:
-    data = json.loads(path.read_bytes())
-    if "active" in data:
-        return restore(data).active
-    return SensorModel.restore(data)
-
-
 class Room:
     def __init__(self, world: World):
         self.world = world
@@ -177,7 +170,7 @@ def handler(room: Room, three: bytes, library: Library | None = None) -> type[Lo
             try:
                 self.wfile.write(data)
             except (BrokenPipeError, ConnectionResetError):
-                pass
+                self.close_connection = True
 
         def do_GET(self) -> None:
             if not self.allowed():
@@ -261,10 +254,8 @@ def main() -> None:
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler(room, three, Library(args.models))) as server:
         threading.Thread(target=room.drive, daemon=True).start()
         print(f"Robot world at http://127.0.0.1:{server.server_port}/", flush=True)
-        try:
+        with suppress(KeyboardInterrupt):
             server.serve_forever()
-        except KeyboardInterrupt:
-            pass
 
 
 if __name__ == "__main__":
