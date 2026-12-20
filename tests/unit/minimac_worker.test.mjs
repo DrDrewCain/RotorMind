@@ -79,3 +79,72 @@ test("edge slots preserve top-one routes and embeddings on overlapping requests"
   console.log(JSON.stringify({defaultWasmBytes:reference.allocated,edgeWasmBytes:capped.allocated,
     peakLayerExperts:capped.experts().loaded,edgeTwoPassMs:performance.now()-started}));
 });
+
+test("capacity follows the actual number of experts and counts router work",async()=>{
+  const {capacity}=await import("../../scripts/minimac_web.js");
+  const layout=[...Array(5).fill(7),...Array(11).fill(6)];
+  assert.deepEqual(capacity(layout),{total:1009661184,active:190788864,experts:101});
+  layout[0]++;
+  assert.deepEqual(capacity(layout),{total:1019295872,active:190789760,experts:102});
+  assert.throws(()=>capacity([1]),/counts/);
+  for(const invalid of [0,-1,1.5,true,Number.MAX_SAFE_INTEGER]){
+    assert.throws(()=>capacity([invalid,...layout.slice(1)]),/Invalid/);
+  }
+});
+
+test("edge streams more than seven routes with a 1,040-expert layout and recovers from a bad shard",{skip:!hasNet},async()=>{
+  const {capacity,loadMiniMac,width}=await import("../../scripts/minimac_web.js");
+  const {createHash}=await import("node:crypto");
+  const hash=data=>createHash("sha256").update(data).digest("hex");
+  const original=name=>readFile(new URL(name,root));
+  const meta=JSON.parse(await original("manifest.json"));
+  // Only the layout grows in this fixture. Extra slots reuse real Q8 weights.
+  const counts=meta.experts.slice(),layers=new Map(),aliases=new Map();
+  meta.experts=Array(16).fill(65);
+  meta.parameters=capacity(meta.experts).total;
+  assert.equal(meta.parameters,10056633216);
+  for(const [i,n] of counts.entries()){
+    const name="layer-"+i+".bin",old=await original(name);
+    const end=(2+n)*width*4,extra=Buffer.alloc((65-n)*width*4);
+    extra.fill(old.subarray(2*width*4,3*width*4));
+    const layer=Buffer.concat([old.subarray(0,end),extra,old.subarray(end)]);
+    if(i===0){
+      // An identity router with no attention residual forces the first batch
+      // across a scratch-slot boundary, regardless of the trained router.
+      layer.fill(0);
+      for(let j=0;j<width;j++)layer.writeFloatLE(1,4*(width+j));
+      for(let j=0;j<65;j++)layer.writeFloatLE(1,4*((2+j)*width+j));
+    }
+    layers.set(name,layer);
+    meta.files[name]=hash(layer);
+    for(let j=n;j<65;j++){
+      const shard="expert-"+i+"-"+j+".bin",donor="expert-"+i+"-"+(j%n)+".bin";
+      aliases.set(shard,donor);
+      meta.files[shard]=meta.files[donor];
+    }
+  }
+  const manifest=Buffer.from(JSON.stringify(meta)),pin=hash(manifest);
+  let corrupt=true;
+  const read=async name=>{
+    const bytes=name==="manifest.json"?manifest:layers.get(name)??await original(aliases.get(name)??name);
+    const data=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length);
+    if(corrupt&&name==="expert-0-64.bin")new Uint8Array(data)[0]^=1;
+    return data;
+  };
+  const limit=150_000_000;
+  await assert.rejects(loadMiniMac(read),/manifest mismatch/);
+  await assert.rejects(loadMiniMac(read,undefined,{pin,limit}),/no room/);
+  const model=await loadMiniMac(read,undefined,{pin,edge:true,limit});
+  const ids=[0,1,2,3,4,5,6,7,64];
+  const batch=ids.map(id=>{const x=new Float32Array(width);x[id]=1;return [x];});
+  await assert.rejects(model.forward(batch),/shard mismatch expert-0-64/);
+  corrupt=false;
+  const {routes,hidden}=await model.forward(batch);
+  assert.deepEqual(routes.map(seq=>seq[0][0]),ids);
+  assert.deepEqual(model.experts(),{total:1040,loaded:7});
+  const tail=await model.forward(batch.slice(7));
+  assert.deepEqual(tail.hidden,hidden.slice(7));
+  assert.deepEqual(tail.routes,routes.slice(7));
+  assert.ok(model.allocated<limit);
+  console.log(JSON.stringify({layoutOnly:true,expertSlots:1040,wasmBytes:model.allocated,firstLayerRoutes:ids.length}));
+});

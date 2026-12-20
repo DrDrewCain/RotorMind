@@ -12,8 +12,8 @@ also fine-tune a classification task on your own machine.
 
 [Start the simulator](docs/getting-started.md) ·
 [Model card](MODEL_CARD.md) ·
-[Fine-tuning](docs/fine-tuning.md) ·
-[Voice controls](docs/edge-voice.md) ·
+[Fine-tuning](docs/guides/fine-tuning.md) ·
+[Voice controls](docs/guides/edge-voice.md) ·
 [Documentation](docs/README.md)
 
 ## Status
@@ -28,13 +28,13 @@ also fine-tune a classification task on your own machine.
   training steps after growth. The simulator uses its representations
   alongside route information and optional panoramic features. It scores
   forecasts before learning from completed orders. See
-  [live learning](docs/live-learning.md) and [panorama](docs/panorama.md).
+  [live learning](docs/guides/live-learning.md) and [panorama](docs/evaluation/panorama.md).
 - A separate telemetry readout predicts motion one second ahead.
-  [Flight evaluation](docs/flight-evaluation.md) distinguishes these
+  [Flight evaluation](docs/evaluation/flight-evaluation.md) distinguishes these
   forecasts from the controller's success at delivering orders.
 - Voice commands start **off**. Enable them in Diagnostics, tap the mic,
   then review the draft before sending. A device mute cancels recording.
-  The [device guide](docs/edge-voice.md) describes the local switch and
+  The [device guide](docs/guides/edge-voice.md) describes the local switch and
   the optional host policy.
 - This is a simulator. Dispatch by the learned model, reliable operation
   on physical hardware and real-world speaker isolation remain open work.
@@ -60,7 +60,7 @@ python -m scripts.world_lab --port <port>
 
 Then open `http://127.0.0.1:<port>/`. The server listens on the loopback address only. Add `--no-live-weather` to stop it asking Open-Meteo at all. The base server needs Python 3 and NumPy. The page needs a browser with WebGL.
 
-With the optional [panoramic encoder](docs/panorama.md) installed, open Diagnostics to compare predicted trip durations with and without camera features. Both readouts learn corrections to the original route estimate after each eligible delivery. Use `--no-panorama` to run the core alone.
+With the optional [panoramic encoder](docs/evaluation/panorama.md) installed, open Diagnostics to compare predicted trip durations with and without camera features. Both readouts learn corrections to the original route estimate after each eligible delivery. Use `--no-panorama` to run the core alone.
 
 Add `--thoughts <directory>` to keep RotorMind's decision records in one file per day, `<directory>/YYYY-MM-DD.jsonl`. Without it the server keeps none. `python -m scripts.thought_store <directory>` prints each decision with its outcome and counts open, repeated and unreadable lines.
 
@@ -109,7 +109,7 @@ The record marks `reload_match` and `eligible` as false. The reloaded model's lo
 
 `scripts/grow_minimac.py` is a second, separate route: it widens a dense model to twice the width with its outputs preserved. Its record, `checkpoints/minimac-12/growth.json`, shows a model of 1,001,629,440 parameters.
 
-The current [camera experiment](docs/panorama.md) predicts a missing
+The current [camera experiment](docs/evaluation/panorama.md) predicts a missing
 view in latent space. Learning an action-conditioned model of entire trips
 and using it to choose among feasible bids are still research goals.
 
@@ -361,7 +361,7 @@ That experiment ran on the dense 190.7M parent, on a simulated two-axis mover. I
 
 ## Continual learning and brain-inspired modules
 
-This is the project's original code. The measured result is the real-time learning above, which used a different, local-update path (`src/continual/online_world.py`). The separate LoRA, EWC and replay trainer (`ContinualLearner`) adapts a model to new text with low-rank adapters, an experience buffer and an EWC penalty. Forgetting has not been measured for it: the integration tests check that it runs, that the EWC loss is reported and that the replay buffer keeps its items, and `docs/continual_learning_demo.md` lists measuring forgetting as a next step. It has no baseline comparison here, so no result is claimed for the modules below either. The RotorMind runs do not use any of it. `ContinualLearningConfig` turns most of it on by default.
+This is the project's original code. The measured result is the real-time learning above, which used a different, local-update path (`src/continual/online_world.py`). The separate LoRA, EWC and replay trainer (`ContinualLearner`) adapts a model to new text with low-rank adapters, an experience buffer and an EWC penalty. Forgetting has not been measured for it: the integration tests check that it runs, that the EWC loss is reported and that the replay buffer keeps its items. It has no baseline comparison here, so no result is claimed for the modules below either. The RotorMind runs do not use any of it. `ContinualLearningConfig` turns most of it on by default.
 
 One adapter per domain: each `ContinualLearner` wraps the base model in one named LoRA adapter (`adapter_name`, set with `--adapter_name` in `scripts/continual_learn.py`) and trains only that adapter, with the base weights frozen. A second domain is a second run with a different adapter name over the same base. Each adapter is saved on its own as `adapter.pt`. The `domain` label passed to `learn_from_text` tags replay items. `MultiAdapterLoRAModel` in `src/lora/lora_model.py` can hold several adapters on one base and switch between them, and it is used in `tests/unit/test_lora.py` but not by `ContinualLearner`. For `configs/medium.yaml` at the default rank of 16, applied to the query, key, value and output projections and the three feed-forward matrices, one adapter has 4,882,432 trainable parameters (counted by building the model on the meta device), against 190,698,368 in the base.
 

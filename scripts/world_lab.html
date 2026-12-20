@@ -2215,8 +2215,10 @@ if(modelChoice.on&&droneModule&&!startGround&&document.documentElement.dataset.f
   }).catch(forecastError);
 }
 if(modelChoice.on&&droneModule&&!startGround)Promise.all([import("/fleet_inference.js"),import("/live_model.js")]).then(([m,l])=>{
-  const edge=params.get("edge")==="1";
-  fleetModel=m.startModel({edge,hidden:()=>document.hidden,onChange:()=>{live?.pump();lab.observatory.refresh();}});
+  const pin=document.documentElement.dataset.corePin;
+  const edge=!!pin||params.get("edge")==="1";
+  const worker=pin?()=>new Worker("/minimac_worker.js",{type:"module",name:"minimac-edge:"+pin}):undefined;
+  fleetModel=m.startModel({edge,worker,hidden:()=>document.hidden,onChange:()=>{live?.pump();lab.observatory.refresh();}});
   const audio=document.documentElement.dataset.audio;
   if(audio)import("/spoken_command.js").then(mod=>{
     const cancel=mod.spokenCommand(fleetModel,audio,$("speak"),$("instruction"),$("notice"),$("voiceToggle"));

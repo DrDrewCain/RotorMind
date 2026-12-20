@@ -8,6 +8,7 @@ import subprocess
 
 import torch
 
+from scripts.moe_package import FORMAT, PIN, approved_growth, capacity
 from src.tokenization.bpe_tokenizer import BPETokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,20 +27,24 @@ def quantize(weight: torch.Tensor) -> bytes:
     return floats(scale) + bytes(values.numpy())
 
 
-def export(directory: Path, output: Path) -> None:
+def export(directory: Path, output: Path, approved: str = CHECKPOINT) -> None:
     torch.set_num_threads(2)
     path = directory / "model.pt"
     with path.open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != CHECKPOINT:
-            raise ValueError("Expected the MiniMac-13 checkpoint")
+        if not PIN.fullmatch(approved) or hashlib.file_digest(stream, "sha256").hexdigest() != approved:
+            raise ValueError("Checkpoint SHA-256 mismatch")
     model = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
     state: dict[str, torch.Tensor] = model["model_state_dict"]
     counts = model["config"]["expert_counts"]
     if not torch.equal(state.pop("lm_head.weight"), state["token_embedding.weight"]):
         raise ValueError("Expected tied embeddings")
     parameters = sum(v.numel() for v in state.values())
-    if parameters != 1_009_661_184:
+    size = (capacity(counts) if approved == CHECKPOINT else
+            approved_growth(directory, approved, model["config"]))
+    if parameters != size["total"]:
         raise ValueError("Unexpected model size")
+    if output.exists() and any(output.iterdir()):
+        raise FileExistsError("Export into a new folder to preserve the previous model")
     output.mkdir(exist_ok=True, parents=True)
     manifest: dict[str, str] = {}
 
@@ -69,8 +74,8 @@ def export(directory: Path, output: Path) -> None:
         print(f"Packed layer {i + 1}/16", flush=True)
     if state:
         raise ValueError(f"Unused parameters {list(state)}")
-    save("manifest.json", json.dumps(dict(format="minimac-13-q8-v1", parameters=parameters,
-                                          checkpoint=CHECKPOINT, experts=counts, files=manifest),
+    save("manifest.json", json.dumps(dict(format=FORMAT, parameters=parameters,
+                                          checkpoint=approved, experts=counts, files=manifest),
                                      separators=(",", ":")).encode())
     print("Manifest", manifest["manifest.json"])
 
@@ -79,5 +84,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=ROOT / "checkpoints/minimac-13")
     parser.add_argument("--output", type=Path, default=ROOT / "checkpoints/minimac-web")
+    parser.add_argument("--approved-sha256", default=CHECKPOINT,
+                        help="Explicit model.pt digest of a validated growth run")
     args = parser.parse_args()
-    export(args.source, args.output)
+    export(args.source, args.output, args.approved_sha256)

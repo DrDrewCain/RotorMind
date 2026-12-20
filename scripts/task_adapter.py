@@ -55,9 +55,11 @@ def records(path: Path, training: bool) -> list[dict]:
     return examples
 
 
-def latents(folder: Path, rows: list[dict], labels: list[str], edge: bool) -> tuple[Tensor, str]:
+def latents(folder: Path, rows: list[dict], labels: list[str], edge: bool, pin: str | None = None) -> tuple[Tensor, str]:
     texts = [row["input"] for row in rows if isinstance(row["input"], str)] + labels
     manifest = hashlib.sha256((folder / "manifest.json").read_bytes()).hexdigest()
+    if pin is not None and manifest != pin:
+        raise ValueError("Core manifest mismatch")
     states = []
     if texts:
         reply = json.loads(
@@ -66,7 +68,8 @@ def latents(folder: Path, rows: list[dict], labels: list[str], edge: bool) -> tu
                     "node",
                     str(ROOT / "scripts/task_latents.mjs"),
                     str(folder),
-                    "edge" if edge else "resident",
+                    "edge" if edge or pin else "resident",
+                    *([pin] if pin else []),
                 ],
                 input=json.dumps(texts).encode(),
             )
@@ -183,6 +186,7 @@ def main() -> None:
     parser.add_argument("mode", choices=["train", "predict"])
     parser.add_argument("examples", type=Path)
     parser.add_argument("adapter", type=Path)
+    parser.add_argument("--manifest-sha256", help="Expected manifest digest for a custom Q8 package")
     parser.add_argument("--model", type=Path, default=MODEL)
     parser.add_argument("--rank", type=int, default=8)
     parser.add_argument("--epochs", type=int, default=40)
@@ -195,7 +199,7 @@ def main() -> None:
         if args.adapter.exists():
             raise FileExistsError("Use a new adapter folder")
         labels = sorted({r["target"] for r in rows})
-        x, manifest = latents(args.model, rows, labels, args.edge)
+        x, manifest = latents(args.model, rows, labels, args.edge, args.manifest_sha256)
         model, report = fit(rows, x, labels, args.rank, args.epochs)
         args.adapter.mkdir(parents=True, mode=0o700)
         path = args.adapter / "task.pt"
@@ -219,7 +223,7 @@ def main() -> None:
         or hashlib.sha256(path.read_bytes()).hexdigest() != info["sha256"]
     ):
         raise ValueError("Invalid adapter")
-    x, manifest = latents(args.model, rows, [], args.edge)
+    x, manifest = latents(args.model, rows, [], args.edge, args.manifest_sha256)
     if info["manifest"] != manifest:
         raise ValueError("Adapter requires its original MoE checkpoint")
     saved = torch.load(path, weights_only=True, map_location="cpu")

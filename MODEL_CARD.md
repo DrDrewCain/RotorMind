@@ -17,7 +17,7 @@ There has been no validation for operating physical vehicles.
   do not establish end-to-end multimodal control.
 - Browser readouts update from eligible completed trips after scoring.
   Core weights stay fixed during ordinary simulation. A local
-  [task adapter](docs/fine-tuning.md) can specialize the representation.
+  [task adapter](docs/guides/fine-tuning.md) can specialize the representation.
 - The Q8 package occupies about 1.01 GB on disk. On two overlapping test
   requests `?edge=1` reduced allocated WebAssembly memory from 1,014,562,816
   to 105,971,712 bytes with matching routes and hidden states. Total RAM
@@ -78,7 +78,7 @@ controller are unchanged. Learning can reduce accuracy.
 
 ## Live training and capacity
 
-The [training observatory](docs/flight-evaluation.md#live-multimodal-training)
+The [training observatory](docs/evaluation/flight-evaluation.md#live-multimodal-training)
 distinguishes total core parameters, parameters active for one token,
 parameters eligible to learn, and weights changed by each update. The
 current core size is a starting point for further routed growth. In full
@@ -112,8 +112,8 @@ median calibration and the new local correction on Hong Kong, New York
 and San Francisco. Mean absolute error fell from 35.53 to 27.75 seconds
 and 1.66 to 1.41 battery percentage points. The sample is small.
 
-See [flight evaluation](docs/flight-evaluation.md) and
-[panorama experiments](docs/panorama.md) for protocols and limitations.
+See [flight evaluation](docs/evaluation/flight-evaluation.md) and
+[panorama experiments](docs/evaluation/panorama.md) for protocols and limitations.
 
 ## Optional voice input
 
@@ -129,7 +129,7 @@ Commands used held-out synthesized voices. Background examples included
 rotor harmonics, wind and hiss. The estimated signal-to-noise improvement
 of 4.54 dB applies to spectral power features. Real microphones, competing
 speakers and real rotor recordings remain untested. See
-[device controls](docs/edge-voice.md).
+[device controls](docs/guides/edge-voice.md).
 
 ## Distribution
 
