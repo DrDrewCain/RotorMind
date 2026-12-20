@@ -267,6 +267,9 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
   handle={
     body,ring,inventory,space,tick,reset,dispose,camera,poses,
     send:fleet.send,go:fleet.errand,sendTo:fleet.sendTo,stop:fleet.stop,status:fleet.status,observe:fleet.observe,follow:fleet.follow,
+    get flightIntent(){return fleet.flightIntent;},
+    get watchSeconds(){return fleet.watchSeconds;},
+    get clock(){return fleet.clock;},get velocities(){return fleet.velocities;},charge:i=>energy.charge(i),
     get focus(){return fleet.focus;},get targets(){return fleet.targets;},
     get stopped(){return fleet.stopped;},
     get scanning(){return fleet.scanning;},get cameraIndex(){return fleet.cameraIndex;},

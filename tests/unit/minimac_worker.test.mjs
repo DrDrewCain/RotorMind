@@ -58,3 +58,24 @@ test("the warm worker gives back MiniMac's hidden state for texts of plain facts
   assert.equal(long.refused,true);
   assert.match((await reply(4,["ok",7])).error,/texts of 1 to 256 characters/);
 });
+
+test("edge slots preserve top-one routes and embeddings on overlapping requests",{skip:!hasNet},async()=>{
+  const {loadMiniMac}=await import("../../scripts/minimac_web.js");
+  const reader=async name=>{
+    const data=await readFile(new URL(name,root));
+    return data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength);
+  };
+  const reference=await loadMiniMac(reader);
+  const capped=await loadMiniMac(reader,undefined,{edge:true,limit:150_000_000});
+  assert.ok(capped.allocated<150_000_000);
+  assert.equal(await capped.warm(),false);
+  const inputs=["Fly home","Find the red parcel"].map(text=>[reference.encode(text).map(reference.embed)]);
+  const expected=await Promise.all(inputs.map(x=>reference.forward(x)));
+  const started=performance.now();
+  const actual=await Promise.all(inputs.map(x=>capped.forward(x)));
+  assert.deepEqual(actual,expected);
+  assert.ok(capped.experts().loaded<=7);
+  assert.ok(actual.every(run=>run.routes.flat().every(route=>route.length===16)));
+  console.log(JSON.stringify({defaultWasmBytes:reference.allocated,edgeWasmBytes:capped.allocated,
+    peakLayerExperts:capped.experts().loaded,edgeTwoPassMs:performance.now()-started}));
+});

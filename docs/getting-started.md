@@ -1,238 +1,52 @@
-# Getting Started
+# Run RotorMind v1 locally
 
-Get up and running with MiniMacLLM - the brain-inspired continual learning language model!
+The lab runs from a source checkout. Python 3.12 is recommended. Use a browser
+with WebGL and Node 22+ for the JavaScript tests and offline model tools.
 
-## Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/DrDrewCain/MiniMacLLM.git
-cd MiniMacLLM
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Or install with development dependencies
-pip install -r requirements.txt -r requirements-dev.txt
+```sh
+git clone https://github.com/DrDrewCain/RotorMind.git
+cd RotorMind
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-## System Requirements
+For just the simulator host, Python and NumPy suffice. The full installation
+adds PyTorch and the training modules. The Python wheel contains the `src`
+packages. Simulator scripts and map assets run from the checkout.
 
-**Minimum:**
-- Python 3.8+
-- 8GB RAM
-- CPU (works on any CPU)
+## Prepare the scene
 
-**Recommended:**
-- Python 3.10+
-- 16GB+ RAM
-- Apple Silicon (M1/M2/M3) or NVIDIA GPU
+1. Place Three.js 0.169.0 at `data/robots-10/three.module.min.js`.
+   The host verifies its digest. Use `--three PATH` for an alternate location.
+2. Build the local scene assets using the [Blender guide](../assets/MODELS.md).
+3. Start the lab with simulated weather.
 
-## Quick Start
-
-### 1. Verify Installation
-
-```bash
-# Run tests
-pytest tests/ -v
-
-# Expected: 165+ tests passing ✅
+```sh
+python -m scripts.world_lab --port 7476 --no-live-weather
 ```
 
-### 2. Download Training Data
+Open [Flight](http://127.0.0.1:7476/?place=New%20York&weather=sim).
+Type a task such as “Find the red parcel”. The planner can run without
+learned checkpoints. Flight Record and Diagnostics show the simulator state.
+Stop the local process with Ctrl+C.
 
-**From HuggingFace:**
-```bash
-# Install datasets library
-pip install datasets
+## Add local models
 
-# Download math dataset (tested, ~2MB)
-python scripts/download_training_data.py --domains math
+- The browser expects `checkpoints/minimac-web/manifest.json` and the
+  matching verified shards. If you already have the original sparse
+  checkpoint and tokenizer, see `scripts/export_minimac_web.py` for the
+  pinned exporter. Git includes neither the checkpoint nor its export.
+- With that package present, open
+  [edge mode](http://127.0.0.1:7476/?model=on&edge=1&weather=sim).
+  This streams experts from the local host. `?model=off` runs only the planner.
+- Optional `vision.bin`, `flight.bin` and `audio.bin` live in
+  `checkpoints/minimac-13-moe-jepa/`. Restart after replacing weights.
+  Follow [camera](panorama.md), [flight](flight-evaluation.md) and
+  [audio](edge-voice.md) instructions to train each component.
+- Voice starts off. The per-tab switch is in Diagnostics when a compatible
+  audio checkpoint, model and browser are available. Use `--no-voice` to
+  disable the feature for the entire host.
 
-# Or download all domains (~2-3GB)
-python scripts/download_training_data.py --domains all
-```
-
-**From External Sources:**
-```bash
-# Install requests
-pip install requests
-
-# Download classic literature from Project Gutenberg
-python scripts/download_external_data.py --sources gutenberg --max-books 100
-
-# Get instructions for Wikipedia, arXiv, etc.
-python scripts/download_external_data.py --sources wikipedia arxiv
-```
-
-See [DATA_GUIDE.md](../DATA_GUIDE.md) for comprehensive data download instructions.
-
-### 3. Train a Tokenizer
-
-```bash
-# Using existing WikiText data
-python scripts/train_tokenizer.py \
-  --data data/raw/wikitext2_train.txt \
-  --vocab_size 8000 \
-  --save data/tokenizers/my_tokenizer
-
-# Or use downloaded data
-python scripts/train_tokenizer.py \
-  --data data/training/math/gsm8k.txt \
-  --vocab_size 8000 \
-  --save data/tokenizers/math_tokenizer
-```
-
-### 4. Pre-train a Model
-
-```bash
-python scripts/pretrain.py \
-  --config configs/medium.yaml \
-  --data data/raw/wikitext2_train.txt \
-  --tokenizer data/tokenizers/my_tokenizer \
-  --epochs 3 \
-  --batch_size 4 \
-  --save_dir checkpoints/base_model
-```
-
-**Brain-Inspired Features Active:**
-- ✅ Autonomous learning rate (system decides speed)
-- ✅ Neuromodulation (dopamine/serotonin/ACh)
-- ✅ Homeostatic plasticity (prevents dead neurons)
-
-### 5. Test Continual Learning
-
-```bash
-# Learn a new domain (e.g., code)
-python scripts/continual_learn.py \
-  --model checkpoints/base_model/final/model.pt \
-  --tokenizer data/tokenizers/my_tokenizer \
-  --data data/training/code/python-code.txt \
-  --domain code \
-  --epochs 2
-```
-
-**Anti-Forgetting Mechanisms Active:**
-- ✅ LoRA (only 2.2% params updated)
-- ✅ Experience Replay (intelligent rehearsal)
-- ✅ EWC (elastic weight protection)
-- ✅ Sleep Consolidation (offline strengthening)
-- ✅ Hippocampal Memory (pattern separation)
-
-### 6. Generate Text
-
-```bash
-python scripts/generate.py \
-  --model checkpoints/code/model.pt \
-  --tokenizer data/tokenizers/my_tokenizer \
-  --prompt "def fibonacci(n):" \
-  --max_tokens 100
-```
-
-## Python API
-
-### Basic Usage with Brain-Inspired Features
-
-```python
-from src.model.llm import ContinualLLM, ModelConfig
-from src.tokenization.bpe_tokenizer import BPETokenizer
-from src.continual.continual_trainer import ContinualLearner, ContinualLearningConfig
-
-# Load tokenizer
-tokenizer = BPETokenizer.load("data/tokenizers/my_tokenizer")
-
-# Create model
-config = ModelConfig(
-    vocab_size=tokenizer.vocab_size,
-    d_model=768,
-    num_layers=12,
-    num_query_heads=12,
-    num_kv_heads=3
-)
-model = ContinualLLM(config)
-
-# Create continual learner with brain-inspired features
-learner = ContinualLearner(
-    base_model=model,
-    config=ContinualLearningConfig(
-        lora_r=8,
-        replay_buffer_size=10000,
-        use_ewc=True,
-        device="mps",  # or "cpu" or "cuda"
-
-        # Brain-inspired mechanisms (enabled by default)
-        use_neuromodulation=True,      # Dopamine/serotonin/ACh
-        use_homeostasis=True,           # Prevents dead neurons
-        use_autonomous_lr=True,         # System decides learning rate
-        autonomous_lr_sensitivity=1.0   # Base sensitivity
-    ),
-    tokenizer=tokenizer
-)
-
-# Learn from text (system decides its own learning speed!)
-learner.learn_from_text(
-    "Your training text here...",
-    domain="your_domain",
-    importance=1.0
-)
-
-# Generate
-response = learner.generate("Your prompt", max_length=50)
-print(response)
-
-# Save
-learner.save_checkpoint("checkpoints/my_checkpoint")
-```
-
-### Advanced: Accessing Brain Mechanisms
-
-```python
-# Check autonomous learning dynamics
-if learner.autonomous_lr is not None:
-    dynamics = learner.autonomous_lr.get_learning_dynamics()
-    print(f"Current learning state:")
-    print(f"  Success rate: {dynamics['success_rate']:.2%}")
-    print(f"  Metabolic cost: {dynamics['metabolic_cost']:.4f}")
-    print(f"  Gradient variance: {dynamics['gradient_variance']:.4f}")
-
-# Trigger sleep consolidation manually
-if hasattr(learner, 'sleep_consolidation'):
-    result = learner.sleep_consolidation.consolidate(verbose=True)
-    print(f"Sleep: {result['connections_strengthened']} strengthened")
-```
-
-## Troubleshooting
-
-### Out of Memory
-
-**Solution:** Reduce batch size or sequence length
-```bash
-python scripts/pretrain.py \
-  --batch_size 2 \
-  --max_seq_len 512 \
-  ...
-```
-
-### Import Errors
-
-**Solution:** Install in development mode
-```bash
-pip install -e .
-```
-
-### MPS (Apple Silicon) Errors
-
-**Solution:** Remove memory limit
-```bash
-export PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.0
-```
-
-## Next Steps
-
-- **[User Guide](user-guide.md)** - Detailed training and usage
-- **[Examples](../examples/)** - Code examples and tutorials
-- **[Architecture](architecture.md)** - System design
-
----
-
-Need help? Open an [issue](../../issues) or check [discussions](../../discussions).
+For self-hosted tuning see [task adapters](fine-tuning.md). For the original
+dense text training pipeline see [training and growth](../README.md#training-and-growth).
