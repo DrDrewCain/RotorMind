@@ -6,7 +6,6 @@
 
 **A continual learning LLM with byte-level BPE tokenization and modern architecture optimized for Apple Silicon**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-Optimized-black.svg)](https://www.apple.com/mac/)
 
@@ -657,7 +656,7 @@ We welcome contributions! Areas where we need help:
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+[RotorMind license](LICENSE). Commercial AI use requires separate written permission.
 
 ---
 
