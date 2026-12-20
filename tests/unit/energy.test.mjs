@@ -147,8 +147,8 @@ test("an order the closest drone cannot afford goes to the next closest that can
   const sent=flight.events.find(e=>e.event==="dispatch");
   assert.ok(sent,"order was not dispatched");
   assert.equal(sent.drone,next+1,"expected the best placed drone that can afford it");
-  assert.match(sent.passed[0],new RegExp("^D"+(closest+1)+" is nearer but at 10%$"));
-  assert.match(flight.status,new RegExp("D"+(next+1)+" sent · D"+(closest+1)+" is nearer but at 10%"));
+  assert.match(sent.passed[0],new RegExp("^D"+(closest+1)+" is nearer but the way is too long for its charge$"));
+  assert.match(flight.status,new RegExp("D"+(next+1)+" sent · D"+(closest+1)+" is nearer but the way is too long for its charge"));
   flight.run(60);
   assert.ok(flight.events.some(e=>e.event==="arrived"&&e.drone===sent.drone&&e.energy>0),"no arrival with an energy figure");
   assert.deepEqual(flight.problems,[]);
@@ -268,7 +268,7 @@ test("D3 go recharge sends D3 to a charger, and send D2 to a zone sends only D2"
   flight.run(2);
   assert.equal(flight.fleet.send("D3 go recharge"),null);
   assert.ok(flight.events.some(e=>e.event==="charge"&&e.drone===3&&e.asked),"D3 did not head to charge");
-  assert.match(flight.status,/^To charger · D3|^Charging · D3/);
+  assert.match(flight.status,/^Going to charge · D3|^Charging · D3/);
   const zone=flight.site.zones.find(z=>flight.fleet.send("send D2 to "+z.name.replaceAll("_"," "))===null);
   assert.ok(zone,"no zone could be ordered");
   const sent=flight.events.find(e=>e.event==="dispatch"&&e.asked);

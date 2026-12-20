@@ -130,7 +130,8 @@ function longWayScene(settleEffort=()=>SETTLE_EFFORT){
   const energy=createEnergy(onlyThere,6,{levels:poses.map((_,k)=>k===1?short:80)}),rows=[];
   let looks=0,n=0;
   const searches=[];
-  const fleet=createFleet(space,poses,row=>rows.push({...row,frame:n}),()=>{},{energy,timer:()=>{if(searches.length)searches.at(-1).steps++;return looks+=12;},sliceMs:12,settleEffort:()=>{searches.push({at:n*frame,steps:0});return settleEffort();}});
+  const lines=[];
+  const fleet=createFleet(space,poses,row=>rows.push({...row,frame:n}),(activity,detail)=>lines.push({activity,detail}),{energy,timer:()=>{if(searches.length)searches.at(-1).steps++;return looks+=12;},sliceMs:12,settleEffort:()=>{searches.push({at:n*frame,steps:0});return settleEffort();}});
   const run=(seconds,done)=>{
     for(const last=n+seconds*60;n<last;n++){
       fleet.tick(frame);
@@ -138,7 +139,7 @@ function longWayScene(settleEffort=()=>SETTLE_EFFORT){
     }
     return done();
   };
-  return {fleet,energy,poses,rows,run,searches,get seconds(){return n*frame;}};
+  return {fleet,energy,poses,rows,lines,run,searches,get seconds(){return n*frame;}};
 }
 
 test("an empty drone alone in Chicago seed 6 whose way to its charger needs more than the 8 million planning limit finds it after at most three retries",()=>{
@@ -147,6 +148,18 @@ test("an empty drone alone in Chicago seed 6 whose way to its charger needs more
   const docked=()=>scene.energy.snapshot(scene.poses).drones[1]==="charging";
   assert.ok(scene.run(300,docked),"D2 had not reached its charger after "+scene.seconds.toFixed(0)+" s and "+scene.searches.length+" searches");
   assert.ok(scene.searches.length<=4,"D2 needed "+scene.searches.length+" searches, more than the first and three retries");
+});
+
+test("the same drone, sent to charge, says while it stands that its way is long to plan, and that it heads to its charger once the way is found",()=>{
+  const scene=longWayScene();
+  assert.equal(scene.fleet.send("D2 go recharge"),null);
+  const charger=scene.rows.find(row=>row.event==="charge"&&row.drone===2).charger;
+  const said=()=>{scene.fleet.status();return scene.lines.at(-1);};
+  assert.ok(scene.run(60,()=>scene.searches.length>1),"D2's first search had not ended after 60 s");
+  const standing=said();
+  assert.equal(standing.activity,"Going to charge · D2");
+  assert.match(standing.detail,new RegExp("^D2 to "+charger+": its way is long to plan · \\d+%"));
+  assert.ok(scene.run(300,()=>said().detail.startsWith("D2 heading to "+charger)),"D2's card never said it heads to "+charger+" after "+scene.seconds.toFixed(0)+" s");
 });
 
 test("the same drone with a planning limit too small for its way at eight times: its limit doubles three times, then it asks again only every 60 s and with twice the normal limit, never eight times it again",()=>{
