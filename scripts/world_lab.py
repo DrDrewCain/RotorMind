@@ -819,23 +819,26 @@ def main() -> None:
             lab.audio = read_brain(AUDIO)
             if not lab.audio or len(lab.audio) > 2_000_000:
                 raise ValueError("Unexpected audio checkpoint size")
+        if FLIGHT.is_file():
+            with FLIGHT.open("rb") as weights:
+                lab.flight = weights.read(FLIGHT_BYTES + 1)
+            if args.motion_only is None and len(lab.flight) != FLIGHT_BYTES:
+                raise ValueError("Unexpected flight checkpoint size")
+        if args.motion_only is not None:
+            with (args.motion_only / "flight.bin").open("rb") as weights:
+                candidate = weights.read(FLIGHT_BYTES + 1)
+            meta = json.loads((args.motion_only / "training.json").read_bytes())
+            if (len(candidate) != FLIGHT_BYTES or not isinstance(meta, dict)
+                    or meta.get("frame") != "motion-only-v1"
+                    or meta.get("sha256") != sha256(candidate).hexdigest()):
+                raise ValueError("Expected matching motion-only weights and metadata")
+            lab.flight = candidate
+            lab.motion_only = True
         if not args.no_panorama and VISION.is_file():
             with VISION.open("rb") as weights:
                 lab.vision = weights.read(VISION_BYTES + 1)
             if len(lab.vision) != VISION_BYTES:
                 raise ValueError("Unexpected visual checkpoint size")
-        flight_path = FLIGHT if args.motion_only is None else args.motion_only / "flight.bin"
-        if args.motion_only is not None or flight_path.is_file():
-            with flight_path.open("rb") as weights:
-                lab.flight = weights.read(FLIGHT_BYTES + 1)
-            if lab.flight is None or len(lab.flight) != FLIGHT_BYTES:
-                raise ValueError("Unexpected flight checkpoint size")
-            if args.motion_only is not None:
-                meta = json.loads((args.motion_only / "training.json").read_bytes())
-                if (not isinstance(meta, dict) or meta.get("frame") != "motion-only-v1"
-                        or meta.get("sha256") != sha256(lab.flight).hexdigest()):
-                    raise ValueError("Expected matching motion-only weights and metadata")
-                lab.motion_only = True
     except (OSError, ValueError) as error:
         parser.error(str(error))
         return
