@@ -1,7 +1,7 @@
 # RotorMind v1 speech
 
 For the simulator's tap-to-speak commands, microphone switch and current
-training procedure, see [Voice commands on the device](docs/edge-voice.md).
+training procedure, see [Voice commands on the device](docs/guides/edge-voice.md).
 The text below documents earlier experiments in speech transcription and
 spoken replies.
 
