@@ -76,6 +76,18 @@ local stream instead, replace both source flags with `--stdin` and follow
 the [JSONL input format](scripts/live_motion.py). The base model and flight
 controller are unchanged. Learning can reduce accuracy.
 
+## Live training and capacity
+
+The [training observatory](docs/flight-evaluation.md#live-multimodal-training)
+distinguishes total core parameters, parameters active for one token,
+parameters eligible to learn, and weights changed by each update. The
+current core size is a starting point for further routed growth. In full
+mode, the original FP32 checkpoint and the adapters learn together on
+alternating instruction and command prompts. The compact mode explicitly
+uses cached features and trains only the adapters. Neither mode promotes a
+candidate to the browser. All 18 checks must reach 90% before a separate
+real-time end-to-end evaluation.
+
 ## Local evaluation
 
 | Measure | Previous | Candidate | Test population |
