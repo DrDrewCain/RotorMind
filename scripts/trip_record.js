@@ -82,7 +82,7 @@ function droneLeg(leg){
 
 function droneRoute(space,vehicle,order){
   const pickup=hoverOver(space,order.from.set),drop=hoverOver(space,order.to.set);
-  const first=vehicle.routeTo(pickup,vehicle.pose()),second=first&&vehicle.routeTo(drop,pickup);
+  const first=vehicle.routeTo(pickup,vehicle.pose(),{payload:0,handling:true}),second=first&&vehicle.routeTo(drop,pickup,{payload:order.payload??0,handling:true});
   if(!first||!second)return null;
   return {legs:[first,second],paths:[first,second].map(leg=>leg.path.map(xyz))};
 }
@@ -161,7 +161,7 @@ function finishDecisions(decisions,excluded){
   }
 }
 
-export function recordDrones(world,{seed,seconds,place,every=30,capture=true,script=()=>{},simulator=null}){
+export function recordDrones(world,{seed,seconds,place,every=30,capture=true,script=()=>{},simulator=null,orderUntil=seconds,audit=null,weather=false}){
   const {space,poses,energy}=world,air=airClock(place,seed);
   const events=[],decisions=[],byId=new Map(),active=new Map(),orders=new Map(),excluded={};
   let looks=0,fleet=null;
@@ -217,17 +217,21 @@ export function recordDrones(world,{seed,seconds,place,every=30,capture=true,scr
   }
   const record=event=>{
     events.push(JSON.stringify({...event,at:round(fleet.clock)}));
+    audit?.event(event,fleet.clock);
     if(capture)observe(event);
   };
-  fleet=createFleet(space,poses,record,()=>{},{energy,sliceMs:SLICE_MS,timer});
+  let currentAir=null;
+  fleet=createFleet(space,poses,record,()=>{},{energy,sliceMs:SLICE_MS,timer,air:()=>currentAir});
   const stream=createOrderStream(world.site,{seed,every});
   const tracker=droneTracker(fleet,energy,poses);
   const last=poses.map(p=>({x:p.x,y:p.y,z:p.z}));
   fleet.send("survey");
   for(let n=0;n<Math.round(seconds/DRONE_DT);n++){
+    if(weather&&n%60===0)currentAir=air(fleet.clock);
     fleet.tick(DRONE_DT);
-    const order=stream.next(fleet.clock,fleet.openDeliveries);
+    const order=fleet.clock<=orderUntil?stream.next(fleet.clock,fleet.openDeliveries):null;
     if(order){
+      audit?.order(order,fleet);
       orders.set(order.id,{order,placedAt:fleet.clock});
       const refused=fleet.deliver(order);
       if(refused)excluded[order.id]="refused";

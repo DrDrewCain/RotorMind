@@ -1,6 +1,6 @@
 import {airspace,packagesFor,parcels,labelCells,readLabel,createFleet,formation} from "./flight.js";
 import {createEnergy} from "./energy.js";
-import {createOrderStream,createStandardStream} from "./delivery.js";
+import {orderStreams} from "./demand.js";
 export {valley,expedition,regions,worldRequest,vehicleCommand} from "./flight.js";
 export {placeChargers} from "./energy.js";
 export {placeName} from "./dispatch.js";
@@ -150,7 +150,7 @@ function bayState(holder,drones){
   return drones[holder]==="charged"?"full":"charging";
 }
 
-export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey"}) {
+export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey",air=()=>null}) {
   const root=new T.Group(),body=new T.Group(),ring=new T.Group();
   const packages=packagesFor(site,random);
   for(const parcel of packages)addParcel(T,root,block,parcel);
@@ -179,8 +179,8 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
   const poses=agents.map(a=>a.pose);
   const energy=createEnergy(space,count);
   let handle=null;
-  const fleet=createFleet(space,poses,record,report,{energy,ledger:{record:event=>handle?.ledger?.record(event),enrol:vehicle=>handle?.ledger?.enrol(vehicle)}});
-  const stream=createOrderStream(site,{seed:Number.isFinite(site.seed)?site.seed:1}),standard=createStandardStream(site,{seed:Number.isFinite(site.seed)?site.seed:1});
+  const fleet=createFleet(space,poses,record,report,{energy,air,ledger:{record:event=>handle?.ledger?.record(event),enrol:vehicle=>handle?.ledger?.enrol(vehicle)}});
+  const {express:stream,standard}=orderStreams(site);
   const carriage=createParcels(T,root,chargerAsset,count);
   const lamps=chargerLamps(T,root,site,chargerAsset);
   const markers=homes.map((_,i)=>errandMarker(T,root,i));
@@ -216,12 +216,16 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
     const free=bays.filter(holder=>holder<0).length;
     return [chargerNames[charger.model]??"Charger",bays.length+(bays.length===1?" bay":" bays"),...taken,free+" free"].join(" · ");
   }
-  function tick(dt){
-    fleet.tick(dt);
+  function drawOrders(dt){
+    if(fleet.stopped){stream.wait(dt);standard.wait(dt);return;}
     const placed=stream.next(fleet.clock,fleet.openDeliveries);
     if(placed)fleet.deliver(placed);
     const slower=standard.next(fleet.clock,fleet.standardRoom,order=>fleet.ableFor(order));
     if(slower)fleet.deliver(slower);
+  }
+  function tick(dt){
+    fleet.tick(dt);
+    drawOrders(dt);
     showLamps(dt);
     showErrands();
     const jobs=new Map(fleet.errands.map(errand=>[errand.index,errand]));
@@ -263,12 +267,15 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
   handle={
     body,ring,inventory,space,tick,reset,dispose,camera,poses,
     send:fleet.send,go:fleet.errand,sendTo:fleet.sendTo,stop:fleet.stop,status:fleet.status,observe:fleet.observe,follow:fleet.follow,
+    get flightIntent(){return fleet.flightIntent;},
+    get watchSeconds(){return fleet.watchSeconds;},
+    get clock(){return fleet.clock;},get velocities(){return fleet.velocities;},charge:i=>energy.charge(i),
     get focus(){return fleet.focus;},get targets(){return fleet.targets;},
-    get held(){return fleet.held;},get resumable(){return fleet.resumable;},
+    get stopped(){return fleet.stopped;},
     get scanning(){return fleet.scanning;},get cameraIndex(){return fleet.cameraIndex;},
     get energy(){return energy.snapshot(poses);},describeCharger,
     get errands(){return fleet.errands;},
-    deliver:fleet.deliver,get dropped(){return fleet.dropped;},get vehicles(){return fleet.vehicles;},join:fleet.join
+    deliver:fleet.deliver,get dropped(){return fleet.dropped;},get vehicles(){return fleet.vehicles;},join:fleet.join,onTrip:fleet.onTrip,get tripFailures(){return fleet.tripFailures;}
   };
   return handle;
 }

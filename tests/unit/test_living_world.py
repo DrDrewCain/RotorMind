@@ -109,7 +109,8 @@ def test_foreign_hosts_origins_and_paths_are_refused(lab: tuple[Lab, int]) -> No
 
 
 @pytest.mark.parametrize("path", ["/", "/?place=Chicago", "/?place=Chicago&weather=live", "/?place=Kyiv&cam=fleet&rate=2&fleet=3",
-                                  "/?kind=racking&size=x60&mode=drift", "/?place=Chicago&weather=sim"])
+                                  "/?kind=racking&size=x60&mode=drift", "/?place=Chicago&weather=sim",
+                                  "/?place=Chicago&model=off", "/?place=Chicago&model=on"])
 def test_a_link_from_another_site_opens_the_page_with_its_query(lab: tuple[Lab, int], path: str) -> None:
     status, page = request(lab[1], "GET", path, headers=LINK)
     assert status == 200 and b"Drone simulator" in page
@@ -149,7 +150,8 @@ def test_no_post_from_another_site_writes_anything(lab: tuple[Lab, int]) -> None
 
 def test_the_page_reads_parameters_only_from_its_query_and_links_carry_none_that_post(lab: tuple[Lab, int]) -> None:
     page = PAGE.read_text()
-    read = set(re.findall(r'params\.(?:get|has)\("([A-Za-z]+)"\)', page + ENGINE.with_name("sky.js").read_text()))
+    sources = page + ENGINE.with_name("sky.js").read_text() + ENGINE.with_name("machine_model.js").read_text()
+    read = set(re.findall(r'params\.(?:get|has)\("([A-Za-z]+)"\)', sources))
     linkable = handler(lab[0]).linkable
     assert "location.hash" not in page and "const params = new URLSearchParams(location.search);" in page
     assert read == linkable | POSTING and not linkable & POSTING
@@ -270,3 +272,16 @@ def test_saved_gate_report_meets_the_gate() -> None:
     for look in report["looks"]:
         for pose in look["poses"]:
             assert not pose["inView"] or pose["distance"] <= report["maxDistance"] + 1e-6
+
+
+def test_optional_browser_weights(lab: tuple[Lab, int]) -> None:
+    from scripts.world_lab import VISION_BYTES
+
+    state, port = lab
+    assert b"data-vision=" not in request(port, "GET", "/")[1]
+    assert request(port, "GET", "/vision.bin")[0] == 404
+    state.vision = bytes(VISION_BYTES)
+    digest = sha256(state.vision).hexdigest().encode()
+    assert b'data-vision="' + digest + b'"' in request(port, "GET", "/")[1]
+    assert request(port, "GET", "/vision.bin") == (200, state.vision)
+    assert request(port, "GET", "/vision.bin?file=private")[0] == 404
