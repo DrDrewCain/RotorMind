@@ -359,7 +359,7 @@ def verdict(controls: Sequence[Sequence[float]], candidate: Sequence[float], abl
     clusters = len(set(rows)) - 1
     a, b = sampling["se"] ** 2, drift_se ** 2
     dof = (a + b) ** 2 / (a * a / clusters + b * b / df) if a + b > 0 else float(df)
-    se = math.sqrt(a + b)
+    se = math.hypot(sampling["se"], drift_se)
     alpha = look_alpha(limits.z, look, looks)
     multiplier = t_quantile(1 - alpha, dof)
     futile = look < looks and sampling["mean"] < -limits.z * se
@@ -438,7 +438,7 @@ def row_labels(rows: torch.Tensor) -> list[int]:
 def rows_digest(rows: torch.Tensor) -> str:
     flat = rows.detach().to(torch.int64).contiguous()
     digest = hashlib.sha256(f"{tuple(flat.shape)}".encode())
-    digest.update(flat.reshape(-1).view(torch.uint8).numpy())
+    digest.update(flat.reshape(-1).view(torch.uint8).numpy().data)
     return digest.hexdigest()
 
 
@@ -485,7 +485,7 @@ def layer_inputs(model: ContinualLLM, probe: torch.Tensor) -> tuple[torch.Tensor
     for i, layer in enumerate(model.layers):
         def capture(module: nn.Module, args: tuple[torch.Tensor, ...], index: int = i) -> None:
             seen[index] = args[0].detach().reshape(-1, args[0].shape[-1]).clone()
-        handles.append(layer.feed_forward.register_forward_pre_hook(capture))
+        handles.append(layer.get_submodule("feed_forward").register_forward_pre_hook(capture))
     try:
         logits = model(probe)[0]
     finally:

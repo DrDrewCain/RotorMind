@@ -1,6 +1,7 @@
 """Local speech boundaries from mono 16 kHz PCM. Never opens a microphone or stores audio."""
 from __future__ import annotations
 
+from abc import abstractmethod
 import argparse
 import json
 import sys
@@ -12,7 +13,9 @@ from typing import BinaryIO, Protocol
 
 
 class Detector(Protocol):
-    def is_speech(self, frame: bytes, sample_rate: int) -> bool: ...
+    @abstractmethod
+    def is_speech(self, frame: bytes, sample_rate: int) -> bool:
+        raise NotImplementedError
 
 
 FRAME_MS = 20

@@ -403,33 +403,33 @@ def test_talk_loop_never_imports_or_calls_robot_movement_code():
 
 
 def test_talk_report_labels_each_stage_by_origin():
-    from scripts.talk import ORIGINS, TRAINED_ON, labelled
-    report = labelled(transcript="hello there", reply="i am here", speech=[{"event": "speech_start", "at_ms": 60}],
-                      spoken=None, trained_on=TRAINED_ON["synthetic"])
+    import scripts.talk as talk
+    report = talk.labelled(transcript="hello there", reply="i am here", speech=[{"event": "speech_start", "at_ms": 60}],
+                      spoken=None, trained_on=talk.TRAINED_ON["synthetic"])
     ears, answer, voice, motion = (report[key] for key in ("ears", "reply", "voice", "robot_motion"))
     assert isinstance(ears, dict) and isinstance(answer, dict) and isinstance(voice, dict)
     assert isinstance(motion, dict)
-    assert ears["origin"] == ORIGINS["ears"]
+    assert ears["origin"] == talk.ORIGINS["ears"]
     assert "MiniMac's own" in ears["origin"]
     assert ears["trained_on"].startswith("synthetic speech only")
-    assert "LibriSpeech" in TRAINED_ON["mixed"] and "synthetic" in TRAINED_ON["mixed"]
-    assert answer["origin"] == ORIGINS["reply"]
-    assert voice["origin"] == ORIGINS["voice"]
+    assert "LibriSpeech" in talk.TRAINED_ON["mixed"] and "synthetic" in talk.TRAINED_ON["mixed"]
+    assert answer["origin"] == talk.ORIGINS["reply"]
+    assert voice["origin"] == talk.ORIGINS["voice"]
     assert "not MiniMac" in voice["origin"]
     assert motion["started"] is False
 
 
 def test_resuming_continues_the_stream_position(tmp_path, embedding):
-    from scripts.speech_stream import StreamConfig, Trainer
+    import scripts.speech_stream as stream
     sentences = [f"the {w} is near the {v}" for w in ("cat", "dog", "bird", "fish") for v in ("door", "tree", "lake")]
-    config = StreamConfig(arm="synthetic", seed=3, batch_seconds=6.0, width=24, layers=1, workers=1,
+    config = stream.StreamConfig(arm="synthetic", seed=3, batch_seconds=6.0, width=24, layers=1, workers=1,
                           augment=0.0, check_every=0, save_every=0, group=3)
 
     def synth(texts: list[str], voice: str, rate: int) -> list[np.ndarray]:
         return [tone_speech(text, rate) for text in texts]
 
-    def make() -> Trainer:
-        return Trainer(config, embedding, sentences, ["Samantha", "Daniel"], [], tmp_path / "run",
+    def make() -> stream.Trainer:
+        return stream.Trainer(config, embedding, sentences, ["Samantha", "Daniel"], [], tmp_path / "run",
                        synthesizer=synth, check=[], progress=None)
 
     first = make()
@@ -441,7 +441,7 @@ def test_resuming_continues_the_stream_position(tmp_path, embedding):
     assert resumed.position() == position
     assert resumed.step == 3
     resumed.run(max_batches=2)
-    straight = Trainer(config, embedding, sentences, ["Samantha", "Daniel"], [], tmp_path / "other",
+    straight = stream.Trainer(config, embedding, sentences, ["Samantha", "Daniel"], [], tmp_path / "other",
                        synthesizer=synth, check=[], progress=None)
     straight.run(max_batches=5)
     assert consumed_first + resumed.consumed == straight.consumed
@@ -674,14 +674,14 @@ def test_training_labels_are_the_known_text_and_never_a_model_guess(tmp_path, mo
 
 
 def test_scoring_the_check_set_never_changes_what_is_learned(tmp_path, tokenizer, embedding):
-    from scripts.speech_stream import CheckItem, StreamConfig, Trainer
-    check = [CheckItem("synthetic", text, tone_speech(text)) for text in ("open the door", "the cat sat")]
+    import scripts.speech_stream as stream
+    check = [stream.CheckItem("synthetic", text, tone_speech(text)) for text in ("open the door", "the cat sat")]
 
-    def train(folder: Path, items: list[CheckItem], every: int) -> Trainer:
+    def train(folder: Path, items: list[stream.CheckItem], every: int) -> stream.Trainer:
         torch.manual_seed(11)
-        config = StreamConfig(arm="synthetic", seed=5, batch_seconds=4.0, width=16, layers=1, workers=1,
+        config = stream.StreamConfig(arm="synthetic", seed=5, batch_seconds=4.0, width=16, layers=1, workers=1,
                               augment=0.0, check_every=every, save_every=0, log_every=0, group=2)
-        trainer = Trainer(config, embedding, SENTENCES, VOICES, [], folder, synthesizer=tone_synth, check=items,
+        trainer = stream.Trainer(config, embedding, SENTENCES, VOICES, [], folder, synthesizer=tone_synth, check=items,
                           progress=None, tokenizer=tokenizer)
         trainer.run(max_batches=4)
         return trainer
