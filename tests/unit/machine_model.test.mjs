@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {modelWanted,offStatus,statusOf,modelCard,createMachines,modelName,modelSize} from "../../scripts/machine_model.js";
+import {modelWanted,offStatus,statusOf,modelCard,createMachines,modelName,modelSize,isRunning} from "../../scripts/machine_model.js";
 import {expedition,airspace,packagesFor,formation,createFleet} from "../../scripts/flight.js";
 import {placeChargers,createEnergy} from "../../scripts/energy.js";
 import {placeDeliveryPoints,createOrderStream} from "../../scripts/delivery.js";
@@ -35,8 +35,10 @@ test("a machine's card names the model, says whether it is loaded, how many expe
   Object.assign(status,{state:"ready",bytes:37_300_000,readyMs:5200,experts:0,expertTotal:101});
   assert.equal(drone.status().lines[0],"Ready · 0 of 101 experts · 37 MB read");
   Object.assign(status,{bytes:1_013_600_000,experts:101});
-  assert.deepEqual(drone.status(),{state:"MiniMac-13 · 1.01B MoE",lines:["Ready · 101 of 101 experts · 1,014 MB read","The route planner decides its orders"]});
+  assert.deepEqual(drone.status(),{state:"RotorMind v1 · 1.01B core",lines:["Ready · 101 of 101 experts · 1,014 MB read","The route planner decides its orders"]});
   assert.deepEqual(rover.status(),drone.status());
+  assert.equal(modelCard({...status,edge:true,experts:7,bytes:104954163}).lines[0],
+    "Ready · Edge · 7 experts at peak per layer · 105 MB peak weights");
   assert.deepEqual(modelCard({...statusOf("failed","MiniMac-13 shard mismatch layer-3.bin"),bytes:4096}).lines[0],"Could not load · the file layer-3.bin does not match the package's list of files · the simulator goes on without it");
   assert.deepEqual(modelCard(offStatus("automated browser")).lines,["Off on this page · automated browser","The route planner decides its orders"]);
   for(const card of [drone.status(),modelCard({...status,experts:40,bytes:424_000_000}),modelCard(offStatus("check run")),modelCard(status,{took:41.5,quoted:38})]){
@@ -51,7 +53,7 @@ test("the Observatory's own-model block shows the machine's card for a drone and
   const standing=(id,kind)=>({id,kind,delivered:0,medianSeconds:null,reward:0,model:machines.of(id).status()});
   for(const [id,kind] of [["D2","drone"],["R1","rover"]]){
     const found=vehicleRecord(id,[standing(id,kind)],[]);
-    assert.equal(found.model.state,"MiniMac-13 · 1.01B MoE");
+    assert.equal(found.model.state,"RotorMind v1 · 1.01B core");
     assert.deepEqual(found.model.lines,["Off on this page · turned off in the address","The route planner decides its orders"]);
   }
 });
@@ -256,4 +258,9 @@ test("on the page's drone, a real delivery reaches the learner and a released or
   assert.ok(released.every(id=>!taught.some(t=>t.order===id)));
   assert.ok(trips.some(trip=>trip.outcome==="released"),"a released trip was reported and not taught");
   assert.ok(taught.every(t=>t.id===delivered.get(t.order)&&t.vehicle===t.id&&Number.isFinite(t.took)&&Number.isFinite(t.spent)&&Object.keys(t).length===5));
+});
+
+test("the model is running while it loads, is ready or starts again, and not once it has failed or is off",()=>{
+  assert.deepEqual(["loading","ready","restarting","failed"].map(state=>isRunning(statusOf(state))),[true,true,true,false]);
+  assert.equal(isRunning(offStatus("an automated browser")),false);
 });

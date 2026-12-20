@@ -1,6 +1,6 @@
 # Security Setup Guide
 
-This guide walks through setting up comprehensive security scanning for the MiniMacLLM repository.
+This guide walks through setting up comprehensive security scanning for the RotorMind repository.
 
 ## Overview
 
@@ -121,49 +121,14 @@ pip install pre-commit
 
 ### Configure Pre-commit Hooks
 
-Create `.pre-commit-config.yaml`:
+Use the checked-in [.pre-commit-config.yaml](../.pre-commit-config.yaml).
+Gitleaks extends the default rules with a model API key check. Tests and
+documentation are included. Keep private recordings and weights out of Git.
 
-```yaml
-repos:
-  - repo: https://github.com/psf/black
-    rev: 23.12.0
-    hooks:
-      - id: black
-        language_version: python3.12
-
-  - repo: https://github.com/pycqa/isort
-    rev: 5.13.0
-    hooks:
-      - id: isort
-
-  - repo: https://github.com/pycqa/bandit
-    rev: 1.7.5
-    hooks:
-      - id: bandit
-        args: ['-c', '.bandit', '-r', 'src/', 'scripts/']
-
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.18.0
-    hooks:
-      - id: gitleaks
-
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
-    hooks:
-      - id: trailing-whitespace
-      - id: end-of-file-fixer
-      - id: check-yaml
-      - id: check-added-large-files
-        args: ['--maxkb=1000']
-      - id: check-json
-      - id: detect-private-key
-```
-
-Install hooks:
-
-```bash
+```sh
+pre-commit validate-config
 pre-commit install
-pre-commit run --all-files  # Test run
+pre-commit run --all-files
 ```
 
 ## Step 5: Security Best Practices

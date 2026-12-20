@@ -44,20 +44,22 @@ venv.bak/
 .coverage
 htmlcov/
 
-# Model checkpoints - Only keep final trained model
-# Block all checkpoints
+# Keep training data, private recordings and all fitted weights local.
 checkpoints/*
-
-# EXCEPT the final model directory
-!checkpoints/wikitext_medium/
-!checkpoints/wikitext_medium/final/
-!checkpoints/wikitext_medium/final/**
-
-# Block intermediate epoch checkpoints
-checkpoints/wikitext_medium/epoch_*/
-
-# Keep README
 !checkpoints/README.md
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.pcm
+*.rgb64
+*.wav
+*.webm
+*.mp4
+**/task.json
+**/audio.bin
+**/flight.bin
+**/vision.bin
 
 # Data directory - Block all data files
 data/*

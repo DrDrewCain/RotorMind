@@ -1,6 +1,6 @@
 import {airspace,packagesFor,parcels,labelCells,readLabel,createFleet,formation} from "./flight.js";
 import {createEnergy} from "./energy.js";
-import {createOrderStream,createStandardStream} from "./delivery.js";
+import {orderStreams} from "./demand.js";
 export {valley,expedition,regions,worldRequest,vehicleCommand} from "./flight.js";
 export {placeChargers} from "./energy.js";
 export {placeName} from "./dispatch.js";
@@ -180,7 +180,7 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
   const energy=createEnergy(space,count);
   let handle=null;
   const fleet=createFleet(space,poses,record,report,{energy,air,...(bodies?{bodies}:{}),ledger:{record:event=>handle?.ledger?.record(event),enrol:vehicle=>handle?.ledger?.enrol(vehicle)}});
-  const stream=createOrderStream(site,{seed:Number.isFinite(site.seed)?site.seed:1}),standard=createStandardStream(site,{seed:Number.isFinite(site.seed)?site.seed:1});
+  const {express:stream,standard}=orderStreams(site);
   const carriage=createParcels(T,root,chargerAsset,count);
   const lamps=chargerLamps(T,root,site,chargerAsset);
   const markers=homes.map((_,i)=>errandMarker(T,root,i));
@@ -267,6 +267,9 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
   handle={
     body,ring,inventory,space,tick,reset,dispose,camera,poses,
     send:fleet.send,go:fleet.errand,sendTo:fleet.sendTo,stop:fleet.stop,status:fleet.status,observe:fleet.observe,follow:fleet.follow,
+    get flightIntent(){return fleet.flightIntent;},
+    get watchSeconds(){return fleet.watchSeconds;},
+    get clock(){return fleet.clock;},get velocities(){return fleet.velocities;},charge:i=>energy.charge(i),
     get focus(){return fleet.focus;},get targets(){return fleet.targets;},
     get stopped(){return fleet.stopped;},
     get scanning(){return fleet.scanning;},get cameraIndex(){return fleet.cameraIndex;},
