@@ -150,7 +150,7 @@ function bayState(holder,drones){
   return drones[holder]==="charged"?"full":"charging";
 }
 
-export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,report,levels,ledger,timer,sliceMs,urge,air=()=>null}){
+export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,report,levels,ledger,timer,sliceMs,urge,air,bodies}){
   const packages=packagesFor(site,random);
   const space=airspace(site,packages);
   const homes=formation(space,space.home,count);
@@ -158,7 +158,7 @@ export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,rep
   const before=poses.map(p=>({x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
   const settle=()=>poses.forEach((p,i)=>Object.assign(before[i],{x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
   const energy=createEnergy(space,count,{levels});
-  const fleet=createFleet(space,poses,record,report,{energy,air,ledger,timer,sliceMs});
+  const fleet=createFleet(space,poses,record,report,{energy,air,...(bodies?{bodies}:{}),ledger,timer,sliceMs});
   const {express:stream,standard}=orderStreams(site);
   function step(dt){
     settle();
@@ -181,10 +181,10 @@ export function drawnPose(from,to,alpha,out,reach=Infinity){
   return Object.assign(out,{x:from.x+(to.x-from.x)*alpha,y:(from.y??0)+((to.y??0)-(from.y??0))*alpha,z:from.z+(to.z-from.z)*alpha,yaw:from.yaw+turn*alpha});
 }
 
-export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey",core=null,air=()=>null}) {
+export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey",core=null,air=()=>null,bodies=null}) {
   let handle=null;
   const ledger={record:event=>handle?.ledger?.record(event),enrol:vehicle=>handle?.ledger?.enrol(vehicle)};
-  const own=core??droneCore({site,random,count,yaw:pose.yaw,record,report,ledger,air});
+  const own=core??droneCore({site,random,count,yaw:pose.yaw,record,report,ledger,air,bodies});
   const {packages,space,homes,poses,before,energy,fleet}=own;
   const reach=DRAWN_JUMP_M*(site.scale??1);
   const asked=command=>(...args)=>own.ask(()=>command(...args));

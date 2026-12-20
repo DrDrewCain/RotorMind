@@ -1,6 +1,7 @@
 import {cityTraffic,onStreet,stepTraffic,signalLight,floorTraffic,stepFloor,floorFixtures,fieldRows,waterLoops,
-  packagesFor} from "./flight.js";
+  packagesFor,biomeGround,KERB} from "./flight.js";
 import {skyUniforms,SKY_COLOURS} from "./sky.js";
+import {gather} from "./ground_bodies.js";
 
 const glslColour=rgb=>"vec3("+rgb.map(v=>v.toFixed(3)).join(",")+")";
 const cssColour=(rgb,alpha)=>"rgba("+rgb.map(v=>Math.round(255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055))).join(",")+","+alpha+")";
@@ -131,7 +132,7 @@ function cityGround(T,root,site,rng){
     c.restore();
   }
   c.lineCap="round";c.lineJoin="round";
-  for(const [extra,tone] of [[1.65,"#d9d3c6"],[.34,"#9a958b"],[.17,"#ede3ce"],[0,"#424b54"]]){
+  for(const [extra,tone] of [[KERB,"#d9d3c6"],[.34,"#9a958b"],[.17,"#ede3ce"],[0,"#424b54"]]){
     for(const [w,line] of roads){
       trace(line);c.strokeStyle=w<2&&!extra?"#838685":tone;c.lineWidth=w+extra;c.stroke();
     }
@@ -203,16 +204,14 @@ function cityGround(T,root,site,rng){
 // local metres so it stays anchored during orbit, zoom and changing sunlight.
 export function groundDetail(T,root,terrain,site,rng){
   if(site.district)return cityGround(T,root,site,rng);
-  const lake=site.kind==="synevyr",magic=site.kind==="spider",coast=site.kind==="coast";
-  const desert=site.kind==="canyon",farm=site.kind==="fields";
-  const river=["camp","valley"].includes(site.kind);
+  const magic=site.kind==="spider",desert=site.kind==="canyon",farm=site.kind==="fields";
   // Compute a single UV frame for the whole authored mesh, including the
   // outer ridges. The final texel must never be smeared across the apron.
   const geometry=terrain.geometry.clone();
   geometry.computeBoundingBox();
   const {min,max}=geometry.boundingBox;
   const spanX=max.x-min.x,spanZ=max.z-min.z;
-  const {width,depth,islands}=site.biome;
+  const {width,depth}=site.biome;
   const n=2048,c=document.createElement("canvas");
   c.width=c.height=n;
   const ctx=c.getContext("2d",{alpha:false});
@@ -250,10 +249,9 @@ export function groundDetail(T,root,terrain,site,rng){
     farm?["#e8b651","#cd9643","#e8d780"]:["#87bb4b","#adc862","#5a9146"]).map(c=>new T.Color(c));
   for(let i=0;i<9800;i++){
     const x=(rnd()-.5)*width,z=(rnd()-.5)*depth;
-    const riverX=1.65*Math.sin(-z*.39)+.8*Math.cos(z*.55);
-    const wet=(river&&Math.abs(x-riverX)<2.35)||(coast&&!islands.some(([cx,cz,rx,rz])=>Math.hypot((x-cx)/rx,(z-cz)/rz)<.74))||(lake&&Math.max(Math.abs(x),Math.abs(z))<9.4);
-    if(wet)continue;
-    const bare=(farm||magic)?Math.abs(x)<1.9:desert&&Math.abs(x+1.2*Math.sin(z*.43)-.56*Math.cos(z*.67)+2.45*Math.sin(z*.15))<1.55;
+    const ground=biomeGround(site.kind,site.biome,x,z);
+    if(ground==="water")continue;
+    const bare=ground==="road"||ground==="trail";
     const hue=palette[i%palette.length];
     for(let j=0;j<5;j++){
       const px=x+(rnd()-.5)*.42,pz=z+(rnd()-.5)*.42;
@@ -510,7 +508,7 @@ export function actorMaterial(T,{basic=false,opacity=1,walk=null,lamps=false,lig
 }
 
 export function actorKit(T,assets){
-  const group=new T.Group(),updates=[],release=[],meshes=[],missing=[];
+  const group=new T.Group(),updates=[],release=[],meshes=[],missing=[],bodies=[];
   const transform=new T.Object3D(),color=new T.Color();
   group.name="Moving actors";
   function batch(label,model,count,material,{hidden=false,stride=false,far=false}={}){
@@ -567,12 +565,36 @@ export function actorKit(T,assets){
     group.removeFromParent();
     for(const fn of release)fn();
   }
-  return {group,updates,release,batch,paint,place,pose,summary,dispose,color};
+  return {group,updates,release,batch,paint,place,pose,summary,dispose,color,bodies};
 }
 
 function heading(route,distance,span){
   const a=onStreet(route,distance-span),b=onStreet(route,distance+span);
   return -Math.atan2(b.z-a.z,b.x-a.x);
+}
+
+function streetBodies(traffic){
+  const at={x:0,z:0,dx:1,dz:0,hidden:false};
+  return (x,z,reach,out)=>{
+    for(const walker of traffic.walkers){
+      onStreet(traffic.routes[walker.route],walker.distance,at);
+      if(!at.hidden)gather(out,x,z,reach,at.x,at.z);
+    }
+    for(const car of traffic.cars)for(const along of [-car.length/2,0,car.length/2]){
+      onStreet(traffic.routes[car.route],car.distance+along,at);
+      if(!at.hidden)gather(out,x,z,reach,at.x,at.z);
+    }
+  };
+}
+
+function moverBodies(movers,routeOf){
+  const at={x:0,z:0,dx:1,dz:0,hidden:false};
+  return (x,z,reach,out)=>{
+    for(const mover of movers){
+      onStreet(routeOf(mover),mover.distance,at);
+      gather(out,x,z,reach,at.x,at.z);
+    }
+  };
 }
 
 function substeps(dt,step){
@@ -627,6 +649,7 @@ function streetLife(T,kit,site,random,parcels,clock){
   });
   if(lamps){lamps.instanceColor.needsUpdate=true;lamps.instanceMatrix.needsUpdate=true;}
   const p={x:0,z:0,dx:1,dz:0,hidden:false};
+  kit.bodies.push(streetBodies(traffic));
   kit.updates.push((time,dt)=>{
     if(lamps)lamps.visible=skyUniforms.skyNight.value>.12;
     substeps(dt,step=>stepTraffic(traffic,time,step));
@@ -897,6 +920,7 @@ function farmWork(T,kit,site,random,parcels){
   const tractors=fieldRows(site,random,parcels);
   const mesh=kit.batch("Tractors","field_tractor",tractors.length,actorMaterial(T));
   if(!mesh)return;
+  kit.bodies.push(moverBodies(tractors,tractor=>tractor.route));
   kit.updates.push((time,dt)=>{
     tractors.forEach((t,i)=>{
       t.distance+=t.speed*dt;
@@ -971,7 +995,8 @@ function motion(kit,clock,extra=()=>{}){
     clock.value+=dt;
     for(const update of kit.updates)update(clock.value,dt);
   }
-  return {tick,summary:kit.summary,dispose:()=>{kit.dispose();extra();}};
+  const bodies=(x,z,reach,out)=>{for(const lister of kit.bodies)lister(x,z,reach,out);};
+  return {tick,summary:kit.summary,bodies,dispose:()=>{kit.dispose();extra();}};
 }
 
 export function fieldMotion(T,root,site,assets,random,parcelRandom){
@@ -1003,6 +1028,7 @@ export function floorMotion(T,root,site,assets,random,parcelRandom){
   const clock={value:0},kit=actorKit(T,assets);
   const parcels=packagesFor(site,parcelRandom);
   const traffic=floorTraffic(site,random,parcels);
+  kit.bodies.push(moverBodies(traffic.movers,mover=>traffic.routes[mover.route]));
   const groups=new Map();
   traffic.movers.forEach(mover=>{
     if(!groups.has(mover.kind))groups.set(mover.kind,[]);

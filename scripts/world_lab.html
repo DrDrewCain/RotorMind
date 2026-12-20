@@ -255,6 +255,7 @@ import {packagesFor} from "/flight.js";
 import {createPov} from "/pov.js";
 import {cityGround,GROUND_MODELS} from "/ground.js";
 import {senseGround} from "/fleet_sense.js";
+import {groundBodies,cityBodies} from "/ground_bodies.js";
 import {PEOPLE_KINDS,PEOPLE_PARTS} from "/people.js";
 import {createObservatory} from "/observatory.js";
 import {startDecisions} from "/decision_keeper.js";
@@ -1324,7 +1325,8 @@ function initVehicle(){
   const ledger={...books,record:event=>{const result=books.record(event);try{decisions.keeper.booked(event);}catch{}try{live?.booked(event);}catch{}return result;},quiet:hasPickupPoint(site)?null:"Nothing is picked up here, so no orders come"};
   const eyes=()=>visionFrame&&visionFrame.index===fleetWorld?.core.fleet.cameraIndex?visionFrame:null;
   fleetWorld=worldModule.createWorld({T,site,assets:library.geometry,parent:scene,host,camera,view:{labelHost:$("flightLabels"),onFollow:()=>setCam("follow")},
-    hidden:()=>camMode==="robot",drones:agentCount,start:Date.now(),weather:world.weather,air:()=>world.weather?.air??null,record,report:flightStatus,ledger,eyes,yaw:robotState.yaw});
+    hidden:()=>camMode==="robot",drones:agentCount,start:Date.now(),weather:world.weather,air:()=>world.weather?.air??null,
+    bodies:groundBodies(()=>[siteRoot?.userData.motion?.bodies,ground?cityBodies(ground):null]),record,report:flightStatus,ledger,eyes,yaw:robotState.yaw});
   drone=droneModule.createDrone({T,block,cyl,scene,site,pose:robotState,asset:library.geometry.get("delivery_quad"),chargerAsset,count:agentCount,
     random:LW.rng(LW.hash(site.seed,"current")),record,report:flightStatus,core:fleetWorld.core});
   drone.ledger=ledger;

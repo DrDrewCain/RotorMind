@@ -14,7 +14,8 @@ import * as LW from "../../scripts/living_world.js";
 
 const json=path=>JSON.parse(readFileSync(new URL("../../"+path,import.meta.url)));
 const manifest=json("assets/models/manifest.json");
-const seconds=180,start=Date.UTC(2026,11,16,15);
+// Allow full-length city deliveries to finish before comparing the three playback rates.
+const seconds=300,start=Date.UTC(2026,11,16,15);
 const at=name=>SENSE_FIELDS.indexOf(name);
 
 async function three(){
@@ -29,8 +30,8 @@ async function three(){
 }
 
 function chicago(){
-  const named=placeIndex(json("assets/places.json"))("Chicago");
-  const request=cityRequest(json("assets/cities/index.json").cities,"Chicago",named);
+  const places=placeIndex(json("assets/places.json")),named=places("Chicago");
+  const request=cityRequest(json("assets/cities/index.json").cities,"Chicago",named,places.population);
   const layer=JSON.parse(gunzipSync(readFileSync(new URL("../../assets/cities/"+request.city.slug+".json.gz",import.meta.url))));
   return {request,layer};
 }
@@ -136,6 +137,8 @@ test("one seeded Chicago episode with the page's own values gives the same rows,
   assert.ok(rows.some(row=>row[at("crossing_change")]>0)&&rows.some(row=>row[at("cars_near")]>0),"crossings and cars are sensed");
   assert.ok(rows.some(row=>row[at("n0_kind")]===1&&row[at("n0_vf")]!==0),"some person's velocity is sensed");
   assert.ok(rows.some(row=>row[at("n0_kind")]!==0&&row[at("n0_vf")]===0&&row[at("n0_vs")]===0),"some body is sensed before its second sighting, with no velocity");
+  assert.ok(city.request.population>0);
+  assert.equal(recorded.header.world.site.population,city.request.population);
   assert.equal(recorded.header.world.seed,city.request.seed);
   assert.equal(recorded.header.scans,0,"no drone scanned, so no frame could change what happened");
   assert.equal(recorded.header.world.vision.frames,"blank");

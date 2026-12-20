@@ -46,22 +46,22 @@ export function countingTimer(looks,asked=looks){
 
 /**
  * @typedef {{pixels:Uint8Array|Uint8ClampedArray,width:number,height:number}} Frame
- * @typedef {{seed:number,start?:number[],kind?:string,label?:string,city?:{slug?:string,area?:number,scale?:number}}} Site
+ * @typedef {{seed:number,start?:number[],kind?:string,label?:string,population?:number|null,city?:{slug?:string,area?:number,scale?:number}}} Site
  * @typedef {{record:(event:unknown)=>void,enrol:(vehicle:{id:string,kind:string})=>{accepted:boolean,reason?:string}}} Ledger
  * @typedef {{T:object,site:Site,assets:Map<string,unknown>,parent:object,host:{clientWidth:number,clientHeight:number},camera:object,view?:object,
- *   drones?:number,charge?:{drones:number[]|null}|null,start:number,weather?:unknown,air?:()=>unknown,looks?:number,asked?:number,
+ *   drones?:number,charge?:{drones:number[]|null}|null,start:number,weather?:unknown,air?:()=>unknown,bodies?:(()=>unknown[])|null,looks?:number,asked?:number,
  *   record?:(event:unknown)=>void,report?:(status:unknown)=>void,ledger?:Ledger|null,eyes?:(()=>Frame|null)|null,hidden?:()=>boolean,yaw?:number}} WorldOptions
  */
 
 /** @param {WorldOptions} options */
-export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,charge=null,start,weather=null,air=()=>null,looks=PLANNER.looks,asked=PLANNER.asked,
+export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,charge=null,start,weather=null,air=()=>null,bodies=null,looks=PLANNER.looks,asked=PLANNER.asked,
   record=()=>{},report=()=>{},ledger=null,eyes=null,hidden=()=>false,yaw=site.start?.[2]??0}){
   if(!Number.isFinite(start))throw Error("a world needs its starting time");
   const planner=countingTimer(looks,asked);
   let askedAt=-1,askedHeard=false;
   function urge(){planner.press(true);askedAt=count;askedHeard=false;}
   const core=droneCore({site,random:LW.rng(LW.hash(site.seed,"parcels")),count:drones,yaw,record,report,levels:charge?.drones??undefined,ledger,
-    air,timer:planner.timer,sliceMs:planner.sliceMs,urge});
+    air,bodies,timer:planner.timer,sliceMs:planner.sliceMs,urge});
   /** @type {{poses:{x:number,z:number}[]}|null} */
   let machinesOnGround=null;
   const hiddenFrom=site.city?LIFE_HIDDEN_M*(site.city.scale??1):0;
@@ -80,7 +80,7 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
   const machines=()=>[...core.fleet.vehicles.filter(v=>v.kind==="drone"),...(ground?.machines??[])];
   const header={
     seed:site.seed,
-    site:{kind:site.kind??null,city:site.city?.slug??null,area:site.city?.area??null,label:site.label??null},
+    site:{kind:site.kind??null,population:site.population??null,city:site.city?.slug??null,area:site.city?.area??null,label:site.label??null},
     start,weather,
     charge:{drones:core.energy.snapshot(core.poses).charge,ground:Object.fromEntries((ground?.machines??[]).map(v=>[v.id,v.charge]))},
     step:{seconds:STEP_S,perSecond:STEPS_PER_SECOND,lookEvery:LOOK_STEPS},
