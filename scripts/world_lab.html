@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MiniMac-13 MoE-Jepa · Drone simulator</title>
+<title>RotorMind v1 · Drone simulator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101820'/%3E%3Cg fill='none' stroke='%2351ceff' stroke-width='2.5'%3E%3Ccircle cx='9' cy='9' r='4.5'/%3E%3Ccircle cx='23' cy='9' r='4.5'/%3E%3Ccircle cx='9' cy='23' r='4.5'/%3E%3Ccircle cx='23' cy='23' r='4.5'/%3E%3Cpath d='M12 12l8 8M20 12l-8 8'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
@@ -56,6 +56,13 @@ button[aria-pressed=true]{color:#68f2ca;background:#11332f;border-color:#377a68}
 #command{left:50%;bottom:max(var(--margin),env(safe-area-inset-bottom));transform:translateX(-50%);width:min(405px,calc(100% - 2 * var(--margin)));gap:6px;padding:6px 7px 6px 16px;border-radius:28px}
 #command:focus-within{border-color:#74edcf}
 #command>svg{color:#8feaca;flex-shrink:0}
+#command:has(#speak:not([hidden])){padding-left:7px}
+#command:has(#speak:not([hidden]))>svg{display:none}
+#speak{width:38px;height:38px;flex-shrink:0;padding:0;border-radius:50%;background:transparent;color:#8feaca;border:1px solid #8feaca45}
+#speak svg{display:block;margin:auto}
+#speak[aria-pressed=true]{background:#a64536;color:white}
+#voiceToggle[aria-checked=true]{color:var(--accent);background:#11332f;border-color:#377a68}
+#voiceToggle:focus-visible,#speak:focus-visible{outline:2px solid #8feaca}
 #instruction{color:white;flex:1;min-width:0;padding:8px 4px;font-size:15px;outline:none;background:transparent;border:0}
 #instruction::placeholder{color:#c6d4d8}
 #send{display:flex;align-items:center;border-radius:50%;width:38px;height:38px}
@@ -187,6 +194,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 <section id="diagnostics" class="sheet" aria-label="Diagnostics" hidden>
 <h1>Diagnostics</h1>
 <div id="hud"><b id="title">Preparing site</b><span id="pose"></span></div>
+<div id="voicePanel" hidden>
+<button id="voiceToggle" type="button" role="switch" aria-checked="false" aria-label="Voice commands" aria-describedby="voiceHelp">Voice commands · Off</button>
+<div class="muted" id="voiceHelp">For this tab only. Tap the mic to speak, then review and send. Anyone nearby can be heard.</div>
+</div>
+<div id="flightPanel" hidden><h2>Flight forecast · 1 s ahead</h2><div class="mono" id="flightStats"></div>
+<div class="muted">Last 600 predictions · Flight planner in control</div></div>
 <div id="visionPanel" hidden><h2 id="visionTitle"></h2><div class="mono" id="visionStats"></div></div>
 <div id="inset"><canvas id="camera" width="480" height="288"></canvas><span id="cameraStatus"></span></div>
 <canvas id="map" width="520" height="390" aria-label="Site map"></canvas>
@@ -220,6 +233,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 </div>
 <form id="command">
 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 18-9-4-9 4z"/></svg>
+<button id="speak" type="button" title="Speak a command" aria-label="Speak a command" aria-pressed="false" hidden>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>
+</button>
 <input id="instruction" aria-label="Flight command" placeholder="Give a task or describe a world…" maxlength="120" autocomplete="off" required disabled>
 <button class="primary" id="send" title="Send task" aria-label="Send task" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
 </form>
@@ -364,7 +380,13 @@ let site = null, siteRoot = null, chunks = [], obstacleCount = 0, robotState = n
 let camMode = params.get("cam") ?? "follow", patrol = params.get("patrol") === "1", wipe = params.get("wipe") === "1";
 let driveModule, selector, track=null, planning=false, requestId=0, placing=false, showMask=false;
 let droneModule, drone=null, ground=null, senses=null;
-const decisions=startDecisions({factory:globalThis.indexedDB,origin:staticFleet?"":location.origin,minimac:()=>live,lessons:()=>live?.summary().lessons??0,onKept:()=>{if(!$("record").hidden)void decisionRecord.refreshIfIdle();}});
+let monitorFlight=null;
+function forecastError(){
+  monitorFlight=null;
+  $("flightPanel").hidden=false;
+  put("flightStats","Forecast unavailable");
+}
+const decisions=startDecisions({factory:globalThis.indexedDB,origin:!staticFleet&&document.documentElement.dataset.keepDecisions==="1"?location.origin:"",minimac:()=>live,lessons:()=>live?.summary().lessons??0,onKept:()=>{if(!$("record").hidden)void decisionRecord.refreshIfIdle();}});
 let modelRunning=()=>true;
 const decisionRecord=createDecisionRecord($("decisionRecord"),{running:()=>modelRunning(),history:piece=>decisions.store.history(piece),failure:decisions.failure,waiting:id=>decisions.keeper.waiting(id),answer:decision=>decisions.keeper.answer(decision.id),live:id=>decisions.keeper.entry(id),piece:10,onReading:reading=>$("record").classList.toggle("reading",reading)});
 document.querySelector('[data-view="record"]')?.addEventListener("click",()=>{void decisionRecord.refresh();});
@@ -1145,7 +1167,16 @@ window.addEventListener("blur",()=>keys.clear());
 function stepRobot(dt) {
   const r = robotState;
   ground?.tick(dt*flightRate);
-  if(drone){drone.tick(dt*flightRate);return;}
+  if(drone){
+    drone.tick(dt*flightRate);
+    if(monitorFlight){
+      try{
+        const stats=monitorFlight(drone);
+        if(stats)put("flightStats",stats);
+      }catch{forecastError();}
+    }
+    return;
+  }
   if (track) {
     let remaining = dt*flightRate;
     while (track && remaining>0) {
@@ -2155,8 +2186,21 @@ await initialWorld();
 if (params.get("patrol")==="1") startPatrol();
 world.start();
 requestAnimationFrame(frame);
+if(modelChoice.on&&droneModule&&!startGround&&document.documentElement.dataset.flight){
+  import("/flight_forecast.js").then(async m=>{
+    const predict=await m.loadFlight(document.documentElement.dataset.flight);
+    monitorFlight=m.flightMonitor(predict);
+    $("flightPanel").hidden=false;
+  }).catch(forecastError);
+}
 if(modelChoice.on&&droneModule&&!startGround)Promise.all([import("/fleet_inference.js"),import("/live_model.js")]).then(([m,l])=>{
-  fleetModel=m.startModel({hidden:()=>document.hidden,onChange:()=>{live?.pump();lab.observatory.refresh();}});
+  const edge=params.get("edge")==="1";
+  fleetModel=m.startModel({edge,hidden:()=>document.hidden,onChange:()=>{live?.pump();lab.observatory.refresh();}});
+  const audio=document.documentElement.dataset.audio;
+  if(audio)import("/spoken_command.js").then(mod=>{
+    const cancel=mod.spokenCommand(fleetModel,audio,$("speak"),$("instruction"),$("notice"),$("voiceToggle"));
+    if(cancel)$("command").addEventListener("submit",cancel);
+  }).catch(()=>{$("speak").hidden=true;});
   const digest=document.documentElement.dataset.vision;
   const panorama=digest?dronePanorama(digest):undefined;
   live=l.createLiveModel({model:fleetModel,panorama,learner:l.startLearner({vision:digest,onChange:()=>lab.observatory.refresh()}),rate:flightRate,onChange:()=>lab.observatory.refresh()});

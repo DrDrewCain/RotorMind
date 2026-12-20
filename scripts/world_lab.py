@@ -43,6 +43,9 @@ THREE = ROOT / "data" / "robots-10" / "three.module.min.js"
 THREE_HASH = "f7cee3c7533449a1505cc12cb5128b89e3d4fd3d7ea62b05f9f5464a217472ee"
 WEB_MODEL = ROOT / "checkpoints" / "minimac-web"
 VISION = ROOT / "checkpoints" / "minimac-13-moe-jepa" / "vision.bin"
+AUDIO = VISION.with_name("audio.bin")
+FLIGHT = VISION.with_name("flight.bin")
+FLIGHT_BYTES = 2 * (67 * 64 + 65 * 64 + 65 * 10) * 4
 VISION_BYTES = (192 * 48 + 48 + 48 * 16 + 16) * 4
 BRAIN_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}\.(?:json|bin|wasm)")
 BRAIN_TYPES = {".json": "application/json", ".bin": "application/octet-stream", ".wasm": "application/wasm"}
@@ -52,7 +55,7 @@ CAMERA = ROOT / "checkpoints" / "camera-11" / "camera.npz"
 FRAMES = ROOT / "data" / "robots-10" / "frames"
 REPORTS = ROOT / "data" / "living-world"
 REPORT_NAMES = frozenset(("vision_gate", "readout_score", "bench", "calibration", "samples"))
-LINKABLE = frozenset(("place", "weather", "kind", "size", "siteSeed", "look", "mode", "range", "speed", "quality", "models",
+LINKABLE = frozenset(("edge", "place", "weather", "kind", "size", "siteSeed", "look", "mode", "range", "speed", "quality", "models",
                       "cam", "wipe", "rate", "fleet", "sync", "scale", "model"))
 PORT = 7463
 RESERVED = frozenset(range(7448, 7453)) | {7461, 7462}
@@ -503,6 +506,8 @@ class Lab:
         self.weather = weather
         self.thoughts = thoughts
         self.vision: bytes | None = None
+        self.flight: bytes | None = None
+        self.audio: bytes | None = None
 
     def register(self, raw: bytes) -> bytes:
         key = sha256(raw).hexdigest()
@@ -572,6 +577,11 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
         local_fonts = True
         linkable = LINKABLE
 
+        def end_headers(self) -> None:
+            permission = "(self)" if lab.audio is not None else "()"
+            self.send_header("Permissions-Policy", f"microphone={permission}")
+            super().end_headers()
+
         def brain(self, name: str) -> None:
             entry = package.get(name)
             if entry is None:
@@ -609,10 +619,17 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
             parts = urlsplit(self.path)
             if parts.path == "/" and re.fullmatch(r"[A-Za-z0-9_=&.,%+'()!*~-]{0,200}", parts.query):
                 html = page.read_bytes()
-                if lab.vision is not None:
-                    digest = sha256(lab.vision).hexdigest().encode("ascii")
-                    html = html.replace(b'<html lang="en">', b'<html lang="en" data-vision="' + digest + b'">', 1)
+                if lab.thoughts is not None:
+                    html = html.replace(b'<html lang="en"', b'<html lang="en" data-keep-decisions="1"', 1)
+                for field_name, data in ((b"vision", lab.vision), (b"flight", lab.flight), (b"audio", lab.audio)):
+                    if data is not None:
+                        attr = b' data-' + field_name + b'="' + sha256(data).hexdigest().encode("ascii") + b'"'
+                        html = html.replace(b'<html lang="en"', b'<html lang="en"' + attr, 1)
                 self.send(html, "text/html; charset=utf-8")
+            elif self.path == "/audio.bin" and lab.audio is not None:
+                self.send(lab.audio, "application/octet-stream")
+            elif self.path == "/flight.bin" and lab.flight is not None:
+                self.send(lab.flight, "application/octet-stream")
             elif self.path == "/vision.bin" and lab.vision is not None:
                 self.send(lab.vision, "application/octet-stream")
             elif self.path.startswith("/brain/"):
@@ -783,8 +800,9 @@ def main() -> None:
     parser.add_argument("--three", type=Path, default=THREE)
     parser.add_argument("--snapshots", type=Path, help="Accept PNG snapshots from the page into this directory")
     parser.add_argument("--no-live-weather", action="store_true", help="Never ask Open-Meteo; the page runs seeded weather")
-    parser.add_argument("--no-panorama", action="store_true", help="Skip the optional MiniMac visual readout")
-    parser.add_argument("--thoughts", type=Path, help="Append MiniMac's decisions from the page to daily files here")
+    parser.add_argument("--no-voice", action="store_true", help="Withhold audio weights and block browser microphone access")
+    parser.add_argument("--no-panorama", action="store_true", help="Skip the optional RotorMind visual readout")
+    parser.add_argument("--thoughts", type=Path, help="Append RotorMind's decisions from the page to daily files here")
     args = parser.parse_args()
     if args.port in RESERVED or not 1024 <= args.port <= 65535:
         parser.error("Choose a free port outside 7448-7452, 7461 and 7462")
@@ -792,6 +810,15 @@ def main() -> None:
         lab = Lab(args.three.read_bytes(), Library(), camera=load_camera(), snapshots=args.snapshots,
                   weather=None if args.no_live_weather else WeatherFeed(city_table(CITIES / "index.json"), open_meteo),
                   thoughts=None if args.thoughts is None else ThoughtStore(args.thoughts))
+        if not args.no_voice and AUDIO.is_file():
+            lab.audio = read_brain(AUDIO)
+            if not lab.audio or len(lab.audio) > 2_000_000:
+                raise ValueError("Unexpected audio checkpoint size")
+        if FLIGHT.is_file():
+            with FLIGHT.open("rb") as weights:
+                lab.flight = weights.read(FLIGHT_BYTES + 1)
+            if len(lab.flight) != FLIGHT_BYTES:
+                raise ValueError("Unexpected flight checkpoint size")
         if not args.no_panorama and VISION.is_file():
             with VISION.open("rb") as weights:
                 lab.vision = weights.read(VISION_BYTES + 1)
@@ -801,7 +828,7 @@ def main() -> None:
         parser.error(str(error))
         return
     with serve(lab, args.port) as server:
-        print(f"MiniMac living world lab at http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"RotorMind v1 simulator at http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

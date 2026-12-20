@@ -14,11 +14,17 @@ const trial=()=>({
 });
 
 test("overlapping deliveries cannot change an already issued prediction",()=>{
+  assert.equal(replay(trial()).extrapolation,"unbounded");
+  const guarded=trial();
+  guarded.vision.extrapolation="bounded";
+  assert.equal(replay(guarded).extrapolation,"bounded");
   const {rows,delivered,featured}=replay(trial());
   assert.equal(delivered,3);
   assert.equal(featured,2);
   const result=summarize(rows);
   assert.equal(result.pairs,1);
+  assert.equal(result.seconds.withinTenPercent.quote,0);
+  assert.equal(result.seconds.withinTenPercent.adaptiveVision,1);
   assert.equal(result.seconds.adjustedPlanner.mae,0);
   assert.equal(result.seconds.visionResidual.mae,0);
   assert.equal(result.seconds.vision.mae,30);
@@ -29,7 +35,7 @@ test("overlapping deliveries cannot change an already issued prediction",()=>{
 
 test("reject partial runs, mismatched metrics, duplicate reads and corrupt inputs",()=>{
   for(const mutate of [
-    t=>t.goal++,t=>t.vision.vision++,t=>t.messages[1].vector.pop(),
+    t=>t.goal++,t=>t.vision.vision++,t=>t.vision.extrapolation="unknown",t=>t.vision.calibration="unknown",t=>t.messages[1].vector.pop(),
     t=>t.messages[1].vector[0]=NaN,t=>t.messages.splice(1,0,view("a")),
     t=>t.messages.push(done("unknown",12)),t=>t.live.saved--,t=>t.format=2,t=>t.messages[0].raw.pop()
   ]){

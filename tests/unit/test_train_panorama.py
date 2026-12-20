@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from scripts.train_panorama import FACES, INPUT, encoder, masked, observations, split, train
+from scripts.train_panorama import FACES, INPUT, encoder, masked, observations, split, train, yaw_views
 from scripts.world_lab import VISION_BYTES
 
 
@@ -17,6 +17,24 @@ def test_encoder_ignores_the_missing_view() -> None:
     sample[:, 2] += 7
     torch.testing.assert_close(before, masked(sample, 2))
     assert not torch.equal(before, masked(sample, 3))
+
+
+def test_yaw_rotates_horizon_and_both_poles_without_touching_validation(tmp_path: Path) -> None:
+    rng = torch.Generator().manual_seed(83)
+    pixels = torch.randint(256, (16, FACES, INPUT), generator=rng, dtype=torch.uint8)
+    source, test = tmp_path / "One.rgb", tmp_path / "Two.rgb"
+    source.write_bytes(pixels[:8].numpy().tobytes())
+    test.write_bytes(pixels[8:].numpy().tobytes())
+    data, valid = split(tmp_path, "Two", yaw_augment=True)
+    assert len(data) == 32 and len(valid) == 8
+    torch.testing.assert_close(valid, observations(test))
+    torch.testing.assert_close(data[:8], observations(source))
+    torch.testing.assert_close(data[8:16, :4], data[:8, [1, 2, 3, 0]])
+    torch.testing.assert_close(data[8:16, 4, :3], data[:8, 4, 21:24])
+    torch.testing.assert_close(data[8:16, 5, :3], data[:8, 5, 168:171])
+    test.write_bytes(yaw_views(pixels[:8])[8:16].numpy().tobytes())
+    with pytest.raises(ValueError, match="overlap"):
+        split(tmp_path, "Two", yaw_augment=True)
 
 
 def test_rejects_unseen_split_overlap_and_partial_frames(tmp_path: Path) -> None:

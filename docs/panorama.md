@@ -1,10 +1,12 @@
-# MiniMac-13 MoE-Jepa
+# RotorMind v1
 
-The simulator pairs MiniMac's browser MoE with a small, locally trained 360°
+The simulator pairs RotorMind's browser MoE with a small, locally trained 360°
 camera encoder. The model predicts how much to add to a route's duration and
 energy quote. Diagnostics shows the estimate for each active job and recent
 mean absolute errors on matched trips. Dispatch and flight remain under the
 route planner's control. Camera classification and collision checks are separate.
+
+See [Flight evaluation](flight-evaluation.md) for the separate motion model and dispatch tests.
 
 ## Train on local scenes
 
@@ -34,6 +36,21 @@ Training checks for duplicate observations across splits. It writes
 Use `--output` with a new directory to preserve an earlier experiment.
 Only the 40,192-byte encoder export is needed by the browser.
 
+For the larger experiment, use a fresh folder with 20 training cities and
+one validation city. Keep Seattle, Vancouver and Munich out of that folder.
+
+```sh
+CITIES=Amsterdam,Bangkok,Barcelona,Beijing,Berlin,Boston,Cairo,Chicago,Dubai,Istanbul,London,Miami,Mumbai,Paris,Rome,Seoul,Shanghai,Singapore,Sydney,Tokyo,Toronto \
+  node scripts/collect_views.cjs "$out/cities"
+python -m scripts.train_panorama "$out/cities" --holdout Miami --epochs 42 \
+  --seed 83 --yaw-augment --output "$out/rotated"
+```
+
+This saves a separate candidate in `$out/rotated`. The trainer turns each
+training cube by 0°, 90°, 180° and 270°, keeping the poles aligned with the
+horizon. It reports 1,280 original poses and 5,120 training examples. Miami's
+64 poses keep their original orientation. Overlap checks include rotated views.
+
 Restart the lab after training, omitting `--no-panorama`.
 
 ```sh
@@ -56,7 +73,7 @@ export the fleet continues with the browser core alone.
    from an exponential moving average of the encoder. Other locations facing
    the same direction supply negatives. An auxiliary reconstruction loss
    preserves appearance. Only the shared encoder is needed at inference.
-3. On each eligible drone assignment, a control gets MiniMac's 896 hidden
+3. On each eligible drone assignment, a control gets RotorMind's 896 hidden
    features. A second readout gets the same features plus 96 visual values.
    Both predict corrections to the same quote, with a floor of zero on final
    duration and energy. The first eligible delivery supplies a lesson.
@@ -65,6 +82,37 @@ export the fleet continues with the browser core alone.
    encoder stay fixed during flight. A new visual checkpoint invalidates both
    matched readouts together, preserving unrelated learning. Busy, late or
    failed captures and reassigned jobs cannot teach just one of the pair.
+
+Both readouts limit extrapolation when an early feature has almost no
+variance. With `n` past lessons in a regression window, each incoming
+standardized feature is clipped to ±max(3, √(n−1)). That range contains all
+observed training values. The limit applies to predictions and to the errors
+used for weighting windows. The planner and ordinary MoE readouts are unchanged.
+
+The drone comparison uses `route-v3`. Duration begins with a route-length
+correction for overlapping climb and cruise. Energy starts at 1.09 times
+the quote. A bounded residual and recent ratios update both estimates.
+After three completed trips, a stable local pace gets more weight than a
+variable one. Stopped and withdrawn jobs supply no ratios. Replay keeps
+the older `median8` and `route-v2` rules so recorded histories can still
+be checked. The [model card](../MODEL_CARD.md) gives paired results.
+
+## Match a missing camera face
+
+Set `FULL_RGB=1` when running `scripts/collect_views.cjs` to save full-size
+faces alongside the pooled RGB grids. Use 64 poses per city. Train the
+[baseline matcher](flight-evaluation.md#camera-matching) on the encoder's
+original training maps. Keep the holdout cities out of that training folder.
+Place paired files for all maps in a separate directory for the detail run.
+
+```sh
+python -m scripts.match_detail "$out/paired" "$out/baseline/matcher.pt" "$out/detail" --encoder "$out/rotated"
+```
+
+The offline scorer checks each full-resolution face against its pooled
+copy and rejects repeated panoramas. It compares neighboring edges and
+the encoder prediction with 64 candidates. Selection uses the encoder's
+validation map. `matches.json` reports each held-out city's ranks.
 
 ## Verify performance
 
@@ -80,7 +128,9 @@ node scripts/evaluate_panorama.mjs "$out/trials" > "$out/report.json"
 ```
 
 The pair goal is a minimum. Replay checks the browser's last 40 lessons
-before pooling all paired trips and refuses mixed checkpoint digests.
+before pooling all paired trips and refuses mixed checkpoint digests or
+extrapolation rules. Traces without an extrapolation field use the original
+unbounded calculation.
 Compare `hiddenResidual` and `visionResidual` to isolate the camera's effect.
 The report also includes absolute predictions, raw offer facts, original
 quotes and the planner adjusted by its prior mean error at assignment.
@@ -105,3 +155,24 @@ The adjusted planner averaged 22.67 seconds on the same trips. The camera
 helped on 24 trips, hurt on 23 and tied once. The run captured 63 views,
 skipped one busy request and had zero capture failures. One seed per city
 and the regression in Seattle leave the benefit uncertain.
+
+### Four-heading experiment
+
+The 20-city model was selected by top-five retrieval on Miami (77.86%).
+Each evaluation used 384 queries and 64 candidates per bearing. Munich was
+held back until selection. Seattle and Vancouver were previous benchmarks.
+
+| City | Eight cities, top one | Four headings, top one | Eight cities, top five | Four headings, top five |
+| --- | ---: | ---: | ---: | ---: |
+| Munich | 10.16% | 26.82% | 29.17% | 53.13% |
+| Seattle | 17.19% | 35.94% | 48.44% | 70.31% |
+| Vancouver | 16.41% | 38.80% | 48.44% | 70.05% |
+
+For the flight comparison, replay used the same camera inputs, MiniMac
+features and delivery order for every checkpoint. The 20 Munich deliveries
+that motivated the extrapolation fix were excluded. On 20 new deliveries
+per city (seed 139), mean absolute ETA error was 7.95 seconds without vision,
+7.55 with the eight-city model and 7.66 with the four-heading model. All
+three used the same bounded calculation. Vision with four headings improved
+31 estimates, worsened 24 and tied five compared with the control. This small
+sample does not establish which encoder forecasts best across other missions.

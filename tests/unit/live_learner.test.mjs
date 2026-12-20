@@ -482,3 +482,61 @@ test("quote corrections train on the miss, survive replay, and leave other heads
   incomplete[0].scored.error.quote=null;
   assert.deepEqual(learner(heads).restore(live.save(),incomplete).refused,["view"]);
 });
+
+test("bounded heads limit unseen features after nearly identical lessons, including on restore",()=>{
+  const legacy={...identity,target:"quoteResidual"};
+  const heads={view:{...legacy,extrapolation:"bounded"},other:legacy};
+  const live=learner(heads),lessons=[];
+  const ask=(engine,job,value)=>engine.offer({job,kind:"drone",machine:job,t:1,quote:{seconds:40,energy:10},
+    inputs:{view:[value],other:[value]}});
+  for(const [id,x,y] of [["a",1,39],["b",1+2**-20,41]]){
+    ask(live,id,x);
+    lessons.push(live.deliver(id,{teaches:true,outcome:{seconds:y,energy:10}}).lesson);
+  }
+  const bounded=ask(live,"c",1+2**-19);
+  const outside=ask(live,"d",2);
+  assert.deepEqual(outside.view,bounded.view);
+  assert.ok(outside.view.seconds>40&&outside.view.seconds<=43);
+  assert.ok(outside.other.seconds>1000);
+  assert.deepEqual(ask(live,"e",0).view,ask(live,"f",1-2**-20).view);
+  const restored=learner(heads);
+  assert.deepEqual(restored.restore(live.save(),lessons).refused,[]);
+  assert.deepEqual(ask(restored,"d",2),outside);
+  const result=live.deliver("d",{teaches:true,outcome:{seconds:42,energy:10}});
+  for(const p of result.lesson.heads.view.bank)assert.ok(Math.abs(p[0]-(outside.view.seconds-40))<1e-10);
+  assert.deepEqual(learner({...heads,view:legacy}).restore(restored.save(),lessons).refused,["view"]);
+});
+
+test("median calibration is local to the vehicle kind, resists outliers and replays",()=>{
+  const heads={image:{...identity,target:"quoteResidual",calibration:"median8"},plain:{...identity,target:"quoteResidual"}};
+  const live=learner(heads),lessons=[];
+  const ask=(engine,job,kind="drone")=>engine.offer({job,kind,machine:job,t:1,quote:{seconds:100,energy:5},
+    inputs:{image:[1],plain:[1]}});
+  for(const [id,seconds] of [["one",80],["two",80],["delay",2000]]){
+    ask(live,id);
+    lessons.push(live.deliver(id,{teaches:true,outcome:{seconds,energy:6}}).lesson);
+  }
+  const forecast=ask(live,"four");
+  assert.equal(forecast.image.seconds,.25*forecast.plain.seconds+.75*80);
+  assert.equal(forecast.image.energy,6);
+  assert.equal(ask(live,"rover","rover").image,null);
+  const restored=learner(heads);
+  assert.deepEqual(restored.restore(live.save(),lessons).refused,[]);
+  assert.deepEqual(ask(restored,"four"),forecast);
+});
+
+test("the drone calibration bounds exceptional delays and survives restoration",()=>{
+  const heads={image:{...identity,target:"quoteResidual",extrapolation:"bounded",calibration:"route-v3"}};
+  const live=learner(heads),lessons=[];
+  const ask=(engine,job)=>engine.offer({job,kind:"drone",machine:job,t:1,quote:{seconds:100,energy:5},inputs:{image:[1]}});
+  for(const [id,seconds] of [["one",80],["two",80],["delay",2000],["four",80]]){
+    ask(live,id);
+    lessons.push(live.deliver(id,{teaches:true,outcome:{seconds,energy:seconds===2000?75:5.5}}).lesson);
+  }
+  const forecast=ask(live,"five");
+  assert.ok(forecast.image.seconds>=68&&forecast.image.seconds<=95);
+  assert.ok(forecast.image.energy>5&&forecast.image.energy<6);
+  const restored=learner(heads);
+  assert.deepEqual(restored.restore(live.save(),lessons).refused,[]);
+  assert.deepEqual(ask(restored,"five"),forecast);
+});

@@ -11,7 +11,10 @@ import {modelName} from "./machine_model.js";
 import {CONTROL_HEAD,PANORAMA_HEAD,WIDTH,pairedErrors} from "./panorama.js";
 
 const correction={target:"quoteResidual"};
-const heads={hidden:{},vision:{},hiddenResidual:correction,visionResidual:correction,factsResidual:correction};
+const adaptive={...correction,extrapolation:"bounded",calibration:"median8"};
+const route={...adaptive,calibration:"route-v2"};
+const local={...adaptive,calibration:"route-v3"};
+const heads={localVision:local,localHidden:local,routeVision:route,routeHidden:route,adaptiveVision:adaptive,adaptiveHidden:adaptive,hidden:{},vision:{},hiddenResidual:correction,visionResidual:correction,factsResidual:correction};
 const mean=values=>values.reduce((sum,v)=>sum+v,0)/values.length;
 const valid=pair=>Number.isFinite(pair?.seconds)&&Number.isFinite(pair?.energy);
 
@@ -19,6 +22,13 @@ export function replay(trace){
   const {format,city,seed,site,layout,model,vision,live,messages,goal}=trace;
   assert.equal(format,3);
   assert.equal(vision.target,'quoteResidual');
+  // Earlier traces used unbounded ridge projections. Keep their original
+  // predictions reproducible, and compare both camera arms under one rule.
+  const {extrapolation="unbounded"}=vision;
+  assert.ok(["unbounded","bounded"].includes(extrapolation),"Unknown extrapolation rule");
+  const {calibration="none"}=vision;
+  assert.ok(["none","median8","route-v2","route-v3"].includes(calibration),"Unknown calibration");
+  const paired={...correction,extrapolation};
   assert.match(vision.digest,/^[a-f0-9]{64}$/);
   assert.ok(Number.isFinite(trace.scale)&&trace.scale>0);
   assert.equal(city,site);
@@ -26,7 +36,7 @@ export function replay(trace){
   assert.equal(live.lessons,live.saved);
   assert.ok(!live.failed&&!live.unkept&&Number.isInteger(seed));
   assert.ok(goal>0&&vision.paired>=goal,"Incomplete trial");
-  const learner=createLiveLearner({heads,quote:{}});
+  const learner=createLiveLearner({heads:{...heads,hiddenResidual:paired,visionResidual:paired},quote:{}});
   const jobs=new Map(), rows=[];
   let offers=0,delivered=0,featured=0,usual;
   for(const m of messages){
@@ -49,7 +59,7 @@ export function replay(trace){
         entry.hasView=true;
         const hidden=m.vector.slice(0,896);
         for(const name of Object.keys(heads)){
-          const input=name==="factsResidual"?entry.facts:name.startsWith("vision")?m.vector:hidden;
+          const input=name==="factsResidual"?entry.facts:(name.startsWith("vision")||name==="adaptiveVision"||name==="routeVision"||name==="localVision")?m.vector:hidden;
           learner.hear(job,name,input);
         }
         break;
@@ -67,7 +77,7 @@ export function replay(trace){
         error.adjustedPlanner={seconds:planner.seconds-m.outcome.seconds,energy:planner.energy-m.outcome.energy};
         if(Object.keys(heads).every(key=>error[key]===null))break;
         assert.ok(Object.keys(heads).every(key=>valid(error[key])),"Unpaired prediction");
-        rows.push({job,error});
+        rows.push({job,error,outcome:m.outcome});
         break;
       }
       case "drop": learner.drop(job);jobs.delete(job);break;
@@ -76,15 +86,19 @@ export function replay(trace){
   }
   // The browser dashboard covers a rolling window. Reproduce it before
   // aggregating *all* paired deliveries from this trace.
+  const [visionKey,controlKey]={
+    none:["visionResidual","hiddenResidual"],median8:["adaptiveVision","adaptiveHidden"],
+    "route-v2":["routeVision","routeHidden"],"route-v3":["localVision","localHidden"]
+  }[calibration];
   const recent=learner.kind("drone").recent.map(({t,error})=>({t,error:{
-    [PANORAMA_HEAD]:error.visionResidual,
-    [CONTROL_HEAD]:error.hiddenResidual
+    [PANORAMA_HEAD]:error[visionKey],
+    [CONTROL_HEAD]:error[controlKey]
   }}));
   const check=pairedErrors(recent);
   assert.equal(featured,vision.lessons);
   assert.equal(check.paired,vision.paired);
   for(const key of ["vision","baseline"])assert.ok(Math.abs(check[key]-vision[key])<1e-5,"Browser/replay mismatch: "+key);
-  return {city,seed,layout,deadlineScale:trace.scale,digest:vision.digest,
+  return {city,seed,layout,deadlineScale:trace.scale,digest:vision.digest,extrapolation,calibration,
     offers,delivered,featured,frames:vision.frames,skipped:vision.skipped,failed:vision.failed,rows};
 }
 
@@ -102,6 +116,8 @@ function compare(rows,key){
       ties:delta.filter(d=>Math.abs(d)<=1e-8).length,withoutLargestChange:delta.length>1?mean(delta.filter((_,i)=>i!==outlier)):null};
   }
   return {...Object.fromEntries(Object.entries(values).map(([name,v])=>[name,statistics(v)])),
+    withinTenPercent:Object.fromEntries(Object.entries(values).map(([name,errors])=>[name,
+      errors.filter((e,i)=>e<=Math.abs(rows[i].outcome[key])*.1).length/errors.length])),
     addingVision:differences("hidden","vision"),addingVisionToResidual:differences("hiddenResidual","visionResidual"),
     versusPlanner:differences("quote","visionResidual"),versusAdjustedPlanner:differences("adjustedPlanner","visionResidual"),
     versusFacts:differences("factsResidual","visionResidual")};
@@ -119,6 +135,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     .map(name=>replay(JSON.parse(gunzipSync(readFileSync(join(dir,name)),{maxOutputLength:64*1024*1024}))));
   assert.equal(new Set(trials.map(t=>JSON.stringify([t.city,t.seed]))).size,trials.length,"Duplicate trial");
   assert.equal(new Set(trials.map(t=>t.digest)).size,1,"Use a separate directory per visual model");
+  assert.equal(new Set(trials.map(t=>t.extrapolation)).size,1,"Use a separate directory per extrapolation rule");
+  assert.equal(new Set(trials.map(t=>t.calibration)).size,1,"Use a separate directory per calibration rule");
   const totals=Object.fromEntries(["offers","delivered","featured","frames","skipped","failed"].map(key=>[key,trials.reduce((n,t)=>n+t[key],0)]));
   const report={format:1,model:modelName,digest:trials[0].digest,totals:{...totals,...summarize(trials.flatMap(t=>t.rows))},
     trials:trials.map(({rows,...run})=>({...run,...summarize(rows)}))};

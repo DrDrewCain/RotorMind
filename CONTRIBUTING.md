@@ -1,99 +1,51 @@
-# Contributing to Continual LLM
+# Contributing to RotorMind
 
-Thank you for your interest in contributing! This project implements a research-level continual learning system for language models.
+Start from a feature branch. Keep each pull request focused on a change that
+can be tested locally. Report reproducible bugs in
+[Issues](https://github.com/DrDrewCain/RotorMind/issues). For a vulnerability,
+follow the [private reporting policy](.github/SECURITY.md).
 
-## How to Contribute
+## Set up a checkout
 
-### Reporting Bugs
+Use Python 3.11 or later and Node 22 or later. Python 3.12 is the main test
+environment. Run the commands below from the checkout.
 
-- Check if the bug has already been reported in [Issues](../../issues)
-- Use the bug report template
-- Include:
-  - Python version and OS
-  - Steps to reproduce
-  - Expected vs actual behavior
-  - Error messages and logs
-
-### Suggesting Enhancements
-
-- Open an issue with the enhancement label
-- Clearly describe the feature and its benefits
-- Consider implementation complexity
-
-### Pull Requests
-
-1. **Fork the repository**
-2. **Create a feature branch**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-
-3. **Make your changes**
-   - Follow the existing code style
-   - Add tests for new functionality
-   - Update documentation
-
-4. **Run tests**
-   ```bash
-   pytest tests/
-   ```
-
-5. **Commit with clear messages**
-   ```bash
-   git commit -m "Add feature: description"
-   ```
-
-6. **Push and create PR**
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-
-## Development Setup
-
-```bash
-# Clone the repository
-git clone https://github.com/yourusername/continual-llm.git
-cd continual-llm
-
-# Install in development mode
-pip install -e ".[dev]"
-
-# Run tests
-pytest tests/ -v
-
-# Run specific test
-pytest tests/unit/test_lora.py -v
+```sh
+git clone https://github.com/DrDrewCain/RotorMind.git
+cd RotorMind
+git switch -c feature/your-change
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+pre-commit validate-config
 ```
 
-## Code Style
+For simulator assets and optional model files, read
+[Getting started](docs/getting-started.md). A source checkout is sufficient
+for these focused tests after installing dependencies.
 
-- Follow PEP 8
-- Use type hints
-- Write docstrings (Google style)
-- Keep functions focused and testable
+```sh
+python -m pytest -q tests/unit/test_world_lab_guards.py tests/unit/test_task_adapter.py tests/unit/test_legacy_example.py
+node --test tests/unit/spoken_command.test.mjs tests/unit/flight_forecast.test.mjs
+python -m mypy --follow-imports=silent scripts/task_adapter.py scripts/world_lab.py
+```
 
-## Testing
+Use `pre-commit install` to enable local hooks. Run `git diff --check` and
+the unit tests for the modules you change. Some suites need a local model,
+Apple Silicon or generated scene assets. With the Q8 package available,
+`MINIMAC_MODEL=1 node --test tests/unit/minimac_worker.test.mjs` checks
+actual inference.
 
-- Write unit tests for new features
-- Ensure all tests pass before submitting PR
-- Aim for >80% code coverage
+## Review checklist
 
-## Documentation
-
-- Update relevant docs in `docs/`
-- Add docstrings to new functions/classes
-- Update README.md if adding major features
-
-## Code of Conduct
-
-- Be respectful and inclusive
-- Focus on constructive feedback
-- Help newcomers get started
-
-## Questions?
-
-Open an issue with the "question" label or start a discussion.
-
----
-
-**Thank you for contributing to continual learning research!** 🚀
+- Explain what changed, how to reproduce it and what remains untested.
+  For performance claims include the baseline, sample count, split,
+  hardware and measurement boundary. Compare on identical inputs.
+- Keep held-out examples out of training and checkpoint selection.
+  Separate simulated telemetry, generated voices and real observations.
+- Preserve the planner boundary and user confirmation for voice commands.
+  Test cancelled requests and input failures as well as successful ones.
+- Keep checkpoints, private data, recordings, local configs, dependencies
+  and generated assets out of Git. Verify data sources and retain notices.
+- Use an imperative commit subject under 72 characters. Open a review
+  branch against `main`. Preserve individual commits on merge.

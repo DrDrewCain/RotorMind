@@ -1,10 +1,10 @@
 // @ts-check
 import {teaches} from "./policy.js";
 import {duration} from "./observatory.js";
-export const modelName="MiniMac-13 MoE-Jepa";
+export const modelName="RotorMind v1";
 export const modelSize="1.01B core";
 
-/** @typedef {{state:"loading"|"ready"|"restarting"|"failed"|"off",bytes:number,reason:string,readyMs:number|null,experts:number,expertTotal:number,restarts:number,retryMs:number|null}} ModelStatus */
+/** @typedef {{state:"loading"|"ready"|"restarting"|"failed"|"off",bytes:number,edge?:boolean,reason:string,readyMs:number|null,experts:number,expertTotal:number,restarts:number,retryMs:number|null}} ModelStatus */
 /** @typedef {{state:string,lines:string[]}} Card */
 /** @typedef {{vehicle:string,order:string,took:number,spent:number}} Trip */
 /** @typedef {{took:number,quoted:number}} Comparison */
@@ -53,6 +53,7 @@ function loadLine(status){
   if(status.state==="failed")return "Could not load · "+plainly(status.reason)+" · the simulator goes on without it";
   if(status.state==="restarting")return "Starting again "+(status.retryMs?"in "+duration(status.retryMs/1000):"now")+" · "+status.reason;
   if(status.state==="loading")return "Loading · "+megabytes(status.bytes);
+  if(status.edge)return "Ready · Edge · "+status.experts+" experts at peak per layer · "+Math.round(status.bytes/1e6)+" MB peak weights";
   return "Ready · "+status.experts+" of "+status.expertTotal+" experts · "+megabytes(status.bytes);
 }
 

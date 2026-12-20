@@ -65,6 +65,7 @@ test("a worker restart keeps the checkpoint identity on both camera comparisons"
     const heads=worker.sent[0].heads;
     assert.equal(heads[PANORAMA_HEAD].checkpoint,vision);
     assert.equal(Object.values(heads).filter(head=>head.checkpoint===vision).length,2);
+    for(const head of Object.values(heads))assert.equal(head.extrapolation,head.checkpoint?"bounded":undefined);
     assert.deepEqual(heads[MINIMAC_HEAD],HEADS[MINIMAC_HEAD]);
   }
 });
@@ -77,23 +78,26 @@ test("panoramas join the MoE on the original drone offer and score before learni
   for(const [id,seconds] of [["A",25],["B",40]]){
     offer(id,"D1",{seconds:id==="A"?60:70});model.answer();await settle();
     const predicted=learner.expected(id+"#1",PANORAMA_HEAD);
-    assert.equal(predicted?.seconds?.toFixed(1),id==="A"?undefined:"35.0");
+    if(id==="A")assert.equal(predicted,null);
+    else assert.ok(Math.abs(predicted.seconds-63.85)<1e-6);
     const {active,target}=live.vision();
     assert.equal(target,"quoteResidual");
+    assert.equal(live.vision().extrapolation,"bounded");
+    assert.equal(live.vision().calibration,"route-v3");
     assert.equal(active.length,id==="A"?0:1);
     if(id==="B"){
       assert.equal(active[0].quote.seconds,70);
-      assert.equal(active[0].visual.seconds,35);
-      assert.equal(active[0].control.seconds,35);
+      assert.equal(active[0].visual.seconds,predicted.seconds);
+      assert.equal(active[0].control.seconds,predicted.seconds);
       active[0].visual.seconds=999;
-      assert.equal(live.vision().active[0].visual.seconds,35);
+      assert.equal(live.vision().active[0].visual.seconds,predicted.seconds);
     }
     trip(id,"D1",{seconds});await settle();
     assert.equal(live.vision().active.length,0);
   }
   assert.equal(live.vision().lessons,2);
   assert.equal(live.vision().paired,1);
-  assert.ok(Math.abs(live.vision().vision-5)<1e-5);
+  assert.ok(Math.abs(live.vision().vision-23.85)<1e-5);
   assert.equal(live.vision().vision,live.vision().baseline);
   offer("C","R1");model.answer();await settle();
   assert.deepEqual(machines,["D1","D1"]);

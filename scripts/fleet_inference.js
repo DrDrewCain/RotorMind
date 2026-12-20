@@ -14,14 +14,15 @@ export const RESTART_PAUSES_MS=Object.freeze([0,10000,20000,40000,80000,160000,3
 const isVectors=value=>Array.isArray(value)&&value.length>0&&value.every(v=>v instanceof Float32Array&&v.length>0);
 
 /**
- * @param {{worker?:()=>Worker,clock?:()=>number,timer?:(fn:()=>void,ms:number)=>unknown,cancel?:(handle:unknown)=>void,deadline?:number,inFlight?:number,warmAfter?:number,
+ * @param {{worker?:()=>Worker,edge?:boolean,clock?:()=>number,timer?:(fn:()=>void,ms:number)=>unknown,cancel?:(handle:unknown)=>void,deadline?:number,inFlight?:number,warmAfter?:number,
  *   passDeadline?:number,pauses?:readonly number[],hidden?:()=>boolean,onChange?:(status:ModelStatus)=>void}} [options]
  */
-export function startModel({worker=()=>new Worker("/minimac_worker.js",{type:"module"}),clock=()=>performance.now(),
+export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js",{type:"module",name:edge?"minimac-edge":""}),clock=()=>performance.now(),
   timer=(fn,ms)=>setTimeout(fn,ms),cancel=handle=>clearTimeout(/** @type {number} */(handle)),deadline=10000,inFlight=2,warmAfter=2000,
   passDeadline=PASS_DEADLINE_MS,pauses=RESTART_PAUSES_MS,hidden=()=>false,onChange=()=>{}}={}){
   let started=clock();
   const status=statusOf("loading");
+  if(edge)status.edge=true;
   /** @type {WorldShape|null} */
   let world=null;
   /** @type {Worker|null} */

@@ -29,7 +29,7 @@ import {PANORAMA_HEAD,CONTROL_HEAD,PANORAMA_VERSION,pairedErrors} from "./panora
 
 export const MINIMAC_HEAD="hidden B",RAW_HEAD="raw B";
 const forecast=Object.freeze({physics:PHYSICS_VERSION,model:manifestHash,template:TEMPLATE_VERSION,planner:QUOTE_VERSION});
-const comparison=Object.freeze({...forecast,vision:PANORAMA_VERSION,target:"quoteResidual"});
+const comparison=Object.freeze({...forecast,vision:PANORAMA_VERSION,target:"quoteResidual",extrapolation:"bounded",calibration:"route-v3"});
 export const HEADS=Object.freeze({
   [MINIMAC_HEAD]:forecast,
   [PANORAMA_HEAD]:comparison,
@@ -511,7 +511,7 @@ export function createLiveModel({model,learner,panorama,now=()=>performance.now(
       const visual=learner.expected(key,PANORAMA_HEAD),control=learner.expected(key,CONTROL_HEAD);
       if(visual&&control)active.push({job,machine,quote:{...quote},visual:{...visual},control:{...control}});
     }
-    return {...panorama.status(),target:comparison.target,active,
+    return {...panorama.status(),target:comparison.target,extrapolation:comparison.extrapolation,calibration:comparison.calibration,active,
       lessons:drones?.taught[PANORAMA_HEAD]??0,...pairedErrors(drones?.recent??[])};
   }
   return {use,booked,dispatched,delivered,halted,follow,pump,lines,summary,vision,answerOf,lessonOf,replyOf,setRate};
