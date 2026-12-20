@@ -1,7 +1,27 @@
 // @ts-check
-export const manifestHash="06ca99e4da0c4bda9308257d19ddfb2f299240a8f3373df3948575e06e5f5357";
+export const originalManifest="06ca99e4da0c4bda9308257d19ddfb2f299240a8f3373df3948575e06e5f5357";
+// Only the host's startup configuration can change the browser package.
+// The learner uses this same digest as its persistence key.
+const configured=typeof document==="undefined"?undefined:document.documentElement?.dataset?.corePin;
+export const manifestHash=configured??originalManifest;
 export const width=896, inner=3584, vocab=8000, layerCount=16;
 export const tokenLimit=128;
+const edgeSlots=7;
+
+/** @param {number[]} counts */
+export function capacity(counts){
+  if(!Array.isArray(counts)||counts.length!==layerCount||counts.some(n=>!Number.isSafeInteger(n)||n<1))throw Error("Invalid expert counts");
+  return capacityForExperts(counts.reduce((a,b)=>a+b,0));
+}
+
+/** @param {number} experts */
+export function capacityForExperts(experts){
+  if(!Number.isSafeInteger(experts)||experts<layerCount)throw Error("Invalid expert total");
+  const active=190698368+experts*width;
+  const total=active+(experts-layerCount)*3*width*inner;
+  if(!Number.isSafeInteger(total))throw Error("Invalid parameter count");
+  return {total,active,experts};
+}
 /** @typedef {Float32Array} Vector */
 /** @typedef {{octets:number[],merges:number[][]}} Dictionary */
 /** @typedef {(name:string,size:number|null)=>Promise<ArrayBuffer>} Reader */
@@ -133,7 +153,7 @@ function layout(experts,edge){
   slot("vocab.bin",vocabBytes);
   experts.forEach((n,i)=>slot("layer-"+i+".bin",layerBytes(n)));
   if(edge){
-    for(let j=0;j<Math.max(...experts);j++)slot("scratch-"+j,expertBytes);
+    for(let j=0;j<Math.min(edgeSlots,Math.max(...experts));j++)slot("scratch-"+j,expertBytes);
   }else experts.forEach((n,i)=>{for(let j=0;j<n;j++)slot("expert-"+i+"-"+j+".bin",expertBytes);});
   return slots;
 }
@@ -185,11 +205,14 @@ async function kernel(binary,slots,limit){
 
 /** @typedef {{bytes:number,experts:number,total:number}} Progress */
 
-/** @param {Reader} read @param {(progress:Progress)=>void} [progress] @param {{limit?:number,edge?:boolean}} [options] */
-export async function loadMiniMac(read,progress=()=>{},{limit=memoryLimit,edge=false}={}){
+/** @param {Reader} read @param {(progress:Progress)=>void} [progress] @param {{limit?:number,edge?:boolean,pin?:string}} [options] */
+export async function loadMiniMac(read,progress=()=>{},{limit=memoryLimit,edge=false,pin=manifestHash}={}){
   const manifest=await read("manifest.json",null);
-  if(await digest(manifest)!==manifestHash)throw Error("RotorMind v1 manifest mismatch");
-  const meta=/** @type {{files:Record<string,string>,experts:number[],checkpoint:string}} */(JSON.parse(new TextDecoder().decode(manifest)));
+  if(await digest(manifest)!==pin)throw Error("RotorMind v1 manifest mismatch");
+  const meta=/** @type {{files:Record<string,string>,experts:number[],checkpoint:string,format:string,parameters:number}} */(JSON.parse(new TextDecoder().decode(manifest)));
+  const size=capacity(meta.experts);
+  if(meta.format!=="minimac-13-q8-v1"||meta.parameters!==size.total||
+     Object.keys(meta.files).length!==3+layerCount+size.experts)throw Error("Inconsistent model capacity");
   const slots=layout(meta.experts,edge);
   const names=meta.experts.flatMap((n,i)=>Array.from({length:n},(_,j)=>"expert-"+i+"-"+j+".bin"));
   let bytes=0,experts=0;
@@ -275,23 +298,26 @@ export async function loadMiniMac(read,progress=()=>{},{limit=memoryLimit,edge=f
           group.push({x,h:z});groups.set(id,group);
         }
       }
-      if(edge){
-        // Validate every requested shard before changing the reusable slots.
-        // Failed reads must never overwrite the next forward pass.
-        const shards=await Promise.all([...groups.keys()].map(async id=>({
-          id,data:await get("expert-"+i+"-"+id+".bin")
-        })));
-        for(const {id,data} of shards)memory.place("scratch-"+id,data);
-        experts=Math.max(experts,shards.length);
-        bytes=trunkBytes+experts*expertBytes;
-        report();
-      }else await Promise.all([...groups.keys()].map(id=>expert("expert-"+i+"-"+id+".bin")));
-      for(const [id,rows] of groups){
-        const ff=memory.matrix(edge?"scratch-"+id:"expert-"+i+"-"+id+".bin");
-        for(const {x,h} of rows){
-          const gate=ff(0,inner,h),up=ff(inner*step,inner,h);
-          for(let j=0;j<inner;j++)gate[j]=gate[j]*up[j]/(1+Math.exp(-gate[j]));
-          add(x,ff(2*inner*step,width,gate));
+      const ids=[...groups.keys()];
+      // Stream at most seven distinct experts at once even as a layer grows.
+      // Each token still uses exactly one expert in each layer.
+      const chunkSize=edge?edgeSlots:ids.length;
+      for(let start=0;start<ids.length;start+=chunkSize){
+        const chunk=ids.slice(start,start+chunkSize);
+        if(edge){
+          const shards=await Promise.all(chunk.map(id=>get("expert-"+i+"-"+id+".bin")));
+          shards.forEach((data,index)=>memory.place("scratch-"+index,data));
+          experts=Math.max(experts,shards.length);
+          bytes=trunkBytes+experts*expertBytes;
+          report();
+        }else await Promise.all(chunk.map(id=>expert("expert-"+i+"-"+id+".bin")));
+        for(const [slot,id] of chunk.entries()){
+          const ff=memory.matrix(edge?"scratch-"+slot:"expert-"+i+"-"+id+".bin");
+          for(const {x,h} of groups.get(id)??[]){
+            const gate=ff(0,inner,h),up=ff(inner*step,inner,h);
+            for(let j=0;j<inner;j++)gate[j]=gate[j]*up[j]/(1+Math.exp(-gate[j]));
+            add(x,ff(2*inner*step,width,gate));
+          }
         }
       }
     }

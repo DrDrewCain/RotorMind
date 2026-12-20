@@ -3,7 +3,7 @@ import {width,inner,vocab} from "./minimac_web.js";
 
 export const spread=0.02;
 const checks=[
-  '  if(await digest(manifest)!==manifestHash)throw Error("RotorMind v1 manifest mismatch");\n',
+  '  if(await digest(manifest)!==pin)throw Error("RotorMind v1 manifest mismatch");\n',
   '    if(await digest(data)!==meta.files[name])throw Error("RotorMind v1 shard mismatch "+name);\n',
 ];
 

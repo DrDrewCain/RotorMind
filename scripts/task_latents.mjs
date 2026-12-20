@@ -4,11 +4,11 @@ import {join,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {loadMiniMac,manifestHash,tokenLimit} from "./minimac_web.js";
 
-export async function encodeTexts(folder,texts,edge=false){
+export async function encodeTexts(folder,texts,edge=false,pin=manifestHash){
   const net=await loadMiniMac(async name=>{
     const bytes=await readFile(join(folder,name));
     return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
-  },undefined,{edge});
+  },undefined,{edge,pin});
   const runs=[];
   let batch=[],size=0;
   async function flush(){
@@ -32,6 +32,7 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   for await(const chunk of process.stdin)chunks.push(chunk);
   const texts=JSON.parse(Buffer.concat(chunks).toString("utf8"));
   if(!Array.isArray(texts)||!texts.length||!texts.every(t=>typeof t==="string"))throw Error("Expected text list");
-  const states=await encodeTexts(process.argv[2],texts,process.argv[3]==="edge");
-  console.log(JSON.stringify({manifestHash,states}));
+  const pin=process.argv[4]??manifestHash;
+  const states=await encodeTexts(process.argv[2],texts,process.argv[3]==="edge",pin);
+  console.log(JSON.stringify({manifestHash:pin,states}));
 }

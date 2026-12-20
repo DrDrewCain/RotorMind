@@ -1,8 +1,9 @@
 // @ts-check
+import {capacityForExperts,manifestHash,originalManifest} from "./minimac_web.js";
 import {teaches} from "./policy.js";
 import {duration} from "./observatory.js";
 export const modelName="RotorMind v1";
-export const modelSize="1.01B core";
+export const modelSize=manifestHash===originalManifest?"1.01B core":"Sparse MoE";
 
 /** @typedef {{state:"loading"|"ready"|"restarting"|"failed"|"off",bytes:number,edge?:boolean,reason:string,readyMs:number|null,experts:number,expertTotal:number,restarts:number,retryMs:number|null}} ModelStatus */
 /** @typedef {{state:string,lines:string[]}} Card */
@@ -59,7 +60,10 @@ function loadLine(status){
 
 /** @param {ModelStatus} status @param {Comparison|null} [last] @param {string[]|null} [told] @returns {Card} */
 export function modelCard(status,last=null,told=null){
-  return {state:modelName+" · "+modelSize,lines:[
+  const total=status.expertTotal;
+  const params=total>=16?capacityForExperts(total).total:null;
+  const size=params===null?modelSize:(params/1e9).toFixed(2)+"B core";
+  return {state:modelName+" · "+size,lines:[
     loadLine(status),
     ...(told??[
       "The route planner decides its orders",

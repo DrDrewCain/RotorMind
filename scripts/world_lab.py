@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 import numpy as np
 
 from scripts.live_sensors import LocalHandler
+from scripts.moe_package import verify_package
 from src.continual.camera_readout import classify, features, pixels, predict, reference
 from src.continual.robot_scenarios import CELLS, SCENARIOS, SPACING, generate
 from src.continual.robot_vision import FRAME_BYTES, PIXELS, detect
@@ -509,6 +510,8 @@ class Lab:
         self.vision: bytes | None = None
         self.flight: bytes | None = None
         self.audio: bytes | None = None
+        self.model_path = WEB_MODEL
+        self.model_pin = ""
 
     def register(self, raw: bytes) -> bytes:
         key = sha256(raw).hexdigest()
@@ -620,6 +623,9 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
             parts = urlsplit(self.path)
             if parts.path == "/" and re.fullmatch(r"[A-Za-z0-9_=&.,%+'()!*~-]{0,200}", parts.query):
                 html = page.read_bytes()
+                if lab.model_pin:
+                    tag = b' data-core-pin="' + lab.model_pin.encode("ascii") + b'"'
+                    html = html.replace(b'<html lang="en"', b'<html lang="en"' + tag, 1)
                 if lab.thoughts is not None:
                     html = html.replace(b'<html lang="en"', b'<html lang="en" data-keep-decisions="1"', 1)
                 for field_name, data in ((b"vision", lab.vision), (b"flight", lab.flight), (b"audio", lab.audio)):
@@ -792,7 +798,7 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
 
 
 def serve(lab: Lab, port: int = PORT) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), handler(lab))
+    return ThreadingHTTPServer(("127.0.0.1", port), handler(lab, brain=lab.model_path))
 
 
 def main() -> None:
@@ -801,6 +807,8 @@ def main() -> None:
     parser.add_argument("--three", type=Path, default=THREE)
     parser.add_argument("--snapshots", type=Path, help="Accept PNG snapshots from the page into this directory")
     parser.add_argument("--no-live-weather", action="store_true", help="Never ask Open-Meteo; the page runs seeded weather")
+    parser.add_argument("--model-dir", type=Path, help="Local Q8 package for a validated model")
+    parser.add_argument("--manifest-sha256", help="Approved digest printed by the Q8 exporter")
     parser.add_argument("--no-voice", action="store_true", help="Withhold audio weights and block browser microphone access")
     parser.add_argument("--no-panorama", action="store_true", help="Skip the optional RotorMind visual readout")
     parser.add_argument("--thoughts", type=Path, help="Append RotorMind's decisions from the page to daily files here")
@@ -811,10 +819,20 @@ def main() -> None:
         lab = Lab(args.three.read_bytes(), Library(), camera=load_camera(), snapshots=args.snapshots,
                   weather=None if args.no_live_weather else WeatherFeed(city_table(CITIES / "index.json"), open_meteo),
                   thoughts=None if args.thoughts is None else ThoughtStore(args.thoughts))
+        if (args.model_dir is None) != (args.manifest_sha256 is None):
+            raise ValueError("Provide both --model-dir and --manifest-sha256")
+        if args.model_dir is not None:
+            verify_package(read_brain(args.model_dir / "manifest.json"), args.manifest_sha256)
+            lab.model_pin = args.manifest_sha256
+            lab.model_path = args.model_dir
         if not args.no_voice and AUDIO.is_file():
             lab.audio = read_brain(AUDIO)
             if not lab.audio or len(lab.audio) > 2_000_000:
                 raise ValueError("Unexpected audio checkpoint size")
+            if lab.model_pin:
+                size = int.from_bytes(lab.audio[:4], "little")
+                if not 0 < size <= 4096 or json.loads(lab.audio[4:4+size]).get("manifest") != lab.model_pin:
+                    lab.audio = None
         if FLIGHT.is_file():
             with FLIGHT.open("rb") as weights:
                 lab.flight = weights.read(FLIGHT_BYTES + 1)
