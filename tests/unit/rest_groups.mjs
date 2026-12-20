@@ -17,7 +17,7 @@ function city(name,seed){
   return placeDeliveryPoints(placeChargers(citySite(readCity(request.city.slug),{area:request.city.area??0,seed,label:request.label,manifest:json("assets/models/manifest.json")})));
 }
 
-function tokyo(seed){
+export function tokyo(seed){
   return city("Tokyo",seed);
 }
 

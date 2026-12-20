@@ -150,7 +150,7 @@ function bayState(holder,drones){
   return drones[holder]==="charged"?"full":"charging";
 }
 
-export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey",air=()=>null}) {
+export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey",air=()=>null,bodies=null}) {
   const root=new T.Group(),body=new T.Group(),ring=new T.Group();
   const packages=packagesFor(site,random);
   for(const parcel of packages)addParcel(T,root,block,parcel);
@@ -179,7 +179,7 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
   const poses=agents.map(a=>a.pose);
   const energy=createEnergy(space,count);
   let handle=null;
-  const fleet=createFleet(space,poses,record,report,{energy,air,ledger:{record:event=>handle?.ledger?.record(event),enrol:vehicle=>handle?.ledger?.enrol(vehicle)}});
+  const fleet=createFleet(space,poses,record,report,{energy,air,...(bodies?{bodies}:{}),ledger:{record:event=>handle?.ledger?.record(event),enrol:vehicle=>handle?.ledger?.enrol(vehicle)}});
   const {express:stream,standard}=orderStreams(site);
   const carriage=createParcels(T,root,chargerAsset,count);
   const lamps=chargerLamps(T,root,site,chargerAsset);

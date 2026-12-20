@@ -255,6 +255,7 @@ import {packagesFor} from "/flight.js";
 import {createPov} from "/pov.js";
 import {cityGround,GROUND_MODELS} from "/ground.js";
 import {senseGround} from "/fleet_sense.js";
+import {groundBodies,cityBodies} from "/ground_bodies.js";
 import {kerbFinder} from "/kerb.js";
 import {PEOPLE_KINDS,PEOPLE_PARTS} from "/people.js";
 import {createObservatory} from "/observatory.js";
@@ -1321,7 +1322,7 @@ function initVehicle(){
   record({event:"ready",fleet:agentCount,place:site.place??droneModule.regions[site.kind]??site.kind,tagged:inventory.filter(v=>v.materials.length).length});
   const chargerAsset=name=>library.geometry.has(name)?{...library.geometry.get(name),parts:library.data.get(name)?.parts}:null;
   drone=droneModule.createDrone({T,block,cyl,scene,site,pose:robotState,asset:library.geometry.get("delivery_quad"),chargerAsset,count:agentCount,
-    random:LW.rng(LW.hash(site.seed,"parcels")),record,report:flightStatus,air:()=>world.weather?.air??null});
+    random:LW.rng(LW.hash(site.seed,"parcels")),record,report:flightStatus,air:()=>world.weather?.air??null,bodies:groundBodies(()=>[siteRoot?.userData.motion?.bodies,ground?cityBodies(ground):null])});
   const books=createLedger({place:site.kind+":"+(site.place??site.seed),vehicles:drone.poses.map((_,i)=>({id:"D"+(i+1),kind:"drone",air:true,speed:null,payload:null,range:null})),store:browserStore(globalThis.localStorage),now:Date.now});
   drone.ledger={...books,record:event=>{const result=books.record(event);try{decisions.keeper.booked(event);}catch{}try{live?.booked(event);}catch{}return result;},quiet:hasPickupPoint(site)?null:"Nothing is picked up here, so no orders come"};
   machines.follow(drone);
