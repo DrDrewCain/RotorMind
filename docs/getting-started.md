@@ -8,23 +8,35 @@ git clone https://github.com/DrDrewCain/RotorMind.git
 cd RotorMind
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install numpy
 ```
 
-For just the simulator host, Python and NumPy suffice. The full installation
-adds PyTorch and the training modules. The Python wheel contains the `src`
-packages. Simulator scripts and map assets run from the checkout.
+The simulator host needs only Python and NumPy. For training, run
+`python -m pip install -r requirements.txt` to add PyTorch and the training modules.
+The Python wheel contains the `src` packages. Simulator scripts and map assets run from the checkout.
 
 ## Prepare the scene
 
-1. Place Three.js 0.169.0 at `data/robots-10/three.module.min.js`.
-   The host verifies its digest. Use `--three PATH` for an alternate location.
-2. Build the local scene assets using the [Blender guide](../assets/MODELS.md).
-3. Start the lab with simulated weather.
+In a fresh checkout, extract [rotormind-simulator.zip](https://github.com/DrDrewCain/RotorMind/releases/download/assets-v1/rotormind-simulator.zip)
+at the repository root. It includes the 335 models at three detail levels,
+12 baked texture maps, the local place index and the Three.js 0.169.0 module
+verified by the host. Back up any locally built assets before extracting.
+
+On macOS or Linux, run these commands from the checkout with the virtual
+environment active. The checksum covers the entire ZIP.
 
 ```sh
-python -m scripts.world_lab --port 7476 --no-live-weather
+base=https://github.com/DrDrewCain/RotorMind/releases/download/assets-v1
+curl -fL "$base/rotormind-simulator.zip" -o ../rotormind-simulator.zip
+echo '0af33fd4b609001bde342912c52a81debfaebf6e698916110d67971b09111a7a  ../rotormind-simulator.zip' | shasum -a 256 -c - &&
+  python -m zipfile -e ../rotormind-simulator.zip . &&
+  python -m scripts.world_lab --port 7476 --no-live-weather
 ```
+
+The [asset release](https://github.com/DrDrewCain/RotorMind/releases/tag/assets-v1) includes checksums and an optional
+editable Blender library. To generate the meshes yourself, follow the
+[Blender guide](../assets/MODELS.md) and supply Three.js 0.169.0 at
+`data/robots-10/three.module.min.js` or pass `--three PATH`.
 
 Open [Flight](http://127.0.0.1:7476/?place=New%20York&weather=sim).
 Type a task such as “Find the red parcel”. The planner can run without
