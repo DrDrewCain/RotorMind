@@ -216,31 +216,33 @@ test("a car that was not yet on a zebra or a track when amber began stops before
       for(const [x,z] of cells.get(i+":"+j)??[]){const dx=x-car.pose.x,dz=z-car.pose.z;if(Math.abs(dx*cs+dz*sn)<=reach&&Math.abs(-dx*sn+dz*cs)<=car.half)return true;}
     return false;
   };
-  const life=cityLife(graph,{scale:area.scale,seed:2});
-  life.focusOn([{x:-190.2,z:-176.2},{x:-434.5,z:-192.4},{x:-434.6,z:-194.6}]);
-  const onsets=new Map(),early=[];
-  let before=new Map(),amber=0;
-  for(let t=0;t<170;t+=1/30){
-    life.step(1/30);
-    for(const car of life.cars){
-      const was=before.get(car);
-      if(!was||!car.way||car.odo<was.odo)continue;
-      const now=new Map(life.stopLines(car).map(line=>[line.node,line]));
-      for(const line of was.lines){
-        if(line.front<-1e-9)continue;
-        if(!onsets.has(car))onsets.set(car,new Map());
-        const light=signalLight(line.signal,line.group,life.time),mine=onsets.get(car),known=mine.get(line.node);
-        if(light==="amber"&&!(known&&life.time-known.at<=3+1e-9))mine.set(line.node,{at:life.time,on:was.on});
-        const after=now.get(line.node);
-        if(light!=="amber"||after&&after.front>=-1e-9)continue;
-        amber++;
-        if(!mine.get(line.node).on)early.push([life.time.toFixed(1),line.node]);
+  for(const seed of [2,3]){
+    const life=cityLife(graph,{scale:area.scale,seed});
+    life.focusOn([{x:-190.2,z:-176.2},{x:-434.5,z:-192.4},{x:-434.6,z:-194.6}]);
+    const onsets=new Map(),early=[];
+    let before=new Map(),amber=0;
+    for(let t=0;t<170;t+=1/30){
+      life.step(1/30);
+      for(const car of life.cars){
+        const was=before.get(car);
+        if(!was||!car.way||car.odo<was.odo)continue;
+        const now=new Map(life.stopLines(car).map(line=>[line.node,line]));
+        for(const line of was.lines){
+          if(line.front<-1e-9)continue;
+          if(!onsets.has(car))onsets.set(car,new Map());
+          const light=signalLight(line.signal,line.group,life.time),mine=onsets.get(car),known=mine.get(line.node);
+          if(light==="amber"&&!(known&&life.time-known.at<=3+1e-9))mine.set(line.node,{at:life.time,on:was.on});
+          const after=now.get(line.node),passed=after?after.front<-1e-9:line.front<=car.odo-was.odo+1e-9;
+          if(light!=="amber"||!passed)continue;
+          amber++;
+          if(!mine.get(line.node).on)early.push([life.time.toFixed(1),line.node]);
+        }
       }
+      before=new Map(life.cars.filter(c=>c.way).map(c=>[c,{lines:life.stopLines(c),odo:c.odo,on:onCrossing(c)}]));
     }
-    before=new Map(life.cars.filter(c=>c.way).map(c=>[c,{lines:life.stopLines(c),odo:c.odo,on:onCrossing(c)}]));
+    assert.ok(amber>0,"no car finished a crossing on amber with seed "+seed);
+    assert.deepEqual(early,[],"seed "+seed);
   }
-  assert.ok(amber>0,"no car finished a crossing on amber");
-  assert.deepEqual(early,[]);
 });
 
 test("station riders hand the trains to street life so level crossings can close",()=>{

@@ -64,9 +64,9 @@ test("createDrone hands the page's list of people to the fleet, which asks it on
   assert.ok(source.includes("createFleet(space,poses,record,report,{energy,air,...(bodies?{bodies}:{}),"),"createDrone does not hand bodies to createFleet");
 });
 
-test("the page gives createDrone the people of the scene it shows, read when the fleet asks",()=>{
+test("the page gives the shared world the people of the scene it shows, read when the fleet asks",()=>{
   const page=readFileSync(new URL("../../scripts/world_lab.html",import.meta.url),"utf8");
   assert.match(page,/^import \{groundBodies,cityBodies\} from "\/ground_bodies\.js";$/m);
-  const call=page.slice(page.indexOf("droneModule.createDrone("),page.indexOf("});",page.indexOf("droneModule.createDrone(")));
+  const call=page.slice(page.indexOf("worldModule.createWorld("),page.indexOf("});",page.indexOf("worldModule.createWorld(")));
   assert.ok(call.includes("bodies:groundBodies(()=>[siteRoot?.userData.motion?.bodies,ground?cityBodies(ground):null])"),call);
 });
