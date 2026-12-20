@@ -252,6 +252,11 @@ def test_forecast_and_vision_weights_have_separate_digests(tmp_path: Path, three
             code, _, body = fetch(port, "/")
             assert code == 200
             assert b"data-keep-decisions" not in body
+            assert b"data-core-pin=" not in body
+            state.model_pin = "a" * 64
+            custom = fetch(port, "/?pin=" + "b" * 64)[2]
+            assert f'data-core-pin="{state.model_pin}"'.encode() in custom
+            assert b"b" * 64 not in custom
             state.thoughts = world_lab.ThoughtStore(tmp_path / "decisions")
             assert b'data-keep-decisions="1"' in fetch(port, "/")[2]
             for key, data in [("flight", state.flight), ("vision", state.vision), ("audio", state.audio)]:
