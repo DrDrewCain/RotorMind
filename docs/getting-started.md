@@ -42,11 +42,22 @@ Stop the local process with Ctrl+C.
   This streams experts from the local host. `?model=off` runs only the planner.
 - Optional `vision.bin`, `flight.bin` and `audio.bin` live in
   `checkpoints/minimac-13-moe-jepa/`. Restart after replacing weights.
-  Follow [camera](panorama.md), [flight](flight-evaluation.md) and
-  [audio](edge-voice.md) instructions to train each component.
+  Follow [camera](evaluation/panorama.md), [flight](evaluation/flight-evaluation.md) and
+  [audio](guides/edge-voice.md) instructions to train each component.
 - Voice starts off. The per-tab switch is in Diagnostics when a compatible
   audio checkpoint, model and browser are available. Use `--no-voice` to
   disable the feature for the entire host.
 
-For self-hosted tuning see [task adapters](fine-tuning.md). For the original
+For self-hosted tuning see [task adapters](guides/fine-tuning.md). For the original
 dense text training pipeline see [training and growth](../README.md#training-and-growth).
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| The host stops before opening the page | Read the missing-file or checksum error. Verify the exact Three.js build and the Blender manifest. |
+| The fleet is flying but no predictions appear | Check the local Q8 manifest and shards, then open Diagnostics with the model enabled. |
+| The microphone control is missing | Check the audio weights and host flags, then review [voice controls](guides/edge-voice.md). |
+| Lessons stay at zero | Check [delivery outcomes and browser storage](guides/live-learning.md). |
+
+[Documentation](README.md)
