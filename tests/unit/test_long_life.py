@@ -422,7 +422,7 @@ def test_a_frozen_life_keeps_no_optimiser_state_in_memory_or_on_disk(tmp_path: P
     save_life(life, tmp_path)
     saved = torch.load(tmp_path / "state.pt", weights_only=True)
     assert saved["momentum"].numel() == 0 and saved["velocity"].numel() == 0
-    again = load_life(tmp_path, lambda hour: hours(hour), torch.float64, CPU, store=torch.float64)
+    again = load_life(tmp_path, hours, torch.float64, CPU, store=torch.float64)
     assert again.momentum.numel() == 0 and again.velocity.numel() == 0
     watched = create_life(SMALL, [3, 4], [3e-3, 1e-3], hours(0), torch.float64, CPU, store=torch.float64)
     assert watched.momentum.shape == watched.velocity.shape == (2, sum(v[0].numel() for v in watched.params.values()))

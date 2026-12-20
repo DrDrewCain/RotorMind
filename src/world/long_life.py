@@ -14,7 +14,7 @@ from .live_learner import DIRECTION_SEED, adam_flat, flat_size, inputs_at, layer
 from .live_streams import running_scale
 from .readouts import AHEAD, HORIZONS
 from .readout_choice import wait_ids
-from .life_readouts import (Readouts, create_readouts, forecast_names, join_simple, net_learn, net_moments, net_output, pca_of, plain_now, pool_times,
+from .life_readouts import (Readouts, create_readouts, join_simple, net_learn, net_moments, net_output, pca_of, plain_now, pool_times,
                             refit_moments, ridge_fit, ridge_forecast, table_now)
 from .running_ridge import LAG, RidgeFit
 
