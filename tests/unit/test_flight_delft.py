@@ -97,3 +97,19 @@ def test_archive_selection_is_pinned_before_writing(tmp_path):
     with pytest.raises(ValueError, match="selection"):
         prepare(archive, tmp_path / "out")
     assert not (tmp_path / "out").exists()
+
+
+def test_quarter_replaces_exactly_one_quarter_with_paired_real_windows():
+    from scripts.delft_trial import quarter
+
+    old = torch.arange(128)
+    new = torch.arange(128, 256)
+    mix = quarter(old, new)
+    assert torch.equal(mix, quarter(old, new))
+    assert torch.equal(old, torch.arange(128))
+    assert int((mix == new).sum()) == 32
+    assert int((mix == old).sum()) == 96
+    with pytest.raises(ValueError):
+        quarter(old[:-1], new)
+    with pytest.raises(ValueError):
+        quarter(old[:-1], new[:-1])
