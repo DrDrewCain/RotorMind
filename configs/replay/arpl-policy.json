@@ -1,0 +1,10 @@
+{
+ "source": "https://github.com/arplaboratory/long-horizon-dynamics",
+ "url": "https://drive.usercontent.google.com/download?id=1BB-r63qgiqB5uJ5xVbTcfR-6j9rXCFCA&export=download&confirm=t",
+ "bytes_inclusive": [1026997248,2043979140],
+ "sha256":"74de95e896fd5dfab2d757d19963b43a6277866e31f70cb3ba17ef0b90a31624",
+ "checkpoints":{"velocity":"2f16baa796fc292e7959e9682790e63e5cd8e97db73ad963d6ccf73476ac2950","tilt":"a8df308c58b0178315745c5188b520deb8d28c77ecb93a41cd2c14d91ebeba93"},
+ "deduplication": "Merge all folders before scoring. Prefer the named training and validation file for aliases. Keep each unique CSV content once. All 68 PI-TCN trajectories and 247 NeuroBEM segments from 95 sessions are held out from all parameter selection. Match moving five-second windows against previous training and within this archive. Check session identifiers and segment overlaps. Group uncertainty by flight. Suppress an independent claim on dependence or prior use.",
+ "clock": "Use measured positions and aligned attitude, never motor speed, desired motion, acceleration, supplied filtered velocities or route. Normalize wxyz, map vertical +z to up. Sample previous-or-equal poses on a 50 ms grid starting at the first measured pose. Estimate velocity with a backward 100 ms position difference. Evaluate every whole second starting at 1.1 s while the entire next second is observed. No joining segments or padding gaps. Include short files in the audit even if they yield zero forecasts. The released recordings may be filtered upstream.",
+ "scoring": "Same targets, feedback, support, prior and gates as tilt-policy.json. Reset per segment. Primary model is tilt with delayed adaptation. No tuning. Report all comparisons and repeated replay for both datasets, independently."
+}

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 import numpy as np
 import torch
@@ -104,11 +104,11 @@ def features(history: Tensor, valid: Tensor, long: bool) -> Tensor:
 
 
 class SequenceReadout(nn.Module):
-    def __init__(self, long: bool) -> None:
+    def __init__(self, long: bool, *, width: int = 6 * len(OFFSETS) + 1) -> None:
         super().__init__()
         self.long = long
         self.encoder = nn.Sequential(
-            nn.Linear(6 * len(OFFSETS) + 1 + 4, 96),
+            nn.Linear(width + 4, 96),
             nn.SiLU(),
             nn.Dropout(0.15),
             nn.Linear(96, 48),
@@ -119,10 +119,13 @@ class SequenceReadout(nn.Module):
             for _ in range(2)
         )
 
+    def inputs(self, history: Tensor, valid: Tensor) -> Tensor:
+        return features(history, valid, self.long)
+
     def forward(
         self, history: Tensor, valid: Tensor, prior: Tensor
     ) -> tuple[Tensor, Tensor, Tensor]:
-        x = features(history, valid, self.long)
+        x = self.inputs(history, valid)
         z = self.encoder(torch.cat([x, prior.transpose(1, 2).asinh()], dim=2))
         pooled = torch.cat([z, z.amax(1, keepdim=True).expand_as(z)], 2)
         still = directions(history[:, -1]) == 0
@@ -208,9 +211,30 @@ def fit(
 ) -> tuple[SequenceReadout, int]:
     if arm not in ARMS or not development or not groups:
         raise ValueError("Missing recordings or unknown condition")
+    return fit_readout(
+        groups,
+        development,
+        arm,
+        lambda: SequenceReadout(arm == "long"),
+        epochs=epochs,
+        batches=batches,
+        per_group=24,
+    )
+
+
+def fit_readout(
+    groups: list[Batch],
+    development: list[Batch],
+    arm: str,
+    factory: Callable[[], SequenceReadout],
+    *,
+    epochs: int,
+    batches: int,
+    per_group: int,
+) -> tuple[SequenceReadout, int]:
     torch.manual_seed(SEED)
     gen = torch.Generator().manual_seed(SEED)
-    model = SequenceReadout(arm == "long")
+    model = factory()
     opt = torch.optim.AdamW(model.parameters(), lr=0.002)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs * batches)
     best, selected = -1.0, 0
@@ -224,7 +248,9 @@ def fit(
     for epoch in range(1, epochs + 1):
         model.train()
         for _ in range(batches):
-            samples = [g.take(torch.randint(len(g.target), (24,), generator=gen)) for g in groups]
+            samples = [
+                g.take(torch.randint(len(g.target), (per_group,), generator=gen)) for g in groups
+            ]
             merged = Batch(*(torch.cat(parts) for parts in zip(*samples, strict=True)))
             opt.zero_grad(set_to_none=True)
             objective(model, merged).backward()

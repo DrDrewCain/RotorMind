@@ -116,7 +116,7 @@ def restore_readout(out: Path, arm: str, manifest: dict) -> SequenceReadout:
 
 
 @torch.no_grad()
-def replay(name: str, batch: Batch, net: SequenceReadout, lag: int, ref: list[dict]) -> list[dict]:
+def predict(name: str, batch: Batch, net: SequenceReadout, lag: int) -> list[dict]:
     h, valid, target, prior = batch
     values, _, state = net(h, valid, prior)
     now, y = directions(h[:, -1]), directions(target[:, -1])
@@ -127,17 +127,23 @@ def replay(name: str, batch: Batch, net: SequenceReadout, lag: int, ref: list[di
     pred, count = adapt(logits, features, y, lag)
     if count != max(len(rows) - lag, 0):
         raise ValueError("Feedback applied out of order")
-    for i, (r, expected) in enumerate(zip(rows, ref, strict=True)):
+    for i, r in enumerate(rows):
+        r["bias"] = r["adaptive"]
+        r["adaptive"] = int(pred[i].argmax())
+        r["probabilities"] = pred[i].tolist()
+        r["feedback"] = i - lag if i >= lag else None
+    return rows
+
+
+def replay(name: str, batch: Batch, net: SequenceReadout, lag: int, ref: list[dict]) -> list[dict]:
+    rows = predict(name, batch, net, lag)
+    for r, expected in zip(rows, ref, strict=True):
         if (
             any(r[k] != expected[k] for k in ("file", "t", "now", "actual"))
             or r["control"] != expected["fixed"]
             or r["control_online"] != expected["adaptive"]
         ):
             raise ValueError("Original forecast clock or comparison changed")
-        r["bias"] = r["adaptive"]
-        r["adaptive"] = int(pred[i].argmax())
-        r["probabilities"] = pred[i].tolist()
-        r["feedback"] = i - lag if i >= lag else None
     return rows
 
 
