@@ -1,0 +1,10 @@
+{
+  "reference": "596abb4ff01f58590b2ce25c8e2b0513af7bab0d4605b94900e847982d8a3637",
+  "policy": "c633d1be6479df0ed20039eb4e150c7efa5c26663142160979db8a7fd0931117",
+  "prior": "fe7b30b891361e8742f56b92f05ff8b7a4544bbcc5597b12d5eb122f77acda8e",
+  "selection": "84632a9cec3e1b24b2bbf9ceef2f22a0f5bd46a9ebaeb2d86eb3b8449c875425",
+  "source": "https://doi.org/10.4121/14214236.v1",
+  "study": "Training only. First 192 OptiTrack CSVs in physical archive order. Break at gaps above 20 ms, jumps above 6 m/s or 0.6 rad and unchanged poses lasting 50 ms. Fit velocity from trailing samples. Exclude short fragments. Check hashes and motion overlap before fitting.",
+  "method": "Seed 7157, presence objective, 800 AdamW updates, 64 samples per group. The first six groups and indices are identical across arms. Seventh group of equal size sampled from pooled old windows, uniform Delft, or Delft stratified approximately 50% late changes, 25% earlier changes, 25% steady. Late means the endpoint class is absent through 0.5 s. Only measured training labels enter stratification.",
+  "gate": "Balanced candidate. Lock weights before real-time development replay. Require existing seven-direction gates for both fixed and pre-update scores, and no decline vs phase, both controls, prior presence and brake. No test evaluation or promotion from development."
+}

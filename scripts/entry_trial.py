@@ -73,15 +73,23 @@ def fit(out: Path, training: list[Bank], encoder: Dynamics, parent: Lift, previo
     return lock
 
 
-def load_readers(out: Path, parent: Lift, phase: Harmonic, lock: dict) -> dict[str, Harmonic]:
+def load_readers(
+    out: Path,
+    parent: Lift,
+    phase: Harmonic,
+    lock: dict,
+    *,
+    names: tuple[str, ...] = ARMS,
+    spec: Path = SPEC,
+) -> dict[str, Harmonic]:
     if (
         json.loads((out / "lock.json").read_bytes()) != lock
         or lock["parent"] != fingerprint(parent)
-        or lock["policy"] != digest(SPEC)
+        or lock["policy"] != digest(spec)
     ):
         raise ValueError("Modified experiment")
     models: dict[str, Harmonic] = {"phase": phase}
-    for name in ARMS:
+    for name in names:
         path = out / name / "entry.pt"
         item = lock["models"][name]
         if digest(path) != item["sha"]:
@@ -94,11 +102,12 @@ def load_readers(out: Path, parent: Lift, phase: Harmonic, lock: dict) -> dict[s
     return models
 
 
-def study(root: Path, out: Path) -> None:
+def training_sources(
+    root: Path, out: Path
+) -> tuple[Dynamics, Lift, Harmonic, dict, list[Bank], Bank, list[Bank], dict]:
     out.mkdir(exist_ok=False)
     prior = root / "brake43-01"
     cfg = json.loads(SPEC.read_bytes())
-    original = digest(SPEC)
     if (
         digest(prior / "lock.json") != cfg["reference"]
         or digest(prior / "results.json") != cfg["prior"]
@@ -134,8 +143,24 @@ def study(root: Path, out: Path) -> None:
     dev = banks["development"]._replace(command=torch.empty(0))
     if any(set(dev.flights) & set(b.flights) or motion_keys(dev) & motion_keys(b) for b in learn):
         raise ValueError("Training overlap")
+    return (
+        encoder,
+        parent,
+        ancestors["phase"],
+        previous,
+        learn,
+        dev,
+        known + list(banks.values()),
+        reference,
+    )
+
+
+def study(root: Path, out: Path) -> None:
+    original = digest(SPEC)
+    prior = root / "brake43-01"
+    encoder, parent, phase, previous, learn, dev, _, reference = training_sources(root, out)
     lock = fit(out, learn, encoder, parent, reference)
-    models = load_readers(out, parent, ancestors["phase"], lock)
+    models = load_readers(out, parent, phase, lock)
     result = replay(
         root,
         out,
