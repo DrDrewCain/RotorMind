@@ -1,0 +1,12 @@
+{
+  "files": {
+    "7643456.csv": "422e6c7634b899115d038cd82fdf3813e5a783d1c18aba52718ac2a8cd05b8c6",
+    "13682870.csv": "eb62a7ba8db2fe3f79a3a6968d1ee6b1e2240870aa759c6be4a177835b1de7e6"
+  },
+  "lock": "0465fb8e8a0ab76d91aae2bc816ea29a4fe6a2f8e4c558152fa8551ac651c58e",
+  "calibration": "Palamas & Kolios, 2023, https://doi.org/10.5281/zenodo.7643456 CC BY 4.0. Check sensor convention and overlap only.",
+  "evaluation": "Grigoriou, Souli, Kardaras & Kolios, 2024, https://doi.org/10.5281/zenodo.13682870 CC BY 4.0. All 20 recorded flights. Exclude derived or augmented releases.",
+  "timing": "Nominal 10 Hz. Keep only consecutive complete seconds with ten samples each across the entire file. Reset on backward or missing times and every flight boundary. Zero-order hold to the model grid, 1 forecast per second, no carry across breaks, cluster uncertainty by original flight.",
+  "axes": "Velocity and linear acceleration ENU. Rotate body rates and thrust axis using xyzw orientation normalized only within 0.005 of unit norm. Convert ENU to east, up, south.",
+  "gate": "Apply the independent field gate in flight-rollout.json to the locked model and replay. Include every eligible forecast."
+}

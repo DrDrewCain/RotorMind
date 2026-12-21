@@ -14,6 +14,7 @@ from .flight_update import FEATURES, SPEC, Learner, advance, past_outcomes, segm
 from .inertial_stream import Windows, collect
 from .instrument_motion import Forecast, Signals, encode
 from .flight_exposure import SPEC as EXPOSURE
+from .flight_rollout import Rollout, SPEC as ROLLOUT
 from .forecast_pool import Pool
 from .sequence_flight import context, correct_step
 from .recorded_words import digest
@@ -131,9 +132,11 @@ def run(root: Path, folder: Path, out: Path, arm: str = "learned") -> None:
     out.mkdir(exist_ok=False)
     net, _ = load_inputs(root)
     locks = json.loads((folder / "checkpoints.json").read_bytes())
-    if arm not in ("learned", "control", "focused"):
+    if arm not in ("learned", "control", "focused", "rollout"):
         raise ValueError("Unknown replay")
     spec = SPEC if arm == "learned" else EXPOSURE
+    if arm == "rollout" or (arm == "control" and locks["policy"] == digest(ROLLOUT)):
+        spec = ROLLOUT
     lock = locks["models"][arm]
     path = folder / (arm + ".pt")
     if (
@@ -143,7 +146,13 @@ def run(root: Path, folder: Path, out: Path, arm: str = "learned") -> None:
         or locks["encoder"] != LATENT
     ):
         raise ValueError("Wrong checkpoint")
-    model: Learner | Forecast = Learner().eval() if arm == "learned" else Forecast("rotor").eval()
+    model: Learner | Forecast
+    if spec == ROLLOUT:
+        model = Rollout(supervise=arm == "rollout").eval()
+    elif arm == "learned":
+        model = Learner().eval()
+    else:
+        model = Forecast("rotor").eval()
     model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
     streams, audit = collect(root)
     if audit != json.loads((folder / "training.json").read_bytes())["sources"]:
@@ -257,6 +266,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "training", "out"):
         parser.add_argument(name, type=Path)
-    parser.add_argument("--arm", choices=["learned", "control", "focused"], default="learned")
+    parser.add_argument(
+        "--arm", choices=["learned", "control", "focused", "rollout"], default="learned"
+    )
     args = parser.parse_args()
     run(args.root, args.training, args.out, args.arm)

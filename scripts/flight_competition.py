@@ -87,7 +87,14 @@ class Competition(Forecast):
         return self.combine(*self.compare(x))
 
     def training_loss(
-        self, x: Signals, v: Tensor, rpm: Tensor, motor: bool, train_shift: Tensor | None
+        self,
+        x: Signals,
+        v: Tensor,
+        rpm: Tensor,
+        motor: bool,
+        train_shift: Tensor | None,
+        *,
+        target: Tensor | None = None,
     ) -> Tensor:
         base, pairs = self.compare(x)
         value = loss(self.combine(base, pairs), v, rpm, motor, train_shift)

@@ -137,7 +137,14 @@ class Forecast(nn.Module):
         return self.heads(x, *self.represent(x))
 
     def training_loss(
-        self, x: Signals, v: Tensor, rpm: Tensor, motor: bool, train_shift: Tensor | None
+        self,
+        x: Signals,
+        v: Tensor,
+        rpm: Tensor,
+        motor: bool,
+        train_shift: Tensor | None,
+        *,
+        target: Tensor | None = None,
     ) -> Tensor:
         return loss(self(x), v, rpm, motor, train_shift)
 
@@ -170,6 +177,7 @@ def fit(
     label: str | None = None,
     build: Callable[[str, int], Forecast] = Forecast,
     train_shift: Tensor | None = None,
+    targets: list[Tensor] | None = None,
     sample: Callable[[torch.Generator], list[Tensor]] | None = None,
 ) -> Forecast:
     if sample is None and len(groups) != 2:
@@ -203,7 +211,12 @@ def fit(
             v = torch.cat([w.series[i, 20::5, :3] for i, (_, w) in zip(idx, groups, strict=True)])
             motor = torch.cat([w.rpm[i] for i, (_, w) in zip(idx, groups, strict=True)])
             opt.zero_grad(set_to_none=True)
-            model.training_loss(b, v, motor, arm == "rotor", train_shift).backward()
+            target = (
+                None
+                if targets is None
+                else torch.cat([t[i] for i, t in zip(idx, targets, strict=True)])
+            )
+            model.training_loss(b, v, motor, arm == "rotor", train_shift, target=target).backward()
             nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             opt.step()
             schedule.step()
