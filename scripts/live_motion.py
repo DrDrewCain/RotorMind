@@ -28,7 +28,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .live_sensors import LocalHandler
-from . import flight_history
+from . import flight_history, flight_jepa
 from .recorded_eval import TEST, load_predictor
 from .train_flight import ACTIONS, directions, examples, local_actions, local_frame
 
@@ -60,7 +60,15 @@ def validate(row: dict) -> tuple[str, int, torch.Tensor]:
 class Learner:
     """Score the previous forecast before updating only its routed output layer."""
 
-    def __init__(self, base: nn.ModuleList, history: flight_history.Temporal | None = None):
+    def __init__(
+        self,
+        base: nn.ModuleList,
+        history: flight_history.Temporal | None = None,
+        *,
+        shadow: flight_jepa.MotionJEPA | None = None,
+    ):
+        self.shadow = shadow
+        self.shadow_next: str | None = None
         self.history = history
         self.origin = torch.zeros(3)
         self.recent: deque[torch.Tensor] = deque(maxlen=flight_history.HISTORY)
@@ -183,6 +191,7 @@ class Learner:
             self.origin = now[:3].clone()
             self.recent.clear()
             self.previous = self.pending = None
+            self.shadow_next = None
             self.gaps += int(last >= 0)
         self.source = source
         self.last[source] = stamp
@@ -194,9 +203,16 @@ class Learner:
                 event = dict(
                     source=source, t=stamp, **self.resolve(self.pending, now[:3] - self.previous[:3], now[3:6])
                 )
+                if self.shadow_next is not None:
+                    event["shadowJEPA"] = self.shadow_next
                 event["update"] = self.updated
                 self.events.append(event)
             self.pending = self.predict(self.previous, now, stream)
+            self.shadow_next = None
+            if self.shadow is not None and stream == "recorded":
+                with torch.no_grad():
+                    x = flight_jepa.observation(self.previous, now)
+                    self.shadow_next = ACTIONS[int(self.shadow(x[None]).argmax())]
         self.previous = now
         return event
 
@@ -215,6 +231,7 @@ class Learner:
             hits=self.hits,
             frozen=self.frozen,
             next=ACTIONS[self.pending["action"]] if self.pending else None,
+            shadowNext=self.shadow_next,
         )
 
 
@@ -280,7 +297,9 @@ def serve(args: argparse.Namespace) -> None:
     nets, meta = load_predictor(args.model)
     if meta["frame"] != "motion-only-v1":
         raise ValueError("Use a motion-only checkpoint")
-    learner = Learner(nets, flight_history.load(args.history, meta) if args.history else None)
+    shadow_path = getattr(args, "shadow_jepa", None)
+    shadow = flight_jepa.load_shadow(shadow_path, args.recordings) if shadow_path else None
+    learner = Learner(nets, flight_history.load(args.history, meta) if args.history else None, shadow=shadow)
     state = dict(learner.state(), status="Waiting", mode="Local")
     args.output.mkdir(parents=True, exist_ok=False)
 
@@ -330,6 +349,11 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--port", type=int, default=7481)
     parser.add_argument("--recordings", type=Path)
+    parser.add_argument(
+        "--shadow-jepa",
+        type=Path,
+        help="Compare a JEPA checkpoint on recorded rows without modifying predictions or training",
+    )
     parser.add_argument("--history", type=Path, help="Use a validated temporal direction correction")
     parser.add_argument(
         "--fast-replay", action="store_true", help="Score stored recordings without sleeping between observations"
@@ -340,6 +364,8 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if not (options.stdin or options.simulate or options.recordings):
         parser.error("Select a stream source")
+    if options.shadow_jepa and not options.recordings:
+        parser.error("Shadow comparison requires --recordings")
     if options.history and options.stdin:
         parser.error("A temporal checkpoint requires --recordings or --simulate")
     serve(options)
