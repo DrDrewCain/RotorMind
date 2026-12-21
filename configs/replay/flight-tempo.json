@@ -1,0 +1,7 @@
+{
+  "hypothesis": "A previously flown path can be revisited at a different speed. Can scaling both elapsed time and velocity recover maneuvers the longer fixed-speed search missed?",
+  "design": "Retrospective on all 448 EuRoC and all four UnCal sequences. No model replacement. Exclude UAVLoc and KIOS. Keep the original inputs, outcomes and prior short/long scores. Compare earlier learned forecasts with a rigid and a variable-speed two-second fit. Only add votes where the existing 360 s lookup abstained.",
+  "method": "Track up to 120 seconds at 10 Hz. For a two-second history, fit a yaw rotation and match at rates 0.7 through 1.3 in steps of 0.1 or only 1.0. Each rate rescales both the source velocities and the delay to its completed outcome. Exclude matches with outcomes later than the start of the query. Require mean squared velocity variation above 0.025 and residual below 0.35 of variation. Defer if fewer than 75 percent of near matches agree. Compare adaptive recommendations after the next measured outcome, starting each segment cold.",
+  "gate": "Require 90% for overall accuracy, macro recall, changed and climb recall with support for the base and new methods in both modes on each set. Never regress versus previous predictions, fixed, rigid, persistence or the incumbent. Independent tests remain required.",
+  "reference": "980b490a7488720bf84d70fc4bbdde175ffcd08e64020c10bde7e7d2a3468df5"
+}
