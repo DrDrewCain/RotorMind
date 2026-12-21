@@ -94,6 +94,7 @@ def extract(stream: BinaryIO, size: int) -> dict:
 
 def main() -> None:
     specs = json.loads((CONFIG / "uncal-files.json").read_bytes())
+    specs.update(json.loads((CONFIG / "context-files.json").read_bytes()))
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
     parser.add_argument("key", choices=list(specs))
@@ -101,6 +102,8 @@ def main() -> None:
     spec = specs[args.key]
     files = json.loads((CONFIG / "periodic-policy.json").read_bytes())["files"]
     sizes = {str(k): size for k, size, _ in files}
+    extra = json.loads((CONFIG / "flight-context.json").read_bytes())["files"]
+    sizes.update({str(k): size for k, size, _, _ in extra})
     data = extract(sys.stdin.buffer, sizes[args.key])
     raw = json.dumps(dict(url=spec["source"], **data), allow_nan=False).encode()
     if data["sha"] != spec["sha256"] or sha256(raw).hexdigest() != spec["extracted_sha256"]:

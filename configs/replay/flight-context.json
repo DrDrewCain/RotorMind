@@ -1,0 +1,12 @@
+{
+  "task": "Seven-way direction one second ahead, including all 448 EuRoC predictions with the original clock and targets. No route, command, filename, absolute time or position inputs.",
+  "train": "Frozen Dynamics history encoder, two speed experts and a shared force projection by signed axis. Average fixed and adapted cross entropy at four 250 ms steps with double weight on the final step. Same seed 7141, initialization and minibatches. AdamW, initial rate 0.002, cosine schedule. Final epoch only, 26 epochs x 40 batches x 5 clips of 16 decisions from each of EuRoC, PX4, TII autonomous and TII piloted training. Control averages same-axis errors with one null observation. Candidate attends across axes and time with unit query and key vectors. Both use a zero null entry and a fixed residual gain of 3.",
+  "online": "Predict first. Only the next observed history can provide feedback about the previous forecast. Adapt by storing its four errors in a bounded 15-decision memory. Reset at every recording and gap. No checkpoint updates on evaluation. Compare truncated-prefix replay to live predictions.",
+  "evaluation": "Historical EuRoC, PX4, TII autonomous and piloted, four prior UnCal flights. Lock both models before scoring either new Illinois MUSE yaw_constant episode. Use the original periodic-policy calibration, 100 ms trailing difference, 50 ms maximum gap. Verify checksums and moving-window overlap within and across splits. New episodes from a previously used corpus are a transfer probe only.",
+  "gate": "Require fixed and adaptive accuracy, macro recall, changed direction accuracy and climb recall each >= 90% with support, all classes present. Each must meet or exceed persistence and matched control accuracy. Adaptive must match or beat fixed. Also match or beat 249/448 on EuRoC. Require >=10 new recordings, >=500 forecasts, >=100 changes and >=30 climbs for independent verification. Do not promote automatically.",
+  "files": [
+    [2153275501653, 2164760102, "linear", "yaw_constant/3dLinear/3dLinear_3_dark_clear.bag"],
+    [2151907021703, 2147207895, "spiral", "yaw_constant/3dSpiral/3dSpiral_2_bright_clear.bag"]
+  ],
+  "source": "https://github.com/hungdche/MUSE"
+}

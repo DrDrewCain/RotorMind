@@ -1,0 +1,130 @@
+"""Matched training and delayed-feedback replay on measured trajectories only."""
+
+from __future__ import annotations
+import argparse
+import json
+from pathlib import Path
+import time
+from typing import NamedTuple
+
+import torch
+from torch import Tensor
+import torch.nn.functional as F
+
+from .direction_chain import observe
+from .dynamics_trial import Bank, Dynamics
+from .flight_context import Context, update, windows
+from .flight_recall import report
+from .flight_update import past_outcomes
+from .instrument_motion import EPOCHS, STEPS
+from .motion_experts import SEED
+from .recorded_words import digest
+from .train_flight import directions
+from .trajectory_memory import load_inputs, PLAN, LATENT
+from .transition_trial import splits
+from .turn_trial import save
+from .world_adapter import fingerprint
+
+SPEC = PLAN.with_name("flight-context.json")
+ARMS = ("average", "attention")
+
+
+class Group(NamedTuple):
+    x: Tensor
+    route: Tensor
+    past: Tensor
+    target: Tensor
+    clips: Tensor
+
+
+def examples(b: Bank, net: Dynamics, stride: int) -> Group:
+    idx = windows(b.series, b.flights, stride)
+    target = directions(b.series[:, 25::5, :3].flatten(0, 1)).view(-1, 4)
+    return Group(*observe(b, net), past_outcomes(b.series), target, idx)
+
+
+def cost(logits: Tensor, target: Tensor) -> Tensor:
+    ce = F.cross_entropy(logits.reshape(-1, 7), target.flatten(), reduction="none").view(-1, 4)
+    return (ce.sum(1) + ce[:, -1]).mean() / 5
+
+
+def progress(out: Path, **data: object) -> None:
+    save(out, "progress", dict(at=time.time(), **data))
+    report(**data)
+
+
+def fit(groups: list[Group], arm: str, out: Path) -> Context:
+    torch.manual_seed(SEED)
+    gen = torch.Generator().manual_seed(SEED)
+    model = Context()
+    opt = torch.optim.AdamW(model.parameters(), lr=0.002)
+    decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, EPOCHS * STEPS)
+    for e in range(EPOCHS):
+        total = 0.0
+        correct = [0, 0]
+        n = 0
+        for _ in range(STEPS):
+            clips = [g.clips[torch.randint(len(g.clips), (5,), generator=gen)] for g in groups]
+            x, r, past, y = [
+                torch.cat([g[j][idx] for g, idx in zip(groups, clips)]) for j in range(4)
+            ]
+            base, q, k = [m.unflatten(0, r.shape) for m in model(x.flatten(0, 1), r.flatten())]
+            adapted = update(base, q, k, past, arm == "attention")
+            obj = (cost(base, y) + cost(adapted, y)) / 2
+            opt.zero_grad(set_to_none=True)
+            obj.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            opt.step()
+            decay.step()
+            total += obj.item()
+            for j, m in enumerate((base, adapted)):
+                correct[j] += int((m.detach()[:, :, -1].argmax(-1) == y[:, :, -1]).sum())
+            n += r.numel()
+        progress(
+            out,
+            stage="Training",
+            arm=arm,
+            epoch=e + 1,
+            epochs=EPOCHS,
+            loss=total / STEPS,
+            n=n,
+            correct=correct,
+            step=(e + 1) * STEPS,
+            hash=fingerprint(model),
+        )
+    torch.save(model.state_dict(), out / (arm + ".pt"))
+    return model.eval().requires_grad_(False)
+
+
+def train(root: Path, out: Path) -> None:
+    out.mkdir(exist_ok=False)
+    progress(out, stage="Checking flight clocks")
+    net, known = load_inputs(root)
+    training, _, _ = splits(root, known)
+    groups = [examples(b, net, stride) for b, stride in zip(training, [20, 1, 20, 20])]
+    info = dict(
+        policy=digest(SPEC),
+        encoder=LATENT,
+        windows=[len(g.x) for g in groups],
+        clips=[len(g.clips) for g in groups],
+    )
+    save(out, "inputs", info)
+    locks = {}
+    for arm in ARMS:
+        model = fit(groups, arm, out)
+        locks[arm] = dict(
+            hash=fingerprint(model),
+            file=digest(out / (arm + ".pt")),
+            parameters=sum(p.numel() for p in model.parameters()),
+        )
+    save(out, "lock", dict(**info, models=locks))
+    progress(out, stage="Weights locked", models=locks)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", type=Path)
+    parser.add_argument("out", type=Path)
+    args = parser.parse_args()
+    torch.set_num_threads(2)
+    train(args.root, args.out)
