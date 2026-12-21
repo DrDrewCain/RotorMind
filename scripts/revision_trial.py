@@ -134,10 +134,19 @@ def optimize(
     seed: int,
     filename: str,
     compute: Callable[[str, torch.nn.Module, Examples], tuple[Tensor, Tensor]],
+    *,
+    optimizer: torch.optim.Optimizer | None = None,
 ) -> dict:
-    net.requires_grad_(True).train()
+    if optimizer is None:
+        net.requires_grad_(True).train()
+        optimizer = torch.optim.AdamW(net.parameters(), lr=0.001)
     initial = fingerprint(net)
-    opt = torch.optim.AdamW(net.parameters(), lr=0.001)
+    trainable = [p for p in net.parameters() if p.requires_grad]
+    if not trainable or {id(p) for p in trainable} != {
+        id(p) for group in optimizer.param_groups for p in group["params"]
+    }:
+        raise ValueError("Optimizer and trainable layers disagree")
+    opt = optimizer
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 800)
     rng = torch.Generator().manual_seed(seed)
     draws = sha256()
@@ -185,7 +194,7 @@ def optimize(
         rank=fingerprint(net),
         sha=digest(path),
         draws=draws.hexdigest(),
-        params=sum(p.numel() for p in net.parameters()),
+        params=sum(p.numel() for p in trainable),
         seen=[int((c > 0).sum()) for c in counts],
     )
 
@@ -306,6 +315,7 @@ def replay(
     *,
     names: tuple[str, str, str] = ARMS,
     supplement: Callable[[Tensor, list[str], int], Tensor] | None = None,
+    include_history: bool = False,
 ) -> dict:
     extra = {}
     for key, b in banks.items():
@@ -323,6 +333,8 @@ def replay(
         if supplement is not None:
             history = supplement(prefix.series[:, :, :3], b.flights, 20)
             extra[key] = torch.cat([extra[key], history.flatten(1)], 1)
+        if include_history:
+            extra[key] = torch.cat([extra[key], prefix.series.flatten(1)], 1)
     state = compare_streams(
         out, {k: (encoder, m) for k, m in arms.items()}, banks, True, extra=extra
     )
@@ -340,7 +352,7 @@ def replay(
     for key, group in state["scores"].items():
         counts[key] = len({f.split("/")[0] for f in banks[key].flights})
         ref = None
-        if key not in ("transfer", "px4", "departures"):
+        if key not in ("transfer", "px4", "departures", "fresh"):
             ref = aligned(
                 root / "harmonic36-01/phase" / (key + "-attention.jsonl"),
                 previous["progress"]["scores"][key]["phase"]["trace"],
@@ -355,7 +367,11 @@ def replay(
             climbs[key][name] = climb_breakdown(trace)
             timing[key][name] = late_groups(banks[key].series, trace)
         checks[key] = passes(
-            "transfer" if key == "departures" else key, group, climbs[key], counts[key], names
+            "transfer" if key in ("departures", "fresh") else key,
+            group,
+            climbs[key],
+            counts[key],
+            names,
         )
     return dict(
         checks=checks,

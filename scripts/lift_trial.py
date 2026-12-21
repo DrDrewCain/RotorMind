@@ -133,7 +133,7 @@ def load_readers(
     return arms, lock
 
 
-def roster(ext: Path, cfg: dict) -> list[dict]:
+def roster(ext: Path, cfg: dict, *, later: tuple[Path, ...] = ()) -> list[dict]:
     for k in ("selection", "train", "protocol"):
         if digest(ext / "lift41" / (k + ".json")) != cfg[k]:
             raise ValueError("Modified reservation")
@@ -154,7 +154,8 @@ def roster(ext: Path, cfg: dict) -> list[dict]:
                 "revisit40",
                 "lift41",
             )
-        ),
+        )
+        + later,
         training_tail=ext / "lift41/train.json",
     )
 
@@ -192,18 +193,12 @@ def training_data(ext: Path, out: Path, known: list[Bank]) -> tuple[list[Bank], 
     return banks, receipts
 
 
-def study(root: Path, out: Path, *, resume: bool = False) -> None:
-    if resume:
-        if (
-            not (out / "lock.json").is_file()
-            or (out / "results.json").exists()
-            or any(out.glob("*/*-attention.jsonl"))
-        ):
-            raise ValueError("Resume requires locked weights and unscored trials")
-    else:
-        out.mkdir(exist_ok=False)
+def sources(
+    root: Path, out: Path
+) -> tuple[
+    Dynamics, dict[str, Harmonic], dict, list[Bank], dict[str, Bank], list[Bank], dict, list[dict]
+]:
     progress(out, stage="Checking sources")
-    original = digest(SPEC)
     cfg = json.loads(SPEC.read_bytes())
     folder = root / "revisit40-01"
     if (
@@ -241,24 +236,47 @@ def study(root: Path, out: Path, *, resume: bool = False) -> None:
     held = [b for b in history if not {f.split("/")[0] for f in b.flights} <= reserved]
     added, receipts = training_data(ext, out, known + held)
     learn.extend(added)
-    if not resume:
-        fit(out, learn, encoder, parents["spatial"], receipts)
-    arms, lock = load_readers(out, encoder, parents)
-    if lock["windows"] != [len(b.flights) for b in learn] or lock["receipts"] != receipts:
-        raise ValueError("Modified training logs")
+    return encoder, parents, previous, learn, banks, known + history + added, receipts, plan
+
+
+def transfer(
+    root: Path, out: Path, plan: list[dict], known: list[Bank], banks: dict[str, Bank]
+) -> None:
     progress(out, stage="Checking new aircraft")
     for key, ground in (("transfer", False), ("departures", True)):
         b, ledger = cohort(
-            ext / "lift41",
+            root / "external/lift41",
             plan,
             "transfer",
-            known + history + added,
+            known,
             next_sample=True,
             include_ground=ground,
         )
         check_history(b)
         save(out, "lift41" if not ground else key, ledger)
         banks[key] = b
+
+
+def study(root: Path, out: Path, *, resume: bool = False) -> None:
+    if resume:
+        if (
+            not (out / "lock.json").is_file()
+            or (out / "results.json").exists()
+            or any(out.glob("*/*-attention.jsonl"))
+        ):
+            raise ValueError("Resume requires locked weights and unscored trials")
+    else:
+        out.mkdir(exist_ok=False)
+    original = digest(SPEC)
+    encoder, parents, previous, learn, banks, known, receipts, plan = sources(root, out)
+    folder = root / "revisit40-01"
+    prior = json.loads((folder / "results.json").read_bytes())
+    if not resume:
+        fit(out, learn, encoder, parents["spatial"], receipts)
+    arms, lock = load_readers(out, encoder, parents)
+    if lock["windows"] != [len(b.flights) for b in learn] or lock["receipts"] != receipts:
+        raise ValueError("Modified training logs")
+    transfer(root, out, plan, known, banks)
     banks = {k: b._replace(command=torch.empty(0)) for k, b in banks.items()}
     result = replay(root, out, banks, encoder, arms, previous, names=RULES, supplement=supplement)
     for k in banks:
