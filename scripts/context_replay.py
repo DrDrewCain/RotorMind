@@ -86,7 +86,7 @@ def issue(b: Bank, encoder: Dynamics, models: dict[str, Context]) -> Iterator[li
 
 
 def evaluate(arms: dict, counts: list[int], original: bool = False) -> bool:
-    if len(counts) != 7 or min(counts) <= 0:
+    if set(arms) != set(ARMS) or len(counts) != 7 or min(counts) <= 0:
         return False
     for mode in ("fixed", "adaptive"):
         a = arms["attention"][mode]

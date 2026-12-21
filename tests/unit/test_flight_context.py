@@ -112,3 +112,73 @@ def test_context_gate_requires_changes_climbs_coverage_and_improvement():
     scores["attention"]["adaptive"]["climbsCorrect"] = 9
     scores["average"]["adaptive"]["correct"] = 92
     assert not evaluate(scores, [1] * 7)
+
+
+def test_climb_loss_preserves_score_rule_and_weights_only_training_errors():
+    from scripts.context_trial import cost
+
+    logits = torch.zeros(2, 4, 7, requires_grad=True)
+    y = torch.tensor([[3] * 4, [1] * 4])
+    plain = cost(logits, y)
+    focused = cost(logits, y, climb_weight=6.0)
+    torch.testing.assert_close(plain, focused)
+    focused.backward()
+    assert logits.grad is not None
+    torch.testing.assert_close(logits.grad[0, :, 3], 6 * logits.grad[1, :, 1])
+    with pytest.raises(ValueError):
+        cost(logits, y, climb_weight=0.0)
+
+
+def test_climb_study_requires_both_recall_and_precision():
+    from scripts.context_climb import passes
+
+    counts = dict(
+        correct=95,
+        accuracy=0.95,
+        macroRecall=0.94,
+        changed=dict(n=30, correct=28),
+        steady=dict(n=70),
+        climbs=10,
+        climbsCorrect=9,
+        predictedClimbs=10,
+        confusion=torch.eye(7).tolist(),
+    )
+    pair = {
+        arm: {mode: dict(counts) for mode in ("fixed", "adaptive")} for arm in ("climb", "longer")
+    }
+    assert passes(pair, False)
+    pair["climb"]["adaptive"]["predictedClimbs"] = 11
+    assert not passes(pair, False)
+    pair["climb"]["adaptive"]["predictedClimbs"] = 10
+    pair["climb"]["fixed"]["climbsCorrect"] = 8
+    assert not passes(pair, False)
+
+
+def test_continuation_pairs_hold_initialization_and_batches_fixed(monkeypatch, tmp_path):
+    from scripts import context_trial as trial
+    from scripts.world_adapter import fingerprint
+
+    monkeypatch.setattr(trial, "STEPS", 2)
+    monkeypatch.setattr(trial, "EPOCHS", 1)
+    torch.manual_seed(58)
+    model = Context().eval().requires_grad_(False)
+    before = fingerprint(model)
+    x = torch.randn(32, 174)
+    x[:, :110] *= 0.3
+    group = trial.Group(
+        x,
+        torch.arange(32) % 2,
+        torch.randint(7, (32, 4)),
+        torch.randint(7, (32, 4)),
+        torch.arange(32).view(2, 16),
+    )
+
+    def continuation(weight):
+        return fingerprint(
+            trial.fit([group], "attention", tmp_path, parent=model, climb_weight=weight)
+        )
+
+    a = continuation(1.0)
+    assert a == continuation(1.0) and a != before
+    assert a != continuation(6.0)
+    assert fingerprint(model) == before

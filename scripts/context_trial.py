@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import argparse
+import math
 import json
 from pathlib import Path
 import time
@@ -43,9 +44,15 @@ def examples(b: Bank, net: Dynamics, stride: int) -> Group:
     return Group(*observe(b, net), past_outcomes(b.series), target, idx)
 
 
-def cost(logits: Tensor, target: Tensor) -> Tensor:
+def cost(logits: Tensor, target: Tensor, *, climb_weight: float = 1.0) -> Tensor:
+    if climb_weight <= 0 or not math.isfinite(climb_weight):
+        raise ValueError("Invalid training weight")
     ce = F.cross_entropy(logits.reshape(-1, 7), target.flatten(), reduction="none").view(-1, 4)
-    return (ce.sum(1) + ce[:, -1]).mean() / 5
+    if climb_weight == 1.0:
+        return (ce.sum(1) + ce[:, -1]).mean() / 5
+    weights = 1 + (target.reshape(-1, 4) == 3).to(ce.dtype) * (climb_weight - 1)
+    weights[:, -1] *= 2
+    return (ce * weights).sum() / weights.sum()
 
 
 def progress(out: Path, **data: object) -> None:
@@ -53,11 +60,23 @@ def progress(out: Path, **data: object) -> None:
     report(**data)
 
 
-def fit(groups: list[Group], arm: str, out: Path) -> Context:
-    torch.manual_seed(SEED)
-    gen = torch.Generator().manual_seed(SEED)
+def fit(
+    groups: list[Group],
+    arm: str,
+    out: Path,
+    *,
+    parent: Context | None = None,
+    climb_weight: float = 1.0,
+) -> Context:
+    if arm not in ARMS:
+        raise ValueError("Unknown memory type")
+    seed = SEED + int(parent is not None)
+    torch.manual_seed(seed)
+    gen = torch.Generator().manual_seed(seed)
     model = Context()
-    opt = torch.optim.AdamW(model.parameters(), lr=0.002)
+    if parent is not None:
+        model.load_state_dict(parent.state_dict())
+    opt = torch.optim.AdamW(model.parameters(), lr=0.002 if parent is None else 0.001)
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, EPOCHS * STEPS)
     for e in range(EPOCHS):
         total = 0.0
@@ -70,7 +89,10 @@ def fit(groups: list[Group], arm: str, out: Path) -> Context:
             ]
             base, q, k = [m.unflatten(0, r.shape) for m in model(x.flatten(0, 1), r.flatten())]
             adapted = update(base, q, k, past, arm == "attention")
-            obj = (cost(base, y) + cost(adapted, y)) / 2
+            obj = (
+                cost(base, y, climb_weight=climb_weight)
+                + cost(adapted, y, climb_weight=climb_weight)
+            ) / 2
             opt.zero_grad(set_to_none=True)
             obj.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)

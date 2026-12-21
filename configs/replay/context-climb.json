@@ -1,0 +1,7 @@
+{
+  "parent": "a42cb6cac5d768578e38df06a9f502eda235bf16b1c3144e7e3760b0aa856a29",
+  "question": "Is poor climb recall explained by inadequate optimization time or the low frequency of climb outcomes?",
+  "schedule": "Start two copies of the locked attention network. Reinitialize AdamW at 0.001, cosine decay. Use seed 7142 for 26 more epochs of 40 steps with identical clips, dropout and order. No checkpoint selection. Control uses the original objective. Climb applies a factor of six to every climb target across all four horizons, normalizing by total weight. Both retain double weight at the 1 s horizon. No score reweighting.",
+  "assessment": "Retrospective. Compare fixed and per-flight delayed adaptive predictions on EuRoC development and all original 448 benchmark points at unchanged times. Report 1 s training fit separately on the overlapping EuRoC training windows. Use no route, aircraft identity or commands. Replay predictions at 1 Hz with delayed labels and reset at recording boundaries. Repeat verification offline and require unchanged clocks, predictions and weight hashes.",
+  "gate": "Require 90% accuracy, macro recall, change accuracy, climb recall and climb precision with support for all classes in both modes on both splits. Require no overall accuracy regression against matched training, persistence or adaptation relative to fixed and at least 249 correct on the original test. No automatic promotion, no independent data claim."
+}
