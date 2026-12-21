@@ -82,3 +82,25 @@ def test_replay_rejects_target_or_time_drift():
     refs[0]["actual"] = 1
     with pytest.raises(ValueError):
         af.replay("A", track, 0, [m, m], refs)
+
+
+def test_balancing_resamples_within_each_source_only():
+    stable = torch.zeros(12, 5, 9, 3)
+    turns = stable.clone()
+    turns[-1, -1, -1, 2] = 1
+    with pytest.raises(ValueError, match="No changes"):
+        af.transitions(stable)
+    idx = af.transitions(turns)
+    assert idx.tolist() == [11]
+    g = torch.Generator().manual_seed(21)
+    sample = af.draw(turns, g, idx)
+    assert sample.size(0) == 32 and sample[16:, -1, -1, 2].sum() == 16
+    assert sample[:16, -1, -1, 2].sum() < 16
+
+
+def test_second_development_set_does_not_enter_gradients():
+    torch.manual_seed(433)
+    x = torch.randn(21, 5, 9, 3)
+    a, _ = af.fit([x], x, 4, epochs=1, batches=2, additional=x[:7], emphasize=True)
+    b, _ = af.fit([x], x, 4, epochs=1, batches=2, additional=x[7:], emphasize=True)
+    assert af.fingerprint(a) == af.fingerprint(b)

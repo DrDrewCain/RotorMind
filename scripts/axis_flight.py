@@ -115,8 +115,24 @@ def loss(model: AxisForecast, teacher: nn.Module, data: Tensor, steps: int) -> T
     return ce + 0.2 * je + 0.1 * F.relu(0.5 - start.std(0, correction=0)).mean()
 
 
+def transitions(group: Tensor) -> Tensor:
+    """Only call on training windows. Never use an outcome to route inference."""
+    ids = torch.where(directions(group[:, 0, -1]) != directions(group[:, -1, -1]))[0]
+    if not len(ids):
+        raise ValueError("No changes in training source")
+    return ids
+
+
+def draw(group: Tensor, rng: torch.Generator, changes: Tensor | None) -> Tensor:
+    ids = torch.randint(len(group), (32 if changes is None else 16,), generator=rng)
+    if changes is not None:
+        ids = torch.cat([ids, changes[torch.randint(len(changes), (16,), generator=rng)]])
+    return group[ids]
+
+
 def fit(
-    groups: list[Tensor], dev: Tensor, steps: int, *, epochs: int = EPOCHS, batches: int = 40
+    groups: list[Tensor], dev: Tensor, steps: int, *, epochs: int = EPOCHS, batches: int = 40,
+    additional: Tensor | None = None, emphasize: bool = False,
 ) -> tuple[AxisForecast, int]:
     torch.manual_seed(SEED)
     rng = torch.Generator().manual_seed(SEED)
@@ -126,13 +142,15 @@ def fit(
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs * batches)
     best = -1.0
     selected = 0
-    history = dev[:, 0]
-    y, now = directions(dev[:, -1, -1]), directions(history[:, -1])
-    report(epoch=0, extra=steps == 4, train=sum(map(len, groups)), validation=len(y))
+    change_ids = [transitions(g) if emphasize else None for g in groups]
+    valid = [dev] if additional is None else [dev, additional]
+    arm = "changes" if emphasize else "natural"
+    report(epoch=0, arm=arm, seed=SEED, extra=steps == 4,
+           train=sum(map(len, groups)), validation=sum(map(len, valid)))
     for epoch in range(1, epochs + 1):
         student.train()
         for _ in range(batches):
-            data = torch.cat([g[torch.randint(len(g), (32,), generator=rng)] for g in groups])
+            data = torch.cat([draw(g, rng, ids) for g, ids in zip(groups, change_ids, strict=True)])
             opt.zero_grad(set_to_none=True)
             error = loss(student, teacher, data, steps)
             error.backward()
@@ -142,13 +160,19 @@ def fit(
             ema_update(teacher, student.encoder, 0.99)
         student.eval()
         with torch.no_grad():
-            metric = summary(y, now, student(history, steps)[:, -1].argmax(1))
-        changed = metric["changed"]["correct"] / max(1, metric["changed"]["n"])
-        score = metric["accuracy"] + 0.25 * (metric["macroRecall"] + changed)
+            metrics = [
+                summary(directions(v[:, -1, -1]), directions(v[:, 0, -1]),
+                        student(v[:, 0], steps)[:, -1].argmax(1))
+                for v in valid
+            ]
+        changed = sum(m["changed"]["correct"] / max(1, m["changed"]["n"]) for m in metrics) / len(metrics)
+        accuracy = sum(m["accuracy"] for m in metrics) / len(metrics)
+        macro = sum(m["macroRecall"] for m in metrics) / len(metrics)
+        score = accuracy + 0.25 * (macro + changed)
         report(
-            extra=steps == 4, epoch=epoch, epochs=epochs, one_second=metric["accuracy"],
-            changes=changed, macro=metric["macroRecall"],
-            climb=[metric["climbsCorrect"], metric["climbs"]],
+            arm=arm, extra=steps == 4, epoch=epoch, epochs=epochs, one_second=accuracy,
+            changes=changed, macro=macro, by_source=[m["accuracy"] for m in metrics],
+            climb=[sum(m[k] for m in metrics) for k in ("climbsCorrect", "climbs")],
         )
         if score > best:
             selected, best = epoch, score
@@ -156,7 +180,7 @@ def fit(
     if not selected:
         raise ValueError("No finite development scores")
     student.load_state_dict(state)
-    report(selected=selected, extra=steps == 4)
+    report(selected=selected, arm=arm, extra=steps == 4)
     return student.eval().requires_grad_(False), selected
 
 
