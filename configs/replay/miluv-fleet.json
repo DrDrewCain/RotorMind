@@ -1,0 +1,242 @@
+{
+  "cirObstacles_3_random_0": {
+    "url": "https://ndownloader.figshare.com/files/52317539",
+    "ifo001": {
+      "imu_px4.csv": "1a73a055ebab33d90d01944520e64b26a56989ad41da2576f7aa380375f9d801",
+      "mocap.csv": "e633dc86e442b4b6a92643db3501a9bac1c912d5b8c9b6194b90437cb540e7d8"
+    },
+    "ifo002": {
+      "imu_px4.csv": "5b33666b0b2b767b270e56084380a061502b2a118d172d6eaeddf5ec2b3d3500",
+      "mocap.csv": "f6184648cc935afc97e037677dd2486100db3ccfb375672f542d00349c075677"
+    },
+    "ifo003": {
+      "imu_px4.csv": "c8485e51de4667c5b5be69ffec8ac2ca23ca367f8603a0acf83edc5d9dd35eb6",
+      "mocap.csv": "684ac2748dce9f5343d055a55e52b4f3b0195de882a35ab3503288baac5c28cb"
+    }
+  },
+  "cir_3_random3_0": {
+    "url": "https://ndownloader.figshare.com/files/52290089",
+    "ifo001": {
+      "imu_px4.csv": "9bfe4942c7632a61119945596d93077af00134db0a404692fa7ad3945b3738bf",
+      "mocap.csv": "84606a427b3c4f07c973cb722d98bf316268379f174d4e183ac690ef23a701bf"
+    },
+    "ifo002": {
+      "imu_px4.csv": "3f3337ec636204b4a22504cf970dd33922ee7945cd214996b29a38bcfa46c316",
+      "mocap.csv": "d23f2210dbcd04fcc773fd1dcdbee9d0746fc8036d26942bd9e6061d8463eeeb"
+    },
+    "ifo003": {
+      "imu_px4.csv": "1191f563b9d7460f4b5c0494d0722b785465449468f9f8ed8911e4902a135166",
+      "mocap.csv": "6b6cf7a2c02fb5be7ae578380e14f79caf98457d4bebec6bdaa1f7e990e4a28a"
+    }
+  },
+  "cir_3_random3_1": {
+    "url": "https://ndownloader.figshare.com/files/52290074",
+    "ifo001": {
+      "imu_px4.csv": "a9345ad2c41dab8f98c6bc62a31cc7906de55ac32f8a97b215513bc78099504b",
+      "mocap.csv": "9fe15490f2c3ce8dbe275c658abb66dedec1d9128249b96a6ccc009a3ecc3f09"
+    },
+    "ifo002": {
+      "imu_px4.csv": "82aa273187816fffbc18a92120ed1fc96423731af9a9c027c7ad504a76d3ccfb",
+      "mocap.csv": "d296aa148b3bc6f67b6b2b305db9475b876ed8833ee6b87e79587ba399ba847b"
+    },
+    "ifo003": {
+      "imu_px4.csv": "5eb62b1a525b1a3729b9c39b75a555de25a50d19ba560e138dd34e0224d17676",
+      "mocap.csv": "02eb7e128046873355942e871ec9702650e6e28b8ef09bfeedfc1903567349e6"
+    }
+  },
+  "cir_3_random3_2": {
+    "url": "https://ndownloader.figshare.com/files/52290086",
+    "ifo001": {
+      "imu_px4.csv": "1b2a8d9a502681c42e8ee7a627b1470a45ad8aa026212c036c7dd5b6a8b5503e",
+      "mocap.csv": "b4bc4bf3db611e697be1ebfa69f58e4171044852b5abf12349f5446d4dbbf47f"
+    },
+    "ifo002": {
+      "imu_px4.csv": "75e33900c5d03513b6e21258e795ab3f875d640328dddc28b19a7ac66697fe52",
+      "mocap.csv": "56ea20ffdb20782ab108737beba5520341389f355d067c5e65fcbf712d15851f"
+    },
+    "ifo003": {
+      "imu_px4.csv": "10c1cf802917d28cd52cc62baa41c650079e4c42b396b13340e983e29b09bd1c",
+      "mocap.csv": "27b87f28a7d63352a846a49dd0cfb8d0fd08793eb7f4584f46041e97f6b17168"
+    }
+  },
+  "default_3_movingTriangle_0b": {
+    "url": "https://ndownloader.figshare.com/files/52290092",
+    "ifo001": {
+      "imu_px4.csv": "699ba1b5ae7e7bd991c898cc858bf3e6f4781d7076dfd6754515b37d7fe0e1ab",
+      "mocap.csv": "1a7fe8b1a9ae40e959dfc0eb9d60d381bea5f2431d71f9182c23a880b6f6a5de"
+    },
+    "ifo002": {
+      "imu_px4.csv": "83e61f0503971985f7178215a5fb3e058074ec3dac0f8e4734046d685ad5a99c",
+      "mocap.csv": "02826fd0fcb3b7f8ccf31465d0dcb9f3f181ac835ad5ed9f001e3c045528ef38"
+    },
+    "ifo003": {
+      "imu_px4.csv": "3589dc2264241d0717383b49edfe12d563183e6df1cc29c7997cfd2bf16339b5",
+      "mocap.csv": "9f75a31c04813217431d071d75d51aa73a4505e59fdd1e6e17204863bca14e48"
+    }
+  },
+  "default_3_random2_0": {
+    "url": "https://ndownloader.figshare.com/files/52290083",
+    "ifo001": {
+      "imu_px4.csv": "0735082e63dd4178623d184939060ed379c6b43a14489527c6b9a9e271b8f643",
+      "mocap.csv": "a65edc0bc1ca902af1668e1956ceb95ec52ae0c92ee8d38a0c741cd3032976b3"
+    },
+    "ifo002": {
+      "imu_px4.csv": "43e9152f5c8a26d03eb50ad0087e1751107ee465aaba2a6eab2a2756e29e2d6e",
+      "mocap.csv": "3b2cdca08e89671b774ef3cf9824cb7a2130923c8a09945e5f80de1e7b00ede1"
+    },
+    "ifo003": {
+      "imu_px4.csv": "8c1cd96cedc3e6bdab19688bac47d24e9073bebada70c17020397428be876ef2",
+      "mocap.csv": "c57aae066ae3032d32d07b04662f88b7e51ddd3c84becfd66c17557d8e42ac9b"
+    }
+  },
+  "default_3_random3_0b": {
+    "url": "https://ndownloader.figshare.com/files/52290095",
+    "ifo001": {
+      "imu_px4.csv": "635c8cf1910e9c4fdbba36e2c235dbb8fe099c937a95f803c35dc9c6e965154e",
+      "mocap.csv": "15cdde8188da9b04bdd2c1433ae20c269ee76edbe5704906522e9f3a0cfc7e04"
+    },
+    "ifo002": {
+      "imu_px4.csv": "83747e7421d9ad356d21818e6b7007e4c8bca6771ba3fa4d66aa1915b8f71756",
+      "mocap.csv": "92373b226a5bc9cb88545e7178beb5923379fa0d50d15d74852401517b93528b"
+    },
+    "ifo003": {
+      "imu_px4.csv": "378e1cbbfa95038026b8bf214d000649981c7dbc5d87f61550c672f26eea4afd",
+      "mocap.csv": "499524c27b91136bd14cee2f833aadcba2ac17b8070cc632a7ea4b3bf10ef087"
+    }
+  },
+  "default_3_random3_1": {
+    "url": "https://ndownloader.figshare.com/files/52290077",
+    "ifo001": {
+      "imu_px4.csv": "2d43f46077dbcda4b7042c210aac94dbe576fe396dfe17d5061d117d9c8c2c08",
+      "mocap.csv": "34dc99b0ba41b28d9a2d536da19b7ed5f38ffa7bae0519afccdfcb7ccd646c16"
+    },
+    "ifo002": {
+      "imu_px4.csv": "577433724658dc862c73945805954ef1dcccb46305c4dd9e2fc16aefedf92727",
+      "mocap.csv": "879358c79919eb84afd8c01016f6e39370383091f4c6da12998642e1e57ca4d9"
+    },
+    "ifo003": {
+      "imu_px4.csv": "f2cbbbc1ba6d26ae8c23283c606f7b4ca38e610c97c44ac8532bd59ff5fd50e8",
+      "mocap.csv": "1984f591f4fe081af1c67f564715713fc11026f97950b5792dceb1f177198743"
+    }
+  },
+  "default_3_random3_2": {
+    "url": "https://ndownloader.figshare.com/files/52290080",
+    "ifo001": {
+      "imu_px4.csv": "5e6fd8f33ffc7917aae0c7ab1199bc2713f9e74b0452540bf4bf5f8d442e5912",
+      "mocap.csv": "c9807e9b256e0da3a78df988347cbb3cc52556a927fb886f79f41292ced91caa"
+    },
+    "ifo002": {
+      "imu_px4.csv": "d7eab85bfdd58f2878d92bd18452d4f315e02d8c18308e3274d657eef8f3df75",
+      "mocap.csv": "e712b5eae709e88244935ebd999ad268796ae9b1c69696b434f616d82e9a8ca8"
+    },
+    "ifo003": {
+      "imu_px4.csv": "19e4da2ff287add877fa5d36083e131bbc4b3a7c1580b863aad8b786b87fa256",
+      "mocap.csv": "1ce6b8bdb7564dc7998db67bf779d6bb164e9fc35a4a5da10ed8a67902ac6767"
+    }
+  },
+  "default_3_random_0": {
+    "url": "https://ndownloader.figshare.com/files/52291625",
+    "ifo001": {
+      "imu_px4.csv": "ac89c2b2213b9536ad34916c016687dd0c841a5657acbe848d966569c01069bc",
+      "mocap.csv": "8a10d8b53e415241a55a6480e0a28bd229eaa79785a34f8288afea0ee6a8c819"
+    },
+    "ifo002": {
+      "imu_px4.csv": "5c090b167601287cc63aaa52c12bf820c8741e7beb16aba6e4872b265ccb33a8",
+      "mocap.csv": "af1e2c4db675a94e8454a4faffe97e58fa6c82e36f415f316a5e7a1095fa39f1"
+    },
+    "ifo003": {
+      "imu_px4.csv": "afb2a46845598c0d6b23b359c77d0d6bdd6b46586d08a63d8becb2bfece3e794",
+      "mocap.csv": "b0cf166e9e78b647edabb5d82f8fe433ceda57a1b32e09c191aa57be9041ada2"
+    }
+  },
+  "default_3_random_0b": {
+    "url": "https://ndownloader.figshare.com/files/52291628",
+    "ifo001": {
+      "imu_px4.csv": "b35a093b3b1a3d91be2e094d2932ffedfa0c720f907e02d751f0c91f53aa2954",
+      "mocap.csv": "69c503c5cfd37563fbf43751894e89629236e02c91e5e2a1afcf92ccd5a05e59"
+    },
+    "ifo002": {
+      "imu_px4.csv": "95f740c5cb53192cf8ae0f7fc414de3fe82d7daa12c9dd01356008fc5d19a5dc",
+      "mocap.csv": "34a9ad7e45554cd99956b86b9965f3905316f0221275a3f2051ee8add5e9dae6"
+    },
+    "ifo003": {
+      "imu_px4.csv": "213195f0f8ce2be2a521f17396ae7953e41f1fff8d091c8ee383aa5fc4e06111",
+      "mocap.csv": "88243b6d41cf8ee16d1ad3fe38bd6a904cf70689603be17754e69bf016dc8ed1"
+    }
+  },
+  "default_3_zigzag_0": {
+    "url": "https://ndownloader.figshare.com/files/52317935",
+    "ifo001": {
+      "imu_px4.csv": "db6246e8a2338844d19d434bc5f48bbb8350544800bfd1df52b7b6e99d9c8225",
+      "mocap.csv": "fe0ceb35293b2cfb4768ac9d4509655ae867e99f41454e6c08fba513e5c0edc6"
+    },
+    "ifo002": {
+      "imu_px4.csv": "cc7eb0148616dbab28b67c6cf936b127b9139fc66cf0fa0159659f17fefd5172",
+      "mocap.csv": "f25e3146d65b5c556e713dc0cc215a4d904fc1705871c1da28d4f51125f57d48"
+    },
+    "ifo003": {
+      "imu_px4.csv": "6351a65fd2b7cde70e23cb47d9139c48e1496743747a56deee122cc9ca4b6229",
+      "mocap.csv": "d18cce765c8e1216c8167aa9c4a6de5d25f342edc0530d9c306c06891ea3b3cf"
+    }
+  },
+  "default_3_zigzag_1": {
+    "url": "https://ndownloader.figshare.com/files/52317932",
+    "ifo001": {
+      "imu_px4.csv": "db5931a5ed4a1c57b5d92d0851a826b526a576910b435545cd18e25408564c59",
+      "mocap.csv": "30814688ca21b61dd4971b520839f146e6d7757b82d44994a5e3cd7259c5b037"
+    },
+    "ifo002": {
+      "imu_px4.csv": "97807287b94a865c269d5668f0de6e0c87243de4dc9bcdfb3f38676433f9169b",
+      "mocap.csv": "40ab25852bd78f749a9ff42ac88411a2c483e1eaaa65a2421bd16b4d4c65c180"
+    },
+    "ifo003": {
+      "imu_px4.csv": "e3b490bc71e0915b630ed3f0d9832a05d93d02c28963d2759048499ba788e84a",
+      "mocap.csv": "401a1c4efcc5ddbc18467462625d1923a06c94e009dc0df216deb8f4cea1c08d"
+    }
+  },
+  "default_3_zigzag_2": {
+    "url": "https://ndownloader.figshare.com/files/52317929",
+    "ifo001": {
+      "imu_px4.csv": "6b1551e94fc12b079755e865f8de25d03be72644f041905223d22ae55af18127",
+      "mocap.csv": "23ba36ce10f736916d6b10b4b7e7734f573f8def99a325b2962811b006d24cb1"
+    },
+    "ifo002": {
+      "imu_px4.csv": "21c5c47442c5a59866fa3c7dd8165e9e2798ce3eaffe8d329022a6aea6400f54",
+      "mocap.csv": "b299886def47330f00f1fbc8dec88f4229e6c0515e730dc9a3b7fe0a86f613d0"
+    },
+    "ifo003": {
+      "imu_px4.csv": "743d790c0150a6f96fc308766928e43d096ebd6f3b6cbcb45b5d90a5cef6b384",
+      "mocap.csv": "193fb0c373005b27979944aab420e7ea96eaad9915e970e4bf7e99e167c8df06"
+    }
+  },
+  "noAprilTags_3_random3_2b": {
+    "url": "https://ndownloader.figshare.com/files/52290071",
+    "ifo001": {
+      "imu_px4.csv": "4273d5eae137563576cb1d934ccab9e3cf7c561f17b22efa3d20ad2f4ca7afa2",
+      "mocap.csv": "73b3ae6fe303561c06901b387b5c58103e76f1613af84fbfd4da736f337771a6"
+    },
+    "ifo002": {
+      "imu_px4.csv": "29c2ca50423359800f4335d92315529ae94a604dcc3f972df371f17cfd9a3f67",
+      "mocap.csv": "2f775a1b6d558160ce5db22250d098017aab5115b15ecc58e551c2b0142cece0"
+    },
+    "ifo003": {
+      "imu_px4.csv": "d80f8c5b20ae6ac5d0b68d16669527a5906ed8153fe9e726216683dda7a77866",
+      "mocap.csv": "372e1999e81164e591326b2d202d1ec28b029c8439d412cb4819c8a744b1db8d"
+    }
+  },
+  "oneTagPerRobot_3_random_0": {
+    "url": "https://ndownloader.figshare.com/files/52289807",
+    "ifo001": {
+      "imu_px4.csv": "405a11a72a51ea065caca55f0c44a9d5d333578bea6b3240a2e4fd0ae7bff68e",
+      "mocap.csv": "dc4cfff27edd0f225e65a2a849926467143deac3075b40408fe8a285abb3bbe1"
+    },
+    "ifo002": {
+      "imu_px4.csv": "d9f2b2b67e08a3171d683111af84f56ae9acd0e361385b05672f74110d829242",
+      "mocap.csv": "227ad6186a1d6c772004fffd3593074dbc494199e9e49744d996b8c9645223a2"
+    },
+    "ifo003": {
+      "imu_px4.csv": "6b26d74af4c4bf06345eb85a683edc42f43e70235850f1253ae156f57962fa40",
+      "mocap.csv": "8ab3b5ba85d3d760bb8a404a7be4b6e0ac50d9db791ec6d147896f3a5cf02588"
+    }
+  }
+}

@@ -13,7 +13,18 @@ import numpy as np
 import torch
 from torch import Tensor
 from .dynamics_trial import Bank, data
-from .inertial_stream import FRESH, HZ, Stream, collect, join, physical, rotate, segments, windows
+from .inertial_stream import (
+    FRESH,
+    HZ,
+    Stream,
+    Windows,
+    collect,
+    join,
+    physical,
+    rotate,
+    segments,
+    windows,
+)
 from .recorded_eval import rotation_matrix
 from .recorded_words import digest
 from .util_field import motion_keys
@@ -93,12 +104,21 @@ def cohort(root: Path) -> tuple[dict[str, Stream], dict]:
     records = spec["records"]
     prior = known_motion(root)
     validate(records, prior)
+    parts, audit = read_flights(root / "external/miluv13", records, prior, set())
+    streams = {k: join({n: w for n, w in parts.items() if family(n) == k}) for k in spec["groups"]}
+    streams["all"] = join(parts)
+    return streams, audit
+
+
+def read_flights(
+    directory: Path, records: dict, prior: set[bytes], normalized: set[bytes]
+) -> tuple[dict[str, Windows], dict]:
     appeared: set[bytes] = set()
-    normalized: set[bytes] = set()
+
     audit = {}
     parts = {}
     for name, meta in records.items():
-        folder = root / "external/miluv13" / name
+        folder = directory / name
 
         def read(key: str) -> np.ndarray:
             path = folder / key
@@ -134,6 +154,4 @@ def cohort(root: Path) -> tuple[dict[str, Stream], dict]:
             lateImu=len(imu) - len(ordered(imu)[0]),
             trajectory=h.hex(),
         )
-    streams = {k: join({n: w for n, w in parts.items() if family(n) == k}) for k in spec["groups"]}
-    streams["all"] = join(parts)
-    return streams, dict(records=audit, prior=len(prior), distinct=len(appeared), overlap=0)
+    return parts, dict(records=audit, prior=len(prior), distinct=len(appeared), overlap=0)
