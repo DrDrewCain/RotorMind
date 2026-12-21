@@ -1,0 +1,9 @@
+{
+  "question": "Are climb misses caused by a weak signal or by competition with common directions? Retrospective only. No additional evaluation set is opened.",
+  "method": "Compare the pinned AI-IO + EuRoC rotor model (control), post-hoc subtraction of log class prior (post), and log prior added only inside cross entropy during retraining (balanced, primary). Based on Menon et al., Long-tail learning via logit adjustment, https://arxiv.org/abs/2007.07314. No temperature search. Compute a separate frequency for each horizon using only training data and the equal probability of each source during training. Pool the four horizontal directions symmetrically. Keep hold and both vertical directions separate. Same fixed seed and full training schedule as inertial-transfer.json. Freeze the selected last epoch before reading evaluation flights.",
+  "test": "Preserve all observations and the one-second clock on EuRoC, AI-IO held out and MILUV. Check that fixed and delayed pooled feedback decisions of the control match past traces exactly. Include climb precision, recall, false positives, first-entry climbs and climb average precision on fixed probabilities. Delayed feedback starts over at every segment.",
+  "pass": "Both fixed and adaptive balanced must achieve at least 90 percent on overall accuracy, macro recall, change accuracy, climb precision and recall with positive support, without a regression in overall accuracy versus persistence, control or post in each group. Do not promote or count as an independent test.",
+  "pool": "6ea7f0d949c49fd29241cd462800e9c554e58d569f388735f386252c883a2dc8",
+  "miluv": "fdb13a8f30ba06a3ef5d76d5043ad7c272d3a329482d1fd7680bc3cc9f4ed928",
+  "control": "6ed7d71a90706418579c3e273e1055fb0f4e45ebcf69bf7aebc8ca9f09c55606"
+}

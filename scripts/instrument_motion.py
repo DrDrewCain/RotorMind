@@ -130,9 +130,16 @@ class Forecast(nn.Module):
         return Prediction(out.transpose(1, 2), self.dv(z).view(-1, 4, 3), self.effort(z))
 
 
-def loss(p: Prediction, v: Tensor, rpm: Tensor, motor: bool) -> Tensor:
+def loss(
+    p: Prediction, v: Tensor, rpm: Tensor, motor: bool, train_shift: Tensor | None = None
+) -> Tensor:
     target = directions(v[:, 1:].flatten(0, 1))
-    ce = F.cross_entropy(p.logits.flatten(0, 1), target, reduction="none").view(-1, 4)
+    logits = p.logits
+    if train_shift is not None:
+        if train_shift.shape != (4, 7) or not train_shift.isfinite().all():
+            raise ValueError("Invalid per-horizon training offset")
+        logits = logits + train_shift
+    ce = F.cross_entropy(logits.flatten(0, 1), target, reduction="none").view(-1, 4)
     result = (ce.mean() + ce[:, -1].mean()) * 0.5 + 0.2 * F.smooth_l1_loss(
         p.velocity, v[:, 1:] - v[:, :1], beta=0.2
     )
@@ -149,6 +156,7 @@ def fit(
     dev: tuple[Signals, Windows],
     *,
     label: str | None = None,
+    train_shift: Tensor | None = None,
 ) -> Forecast:
     if len(groups) != 2:
         raise ValueError("Both training sources required")
@@ -177,7 +185,7 @@ def fit(
             v = torch.cat([w.series[i, 20::5, :3] for i, (_, w) in zip(idx, groups, strict=True)])
             motor = torch.cat([w.rpm[i] for i, (_, w) in zip(idx, groups, strict=True)])
             opt.zero_grad(set_to_none=True)
-            loss(model(b), v, motor, arm == "rotor").backward()
+            loss(model(b), v, motor, arm == "rotor", train_shift).backward()
             nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             opt.step()
             schedule.step()

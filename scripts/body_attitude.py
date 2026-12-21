@@ -62,7 +62,11 @@ def forecast(
 
 @torch.no_grad()
 def pooled_forecast(g: Stream, x: Signals, model: Forecast) -> tuple[Tensor, Tensor, Tensor]:
-    logits = model(x).logits
+    return pooled_logits(g, x, model(x).logits)
+
+
+@torch.no_grad()
+def pooled_logits(g: Stream, x: Signals, logits: Tensor) -> tuple[Tensor, Tensor, Tensor]:
     fixed = logits[:, -1].log_softmax(1)
     online = correct(fixed, x.now, g.flights)
     output = replay(
