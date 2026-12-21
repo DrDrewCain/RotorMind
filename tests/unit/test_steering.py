@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from src.continual import robot_world
-from src.continual.robot_world import ALIGN, ARC, ARRIVE, DOCK_RADIUS, MAX_ROUTE, RADIUS, TURN, Pose, advance, overlaps
+from src.continual.robot_world import ARC, ARRIVE, DOCK_RADIUS, MAX_ROUTE, RADIUS, TURN, Pose, advance, overlaps
 from src.continual.robot_scenarios import SCENARIOS
 from src.continual.steering import (MOVES, PIVOTS, TEST_SEEDS, TRAIN_SEEDS, VALIDATION_SEEDS, Observation, Pilot,
                                     default_config, drive, evaluate, evaluation_layouts, final_approach, reactive,

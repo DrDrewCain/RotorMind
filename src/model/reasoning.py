@@ -1,6 +1,7 @@
 """Bounded search over alternative text completions or predicted physical trajectories."""
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
@@ -18,14 +19,20 @@ class ContextWindow(Protocol):
 
 class TextModel(Protocol):
     @property
-    def config(self) -> ContextWindow: ...
+    @abstractmethod
+    def config(self) -> ContextWindow:
+        raise NotImplementedError
 
-    def eval(self) -> torch.nn.Module: ...
+    @abstractmethod
+    def eval(self) -> torch.nn.Module:
+        raise NotImplementedError
 
+    @abstractmethod
     def __call__(self, input_ids: torch.Tensor, attention_mask: torch.Tensor | None = None,
                  past_key_values: list[AttentionCache] | None = None, use_cache: bool = False,
                  output_hidden_states: bool = False,
-                 ) -> tuple[torch.Tensor, list[AttentionCache] | None, list[torch.Tensor] | None]: ...
+                 ) -> tuple[torch.Tensor, list[AttentionCache] | None, list[torch.Tensor] | None]:
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)
@@ -143,7 +150,7 @@ def plan_motion(world: MotionWorld, lag: torch.Tensor, histories: torch.Tensor, 
         latent = context[:, None, None].expand(-1, beams, choices, -1, -1).reshape(-1, 2, context.size(-1))
         states = world.rollout(initial, latent, action.reshape(-1, 1, 2)).reshape(batch, beams, choices, 4)
         distance = (states[..., :2] - goals[:, None, None]).square().sum(-1)
-        terminal = 0.02 * states[..., 2:].square().sum(-1) if depth + 1 == horizon and horizon > 1 else 0.
+        terminal: torch.Tensor | float = 0.02 * states[..., 2:].square().sum(-1) if depth + 1 == horizon and horizon > 1 else 0.
         result: torch.Tensor = distance + terminal + effort * controls.square().sum(-1)[:, None]
         return result
 

@@ -829,7 +829,7 @@ def _graph(plan: _Plan) -> tuple[list[Spot], list[tuple[int, int]]]:
 
 
 def _length(a: Spot, b: Spot) -> float:
-    return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2)
+    return math.hypot(a[0] - b[0], a[1] - b[1])
 
 
 def _prune(points: list[Spot], links: set[tuple[int, int]]) -> list[tuple[int, int]]:

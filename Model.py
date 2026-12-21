@@ -1,13 +1,14 @@
+"""Historical text-only training example retained for existing checkpoints.
+
+For the RotorMind v1 world model, see src/model/sparse.py and scripts/world_lab.py.
 """
-Custom LLM Implementation - Transformer-based Language Model
-Built from scratch for unsupervised learning on text data
-"""
+
+import math
+from typing import Optional, Tuple
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import math
-from typing import Optional, Tuple
 
 
 class SimpleTokenizer:
@@ -19,7 +20,9 @@ class SimpleTokenizer:
     def __init__(self, vocab: Optional[set] = None):
         if vocab is None:
             # Start with basic ASCII characters
-            self.vocab = set(' abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?;:\'-\n')
+            self.vocab = set(
+                " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?;:'-\n"
+            )
         else:
             self.vocab = vocab
 
@@ -29,8 +32,8 @@ class SimpleTokenizer:
         self.vocab_size = len(self.char_to_idx)
 
         # Add special tokens
-        self.pad_token = '<PAD>'
-        self.unk_token = '<UNK>'
+        self.pad_token = "<PAD>"
+        self.unk_token = "<UNK>"
         self.char_to_idx[self.pad_token] = self.vocab_size
         self.char_to_idx[self.unk_token] = self.vocab_size + 1
         self.idx_to_char[self.vocab_size] = self.pad_token
@@ -43,7 +46,7 @@ class SimpleTokenizer:
 
     def decode(self, indices: list) -> str:
         """Convert list of indices back to text"""
-        return ''.join([self.idx_to_char.get(idx, self.unk_token) for idx in indices])
+        return "".join([self.idx_to_char.get(idx, self.unk_token) for idx in indices])
 
 
 class MultiHeadAttention(nn.Module):
@@ -88,7 +91,7 @@ class MultiHeadAttention(nn.Module):
 
         # Apply mask if provided (for causal attention)
         if mask is not None:
-            scores = scores.masked_fill(mask == 0, float('-inf'))
+            scores = scores.masked_fill(mask == 0, float("-inf"))
 
         attention_weights = F.softmax(scores, dim=-1)
         attention_weights = self.dropout(attention_weights)
@@ -97,12 +100,12 @@ class MultiHeadAttention(nn.Module):
         attention_output = torch.matmul(attention_weights, V)
 
         # Concatenate heads
-        attention_output = attention_output.transpose(1, 2).contiguous().view(
-            batch_size, seq_len, d_model
+        attention_output = (
+            attention_output.transpose(1, 2).contiguous().view(batch_size, seq_len, d_model)
         )
 
         # Final linear projection
-        output = self.W_o(attention_output)
+        output: torch.Tensor = self.W_o(attention_output)
 
         return output
 
@@ -120,7 +123,8 @@ class FeedForward(nn.Module):
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.linear2(self.dropout(F.gelu(self.linear1(x))))
+        output: torch.Tensor = self.linear2(self.dropout(F.gelu(self.linear1(x))))
+        return output
 
 
 class TransformerBlock(nn.Module):
@@ -170,7 +174,7 @@ class CustomLLM(nn.Module):
         num_layers: int = 6,
         d_ff: int = 2048,
         max_seq_len: int = 512,
-        dropout: float = 0.1
+        dropout: float = 0.1,
     ):
         super().__init__()
 
@@ -184,10 +188,9 @@ class CustomLLM(nn.Module):
         self.position_embedding = nn.Embedding(max_seq_len, d_model)
 
         # Transformer blocks
-        self.transformer_blocks = nn.ModuleList([
-            TransformerBlock(d_model, num_heads, d_ff, dropout)
-            for _ in range(num_layers)
-        ])
+        self.transformer_blocks = nn.ModuleList(
+            [TransformerBlock(d_model, num_heads, d_ff, dropout) for _ in range(num_layers)]
+        )
 
         # Output layer
         self.ln_f = nn.LayerNorm(d_model)
@@ -212,7 +215,9 @@ class CustomLLM(nn.Module):
         mask = torch.tril(torch.ones(seq_len, seq_len, device=device))
         return mask.view(1, 1, seq_len, seq_len)
 
-    def forward(self, input_ids: torch.Tensor, targets: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+    def forward(
+        self, input_ids: torch.Tensor, targets: Optional[torch.Tensor] = None
+    ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
         batch_size, seq_len = input_ids.size()
 
         # Create position indices
@@ -238,9 +243,7 @@ class CustomLLM(nn.Module):
         loss = None
         if targets is not None:
             loss = F.cross_entropy(
-                logits.view(-1, logits.size(-1)),
-                targets.view(-1),
-                ignore_index=-1
+                logits.view(-1, logits.size(-1)), targets.view(-1), ignore_index=-1
             )
 
         return logits, loss
@@ -251,7 +254,7 @@ class CustomLLM(nn.Module):
         idx: torch.Tensor,
         max_new_tokens: int,
         temperature: float = 1.0,
-        top_k: Optional[int] = None
+        top_k: Optional[int] = None,
     ) -> torch.Tensor:
         """
         Generate text using the model.
@@ -262,9 +265,15 @@ class CustomLLM(nn.Module):
             temperature: Sampling temperature (higher = more random)
             top_k: If set, only sample from top k most likely tokens
         """
+        if idx.ndim != 2 or not idx.numel():
+            raise ValueError("Provide at least one prompt token per batch")
+        if max_new_tokens < 0 or not math.isfinite(temperature) or temperature <= 0:
+            raise ValueError("Use a nonnegative token count and positive finite temperature")
+        if top_k is not None and top_k < 1:
+            raise ValueError("top_k must be positive")
         for _ in range(max_new_tokens):
             # Crop context if too long
-            idx_cond = idx if idx.size(1) <= self.max_seq_len else idx[:, -self.max_seq_len:]
+            idx_cond = idx if idx.size(1) <= self.max_seq_len else idx[:, -self.max_seq_len :]
 
             # Get predictions
             logits, _ = self(idx_cond)
@@ -273,7 +282,7 @@ class CustomLLM(nn.Module):
             # Optionally crop to top k
             if top_k is not None:
                 v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
-                logits[logits < v[:, [-1]]] = float('-inf')
+                logits[logits < v[:, [-1]]] = float("-inf")
 
             # Sample from distribution
             probs = F.softmax(logits, dim=-1)
@@ -296,7 +305,7 @@ class LLMTrainer:
         model: CustomLLM,
         tokenizer: SimpleTokenizer,
         learning_rate: float = 3e-4,
-        device: str = 'cuda' if torch.cuda.is_available() else 'cpu'
+        device: str = "cuda" if torch.cuda.is_available() else "cpu",
     ):
         self.model = model.to(device)
         self.tokenizer = tokenizer
@@ -308,12 +317,17 @@ class LLMTrainer:
         Prepare a batch of text for training.
         Creates input_ids and target_ids for next-token prediction.
         """
+        if not texts or max_len < 2:
+            raise ValueError("Provide training texts and space for a token pair")
+        max_len = min(max_len, self.model.max_seq_len + 1)
         batch_input_ids = []
         batch_target_ids = []
 
         for text in texts:
             tokens = self.tokenizer.encode(text)[:max_len]
 
+            if len(tokens) < 2:
+                raise ValueError("Each training example needs at least two tokens")
             # Input is all tokens except last
             # Target is all tokens except first (shifted by 1)
             input_ids = tokens[:-1]
@@ -330,12 +344,14 @@ class LLMTrainer:
 
         for inp, tgt in zip(batch_input_ids, batch_target_ids):
             pad_len = max_batch_len - len(inp)
-            padded_inputs.append(inp + [self.tokenizer.char_to_idx[self.tokenizer.pad_token]] * pad_len)
+            padded_inputs.append(
+                inp + [self.tokenizer.char_to_idx[self.tokenizer.pad_token]] * pad_len
+            )
             padded_targets.append(tgt + [-1] * pad_len)  # -1 is ignored in loss
 
         return (
             torch.tensor(padded_inputs, dtype=torch.long, device=self.device),
-            torch.tensor(padded_targets, dtype=torch.long, device=self.device)
+            torch.tensor(padded_targets, dtype=torch.long, device=self.device),
         )
 
     def train_step(self, texts: list) -> float:
@@ -346,7 +362,9 @@ class LLMTrainer:
         input_ids, target_ids = self.prepare_batch(texts)
 
         # Forward pass
-        logits, loss = self.model(input_ids, target_ids)
+        _, loss = self.model(input_ids, target_ids)
+        if loss is None:
+            raise RuntimeError("Training requires a loss")
 
         # Backward pass
         self.optimizer.zero_grad()
@@ -354,9 +372,11 @@ class LLMTrainer:
         torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
         self.optimizer.step()
 
-        return loss.item()
+        return float(loss.item())
 
-    def generate_text(self, prompt: str, max_new_tokens: int = 100, temperature: float = 0.8) -> str:
+    def generate_text(
+        self, prompt: str, max_new_tokens: int = 100, temperature: float = 0.8
+    ) -> str:
         """Generate text from a prompt"""
         self.model.eval()
 
@@ -389,7 +409,7 @@ if __name__ == "__main__":
         num_layers=4,
         d_ff=1024,
         max_seq_len=256,
-        dropout=0.1
+        dropout=0.1,
     )
 
     # Count parameters
@@ -404,7 +424,7 @@ if __name__ == "__main__":
         "The quick brown fox jumps over the lazy dog.",
         "Machine learning is a subset of artificial intelligence.",
         "Natural language processing enables computers to understand human language.",
-        "Deep learning models can learn complex patterns from data."
+        "Deep learning models can learn complex patterns from data.",
     ]
 
     print("\nTraining example...")

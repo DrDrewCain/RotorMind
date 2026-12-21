@@ -99,7 +99,7 @@ def compute_perplexity(
             # Only compute loss on non-masked tokens
             shift_logits = shift_logits[shift_mask.bool()]
             shift_labels = shift_labels[shift_mask.bool()]
-            num_tokens = shift_mask.sum().item()
+            num_tokens = shift_labels.numel()
         else:
             num_tokens = shift_labels.numel()
 
@@ -241,7 +241,7 @@ def compute_forgetting_rate(
 
     if not common_tasks:
         # No old tasks - compute forward transfer from all current tasks (which are all new)
-        forward_transfer = np.mean(list(current_performances.values())) if current_performances else 0.0
+        forward_transfer = float(np.mean(list(current_performances.values()))) if current_performances else 0.0
         return ForgettingMetrics(
             forgetting_rate=0.0,
             backward_transfer=0.0,
@@ -272,13 +272,13 @@ def compute_forgetting_rate(
     # (Would need baseline performance for proper computation)
     new_tasks = set(current_performances.keys()) - set(previous_performances.keys())
     if new_tasks:
-        forward_transfer = np.mean([current_performances[task] for task in new_tasks])
+        forward_transfer = float(np.mean([current_performances[task] for task in new_tasks]))
     else:
         forward_transfer = 0.0
 
     return ForgettingMetrics(
-        forgetting_rate=forgetting_rate,
-        backward_transfer=backward_transfer,
+        forgetting_rate=float(forgetting_rate),
+        backward_transfer=float(backward_transfer),
         forward_transfer=forward_transfer,
         task_performances=current_performances
     )
@@ -326,7 +326,7 @@ def compute_accuracy(
         total = shift_labels.numel()
         accuracy = correct / total
 
-    return accuracy
+    return float(accuracy)
 
 
 def evaluate_generation_quality(
@@ -351,7 +351,7 @@ def evaluate_generation_quality(
         - 'repetition': Measure of repetitiveness (lower is better)
         - 'bleu': BLEU score if reference_text provided
     """
-    results = {}
+    results: Dict[str, float] = {}
 
     # Tokenize (simple whitespace tokenization for now)
     tokens = generated_text.split()
@@ -492,8 +492,10 @@ def compute_calibration_error(
     confidences, predictions = predicted_probs.max(dim=-1)
     accuracies = predictions.eq(true_labels)
 
-    ece = 0.0
-    bin_boundaries = torch.linspace(0, 1, num_bins + 1)
+    if num_bins < 1 or not confidences.numel():
+        raise ValueError("Calibration requires samples and at least one bin")
+    ece = confidences.new_zeros((), dtype=torch.float32)
+    bin_boundaries = torch.linspace(0, 1, num_bins + 1, device=confidences.device)
 
     for i in range(num_bins):
         # Find samples in this confidence bin
@@ -507,7 +509,7 @@ def compute_calibration_error(
             avg_confidence_in_bin = confidences[in_bin].mean()
             ece += torch.abs(avg_confidence_in_bin - accuracy_in_bin) * prop_in_bin
 
-    return ece.item()
+    return float(ece.item())
 
 
 # Convenience functions for common evaluation scenarios
@@ -555,10 +557,6 @@ def quick_eval(
 if __name__ == "__main__":
     # Example usage
     print("Testing evaluation metrics...")
-
-    # Test perplexity
-    dummy_logits = torch.randn(1, 10, 1000)  # [batch, seq_len, vocab]
-    dummy_labels = torch.randint(0, 1000, (1, 10))
 
     print("\n✓ Metrics module ready!")
     print("  - Perplexity computation")

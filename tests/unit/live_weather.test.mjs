@@ -197,7 +197,7 @@ test("live weather is asked only in an ordinary browser: seeded under ?check= an
   assert.equal(wanted("check=gate&weather=live",false),true);
   assert.equal(wanted("weather=sim&check=gate",true),false);
   const text=page();
-  assert.match(text,/const liveWanted = liveWeatherWanted\(params, navigator\.webdriver === true\);/);
+  assert.match(text,/const liveWanted = !staticFleet && liveWeatherWanted\(params, navigator\.webdriver === true\);/);
   assert.match(text,/if \(!liveWanted \|\| !slug\) \{ showWeatherCredit\(null\); return; \}/);
   assert.match(text,/fetch\("\/weather\.json\?place=" \+ slug\)/);
   assert.equal(text.match(/\/weather\.json/g).length,1,"one place in the page asks for weather");

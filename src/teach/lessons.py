@@ -12,7 +12,7 @@ from src.teach.facts import CONDITIONS, INTENTS, Claim, derive, eligible
 from src.teach.forms import directions, headings, lengths, movements, sides
 from src.teach.records import (Exchange, Json, exchange_from, exchange_record, integer, items, mapping, scene_from,
                                 scene_record, text)
-from src.teach.scene import Layout, Observation, layout, observe
+from src.teach.scene import Layout, Observation, observe
 from src.teach.stream import ROW, Packed, pack
 from src.teach.transcript import ROBOT, ask, fill, lesson, parse_state, spoken, state_line
 

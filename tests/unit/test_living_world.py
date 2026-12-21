@@ -272,3 +272,16 @@ def test_saved_gate_report_meets_the_gate() -> None:
     for look in report["looks"]:
         for pose in look["poses"]:
             assert not pose["inView"] or pose["distance"] <= report["maxDistance"] + 1e-6
+
+
+def test_optional_browser_weights(lab: tuple[Lab, int]) -> None:
+    from scripts.world_lab import VISION_BYTES
+
+    state, port = lab
+    assert b"data-vision=" not in request(port, "GET", "/")[1]
+    assert request(port, "GET", "/vision.bin")[0] == 404
+    state.vision = bytes(VISION_BYTES)
+    digest = sha256(state.vision).hexdigest().encode()
+    assert b'data-vision="' + digest + b'"' in request(port, "GET", "/")[1]
+    assert request(port, "GET", "/vision.bin") == (200, state.vision)
+    assert request(port, "GET", "/vision.bin?file=private")[0] == 404

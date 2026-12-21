@@ -1,6 +1,7 @@
 """Spoken-form text: one normalisation for speech labels and both sides of word error rate."""
 from __future__ import annotations
 
+from abc import abstractmethod
 import re
 import unicodedata
 from collections.abc import Iterable
@@ -8,7 +9,9 @@ from typing import Protocol
 
 
 class Encoder(Protocol):
-    def encode(self, text: str, add_special_tokens: bool = False) -> list[int]: ...
+    @abstractmethod
+    def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+        raise NotImplementedError
 
 
 FUNCTION_WORDS = frozenset(

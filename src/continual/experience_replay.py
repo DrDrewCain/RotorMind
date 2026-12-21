@@ -220,7 +220,7 @@ class ExperienceReplayBuffer:
             self.stats["replaced"] += 1
             return True
 
-    def sample(self, batch_size: int, importance_weighted: bool = None) -> List[Experience]:
+    def sample(self, batch_size: int, importance_weighted: Optional[bool] = None) -> List[Experience]:
         """
         Sample a batch of experiences.
 
@@ -298,7 +298,7 @@ class ExperienceReplayBuffer:
 
     def get_domain_distribution(self) -> Dict[str, int]:
         """Get count of experiences per domain."""
-        distribution = {}
+        distribution: Dict[str, int] = {}
         for exp in self.buffer:
             domain = exp.domain or "unknown"
             distribution[domain] = distribution.get(domain, 0) + 1
@@ -391,7 +391,7 @@ class StreamingReplayBuffer(ExperienceReplayBuffer):
     def __init__(self, max_size: int = 10000, recent_window: int = 1000, **kwargs):
         super().__init__(max_size=max_size, **kwargs)
         self.recent_window = recent_window
-        self.recent_experiences = deque(maxlen=recent_window)
+        self.recent_experiences: deque[Experience] = deque(maxlen=recent_window)
 
     def add_batch(self, batch: List[Experience], auto_importance: bool = True) -> int:
         """
@@ -510,7 +510,7 @@ if __name__ == "__main__":
 
     # Add batch
     batch_experiences = []
-    for i in range(30):
+    for _ in range(30):
         input_ids = torch.randint(0, 1000, (15,))
         labels = torch.randint(0, 1000, (15,))
         exp = Experience(
