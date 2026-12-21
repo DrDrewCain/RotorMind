@@ -134,20 +134,7 @@ def load_heads(out: Path, lock: dict) -> dict[str, Load]:
     return heads
 
 
-@torch.inference_mode()
-def replay(root: Path, out: Path, realtime: bool) -> None:
-    progress(out, stage="Checking transfer")
-    lock = json.loads((out / "lock.json").read_bytes())
-    parent, encoder = locked(root / "edge23-01")
-    if (
-        digest(SPEC) != lock["policy"]
-        or digest(root / "edge23-01/lock.json") != json.loads(SPEC.read_bytes())["parent"]
-        or set(MODES) != set(lock["arms"])
-        or fingerprint(parent) != lock["parent"]
-        or fingerprint(encoder) != lock["encoder"]
-    ):
-        raise ValueError("Invalid training lock")
-    heads = load_heads(out, lock)
+def replay_banks(root: Path, out: Path) -> tuple[dict[str, Bank], list[Bank]]:
     folder = root / "external/px4forecast"
     own = px(folder, audit(folder)["calibration"])._replace(command=torch.empty(0))
     check_history(own)
@@ -178,7 +165,26 @@ def replay(root: Path, out: Path, realtime: bool) -> None:
     check_history(fresh)
     save(out, "fresh", receipt)
     banks["fresh"] = fresh._replace(command=torch.empty(0))
+    return banks, [*history, own, fresh]
+
+
+@torch.inference_mode()
+def replay(root: Path, out: Path, realtime: bool) -> None:
+    progress(out, stage="Checking transfer")
+    lock = json.loads((out / "lock.json").read_bytes())
+    parent, encoder = locked(root / "edge23-01")
+    if (
+        digest(SPEC) != lock["policy"]
+        or digest(root / "edge23-01/lock.json") != json.loads(SPEC.read_bytes())["parent"]
+        or set(MODES) != set(lock["arms"])
+        or fingerprint(parent) != lock["parent"]
+        or fingerprint(encoder) != lock["encoder"]
+    ):
+        raise ValueError("Invalid training lock")
+    heads = load_heads(out, lock)
+    banks, history = replay_banks(root, out)
     del history
+    prior = root / "contrast28-01"
     result = compare_streams(out, {k: (encoder, m) for k, m in heads.items()}, banks, realtime)
     checks = {}
     climbs: dict = {}
@@ -206,7 +212,7 @@ def replay(root: Path, out: Path, realtime: bool) -> None:
             climbs[split]["load"],
             counts[split],
         )
-    if set(checks) != set(banks) or result["n"] != 12148 + len(fresh.flights):
+    if set(checks) != set(banks) or result["n"] != 12148 + len(banks["fresh"].flights):
         raise ValueError("Missing assessment")
     if fingerprint(encoder) != lock["encoder"] or any(
         fingerprint(m) != lock["arms"][k]["hash"] for k, m in heads.items()

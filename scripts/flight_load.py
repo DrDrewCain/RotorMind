@@ -88,11 +88,13 @@ class Load(Context):
         self.effect = nn.Sequential(hidden, nn.SiLU(), residual)
 
     def outputs(self, x: Tensor, expert: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
-        z = self.representation(x, expert)
-        signed = self.angle(z[:, 1:]).view(len(x), 3, 2, 4)
+        return self.decode_load(self.representation(x, expert))
+
+    def decode_load(self, z: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        signed = self.angle(z[:, 1:]).view(len(z), 3, 2, 4)
         angle = 0.5 * (signed[:, :, 0] - signed[:, :, 1])
-        axial = self.axial(z[:, 3:5].flatten(1)).view(len(x), 2, 4)
-        axis = AXES.to(x)
+        axial = self.axial(z[:, 3:5].flatten(1)).view(len(z), 2, 4)
+        axis = AXES.to(z)
         height = axis[:, 1][None, :, None]
         features = torch.cat(
             [axis @ angle, height * axial[:, :1], height * axial[:, 1:], (axis @ angle).abs()], 2

@@ -183,7 +183,7 @@ const fmt=n=>n==null?"—":n.toLocaleString("en-US"), rate=c=>c?.[1]?c[0]/c[1]:n
 const pct=v=>v==null?"—":(100*v).toFixed(2)+"%";
 const diff=(a,b)=>a==null||b==null?"—":(a>b?"+":"")+(100*(a-b)).toFixed(2)+" pp";
 const tone=(a,b=.9)=>a==null?"":a>=b?"high":"low";
-let connected=false,pending,timer,changedRun=false;
+let connected=false,pending,timer,changedRun=false,outdated=false;
 let state,focusKey="action",fixed=false,guards=false;
 function graph(values,base,mini){
  const w=mini?150:Math.max(220,$("plot").clientWidth),h=mini?27:108,l=mini?2:39,r=w-7,t=mini?4:9,b=h-t;
@@ -286,7 +286,7 @@ function draw(){
  const waiting=lag<30&&(validating||(s.phase==="Learning"&&stale&&due));
  const active=connected&&s.phase==="Learning"&&!stale;
  showFreshness(active);
- set("status",!connected?"Disconnected":s.error?"Failed · "+s.error:
+ set("status",outdated?"Outdated response":!connected?"Disconnected":s.error?"Failed · "+s.error:
   waiting?(validating?"Validating step "+fmt(s.pendingStep):"Waiting for checkpoint"):
   s.phase==="Learning"||validating?(stale?"Stale feed":"Live training"):s.phase);
  $("status").classList.toggle("warn",!active);
@@ -318,7 +318,7 @@ function draw(){
  set("ready",ready?"Eligible":"On hold");$("ready").className=ready?"high":"low";
  set("headline",!active?"Last saved scores":ready?"Ready for testing":g.blocked.length?g.blocked.length+(g.blocked.length===1?" check remaining":" checks remaining"):"Waiting for live data");
  const failures=g.blocked.map(k=>names[k][0]+" "+(k==="simulation"&&!motionFresh?"stale":pct(row(k).a)));
- set("why",connected&&waiting?"Scores will refresh when the next checkpoint arrives.":unavailable?"Last update "+$("lastUpdate").textContent+". Waiting for fresh training data.":failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
+ set("why",outdated?"Earlier snapshot ignored. Reconnecting to the trainer…":connected&&waiting?"Scores will refresh when the next checkpoint arrives.":unavailable?"Last update "+$("lastUpdate").textContent+". Waiting for fresh training data.":failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
  const [hits,total]=s.motion?.recorded?.score??[0,0];
  const target=Math.ceil(total*s.goal);
  $("replayNote").hidden=unavailable||!total||!g.blocked.includes("recorded");
@@ -366,6 +366,11 @@ $("recent").onclick=()=>{fixed=false;detail()};
 $("fixed").onclick=()=>{fixed=true;detail()};
 $("toggle").onclick=()=>{guards=!guards;focusKey=guards?"recall_crate":"action";draw()};
 window.addEventListener("resize",()=>{if(state?.gate)detail()});
+function regressed(next){
+ if(!state?.gate||!next.gate)return false;
+ if(next.started!==state.started)return next.started<state.started;
+ return next.step<state.step||next.checked<state.checked||next.at<state.at;
+}
 async function update(){
  clearTimeout(timer);
  pending?.abort();
@@ -377,7 +382,13 @@ async function update(){
   if(!response.ok)throw Error("Offline");
   const next=await response.json();
   if(pending!==request)return;
-  if(state?.gate&&next.started!==state.started){
+  outdated=regressed(next);
+  if(outdated){
+   connected=false;
+   draw();
+   return;
+  }
+  if(state?.gate&&next.gate&&next.started!==state.started){
    changedRun=true;
    set("transition","New run · Previous run last seen at step "+fmt(state.step)+".");
   }
@@ -387,6 +398,7 @@ async function update(){
  }catch(error){
   if(pending!==request)return;
   connected=false;
+  outdated=false;
   if(state?.gate)draw();
   else{
    set("status","Disconnected");$("status").classList.add("warn");
@@ -402,7 +414,7 @@ async function update(){
 }
 function reconnect(){
  if(document.hidden)return;
- if(state?.gate)draw();
+ if(state?.gate&&Date.now()/1000-state.at>15){connected=false;draw()}
  update();
 }
 $("retry").onclick=reconnect;

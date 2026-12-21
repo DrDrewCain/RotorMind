@@ -52,7 +52,8 @@ test("redrawing offline scores cannot restore eligibility", async t => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/") return route.fulfill({path:join(__dirname,"../../scripts/live_world.html")});
     if (path !== "/state.json" || mode === "down") return route.abort();
-    return route.fulfill({json:snapshot(mode, now-(mode === "restarted" ? 60 : 3600))});
+    const age = {stale:600,checkpoint:300,validating:300,oldMotion:120,restarted:60,replay:30}[mode] ?? 3600;
+    return route.fulfill({json:snapshot(mode,now-age)});
   });
   const waitFor = (selector, value) => page.waitForFunction(
     ([id,text]) => document.querySelector(id).textContent === text,
@@ -105,4 +106,35 @@ test("redrawing offline scores cannot restore eligibility", async t => {
   assert.match(await page.innerText("#description"),/155 more correct/);
   assert.match(await page.innerText("#description"),/Training steps/);
   assert.deepEqual(errors,[]);
+});
+
+test("a resumed tab cannot replace a newer run with archived scores", async t => {
+  const browser = await chromium.launch({channel:"chrome",headless:true});
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const started = Date.now()/1000 - 60;
+  let report = snapshot("restarted",started);
+  await page.route("**/*", route => {
+    const path = new URL(route.request().url()).pathname;
+    if(path==="/")return route.fulfill({path:join(__dirname,"../../scripts/live_world.html")});
+    if(path==="/state.json")return route.fulfill({json:report});
+    return route.abort();
+  });
+  await page.goto("http://127.0.0.1/");
+  await page.waitForSelector("#stamp:visible");
+  for(const earlier of [snapshot("live",started-3600),{...report,step:11}, {...report,checked:11}]) {
+    report = earlier;
+    const polled = page.waitForResponse("**/state.json");
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true})));
+    await polled;
+    await page.waitForFunction(()=>document.getElementById("status").textContent==="Outdated response",null,{timeout:2500});
+    assert.equal(await page.innerText("#ready"),"On hold");
+    assert.equal(await page.locator("#stamp").isVisible(),false);
+    assert.equal(await page.locator("#ring").isVisible(),false);
+    assert.equal(await page.locator("#step").textContent(),"12");
+    report = snapshot("restarted",started);
+    await page.click("#retry");
+    await page.waitForSelector("#stamp:visible");
+    assert.equal(await page.innerText("#status"),"Live training");
+  }
 });

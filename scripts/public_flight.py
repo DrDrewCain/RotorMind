@@ -136,7 +136,10 @@ def selection(
     additional: Path | None = None,
     followup: Path | None = None,
     next_sample: Path | None = None,
+    later: tuple[Path, ...] = (),
 ) -> list[dict]:
+    if later and next_sample is None:
+        raise ValueError("Missing first transfer cohort")
     if next_sample is not None and followup is None:
         raise ValueError("Check previous follow-up first")
     if followup is not None and additional is None:
@@ -235,18 +238,23 @@ def selection(
             raise ValueError("Unexpected follow-up aircraft")
         if next_sample is None:
             return holdout
-        final = [
-            dict(**buckets[g][i], group=g, slot=i, partition="transfer")
-            for i in range(59, 65)
-            for g in GROUPS
-        ]
-        all_rows = combined + holdout + final
-        if (
-            len({p["vehicle"] for p in all_rows}) != 260
-            or len({p["log_id"] for p in all_rows}) != 260
-            or final != json.loads(next_sample.read_bytes())
-        ):
-            raise ValueError("Unexpected transfer selection")
+        all_rows = combined + holdout
+        for j, sheet in enumerate((next_sample, *later)):
+            first = 59 + 6 * j
+            if any(len(buckets[g]) < first + 6 for g in GROUPS):
+                raise ValueError("Insufficient independent aircraft")
+            final = [
+                dict(**buckets[g][i], group=g, slot=i, partition="transfer")
+                for i in range(first, first + 6)
+                for g in GROUPS
+            ]
+            all_rows.extend(final)
+            if (
+                len({p["vehicle"] for p in all_rows}) != len(all_rows)
+                or len({p["log_id"] for p in all_rows}) != len(all_rows)
+                or final != json.loads(sheet.read_bytes())
+            ):
+                raise ValueError("Unexpected transfer selection")
         return final
     if additional is not None:
         raise ValueError("Check prior reservations before adding aircraft")

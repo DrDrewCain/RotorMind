@@ -165,6 +165,7 @@ def fit(
             arm=arm,
             epoch=e + 1,
             epochs=EPOCHS,
+            initial_lr=decay.base_lrs[0],
             loss=total / STEPS,
             n=n,
             correct=correct,
