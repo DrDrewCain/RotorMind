@@ -6,8 +6,11 @@
 /** @typedef {{refused:string}} Refused */
 /** @typedef {{finish:(reply:Hidden|Refused|null)=>void,handle:unknown}} Pass */
 import {statusOf} from "./machine_model.js";
+import {createLooks} from "./look_loop.js";
 
 export const PASS_DEADLINE_MS=30000;
+/** @type {Readonly<Record<ModelStatus["state"],string>>} */
+const WAITING=Object.freeze({ready:"",loading:"the model is loading",restarting:"the model is starting again",failed:"the model did not load",off:"the model is off"});
 export const RESTART_PAUSES_MS=Object.freeze([0,10000,20000,40000,80000,160000,300000]);
 
 /** @param {unknown} value @returns {value is Float32Array[]} */
@@ -15,11 +18,11 @@ const isVectors=value=>Array.isArray(value)&&value.length>0&&value.every(v=>v in
 
 /**
  * @param {{worker?:()=>Worker,edge?:boolean,clock?:()=>number,timer?:(fn:()=>void,ms:number)=>unknown,cancel?:(handle:unknown)=>void,deadline?:number,inFlight?:number,warmAfter?:number,
- *   passDeadline?:number,pauses?:readonly number[],hidden?:()=>boolean,onChange?:(status:ModelStatus)=>void}} [options]
+ *   passDeadline?:number,pauses?:readonly number[],hidden?:()=>boolean,stall?:number,onChange?:(status:ModelStatus)=>void}} [options]
  */
 export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js",{type:"module",name:edge?"minimac-edge":""}),clock=()=>performance.now(),
   timer=(fn,ms)=>setTimeout(fn,ms),cancel=handle=>clearTimeout(/** @type {number} */(handle)),deadline=10000,inFlight=2,warmAfter=2000,
-  passDeadline=PASS_DEADLINE_MS,pauses=RESTART_PAUSES_MS,hidden=()=>false,onChange=()=>{}}={}){
+  passDeadline=PASS_DEADLINE_MS,pauses=RESTART_PAUSES_MS,hidden=()=>false,stall,onChange=()=>{}}={}){
   let started=clock();
   const status=statusOf("loading");
   if(edge)status.edge=true;
@@ -32,6 +35,8 @@ export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js
   const pending=new Map();
   /** @type {Map<number,Pass>} */
   const passes=new Map();
+  /** @type {Set<number>} */
+  const asked=new Set();
   let shown=JSON.stringify(status);
   function changed(){
     const now=JSON.stringify(status);
@@ -39,8 +44,18 @@ export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js
     shown=now;
     try{onChange({...status});}catch{}
   }
+  const looks=createLooks({
+    post:rows=>{
+      if(!service||status.state!=="ready")return null;
+      const key=++next;
+      service.postMessage({type:"predict",key,rows});
+      return key;
+    },
+    shape:()=>world,waiting:()=>WAITING[status.state],stall,onChange:()=>{try{onChange({...status});}catch{}}
+  });
   function stop(){
     service?.terminate();service=null;world=null;
+    asked.clear();looks.reset();
     for(const finish of [...pending.values()])finish(null);
     for(const pass of [...passes.values()])pass.finish(null);
   }
@@ -91,7 +106,8 @@ export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js
           const message=typeof data.message==="string"?data.message:"the package was refused";
           if(data.passing===true)restart(message);else fail(message);
         }
-        if(data?.type==="predicted")pending.get(data.key)?.(Array.isArray(data.outcomes)?{latents:data.latents,outcomes:data.outcomes,routes:data.routes,ms:data.ms}:null);
+        if(data?.type==="predicted"&&!asked.delete(data.key))looks.answer(data);
+        else if(data?.type==="predicted")pending.get(data.key)?.(Array.isArray(data.outcomes)?{latents:data.latents,outcomes:data.outcomes,routes:data.routes,ms:data.ms}:null);
         if(data?.type==="hidden")answered(data);
         changed();
       };
@@ -117,6 +133,7 @@ export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js
     const target=service;
     if(!target||status.state!=="ready"||!world||pending.size>=inFlight)return Promise.resolve(null);
     const key=++next;
+    asked.add(key);
     return new Promise(resolve=>{
       /** @param {Prediction|null} reply */
       const finish=reply=>{if(!pending.has(key))return;pending.delete(key);cancel(handle);resolve(reply);};
@@ -140,5 +157,5 @@ export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js
   function wake(){
     for(const [key,known] of passes){cancel(known.handle);known.handle=arm(key,known.finish);}
   }
-  return {status:()=>({...status}),world:()=>world,predict,hidden:pass,wake,busy:()=>passes.size};
+  return {status:()=>({...status}),world:()=>world,predict,hidden:pass,wake,busy:()=>passes.size,look:looks.look,looks:looks.status,latest:looks.latest,restartLooks:looks.reset};
 }
