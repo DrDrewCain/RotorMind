@@ -142,7 +142,7 @@ def fit(out: Path, model: Optic, x: Tensor, base: Tensor, visual: Tensor, y: Ten
 
 
 def train(
-    out: Path, bank: Bank, visual: Tensor, encoder: Dynamics, head: Compass
+    out: Path, bank: Bank, visual: Tensor, encoder: Dynamics, head: Compass, policy: Path
 ) -> tuple[dict[str, Optic], dict]:
     with torch.no_grad():
         x, expert = compass_inputs(bank.series[:, :21], encoder)
@@ -155,7 +155,7 @@ def train(
     if len({(m["initial"], m["draws"]) for m in models.values()}) != 1:
         raise ValueError("Unmatched initializations or batches")
     lock = dict(
-        policy=digest(SPEC),
+        policy=digest(policy),
         encoder=fingerprint(encoder),
         head=fingerprint(head),
         models=models,
@@ -218,11 +218,26 @@ def replay(
     return dict(progress=dict(stage="Complete", **data), climbs=climbs, checks=checks)
 
 
-def study(root: Path, grid: Path, out: Path) -> None:
+def compare_geometry(result: dict, previous: dict) -> None:
+    """Require exact control traces and a strict change gain over the directional mask."""
+    for key, scores in result["progress"]["scores"].items():
+        old = previous["progress"]["scores"][key]
+        if any(scores[k] != old[k] for k in ("baseline", "blind", "rotation")):
+            raise ValueError("Non-visual controls must reproduce exactly")
+        for m in ("fixed", "adaptive"):
+            a, b = scores["flow"][m], old["flow"][m]
+            if a["correct"] < b["correct"] or a["changed"]["correct"] <= b["changed"]["correct"]:
+                result["checks"][key] = False
+
+
+def study(root: Path, grid: Path, out: Path, *, directional: Path | None = None) -> None:
     out.mkdir(exist_ok=False)
     progress(out, stage="Checking sources")
     prior = root / "compass32-01"
-    cfg = json.loads(SPEC.read_bytes())
+    policy = SPEC if directional is None else SPEC.with_name("flight-transverse.json")
+    cfg = json.loads(policy.read_bytes())
+    if directional is not None and digest(directional / "results.json") != cfg["directional"]:
+        raise ValueError("Changed directional comparison")
     if (
         digest(prior / "lock.json") != cfg["reference"]
         or digest(prior / "results.json") != cfg["traces"]
@@ -240,7 +255,7 @@ def study(root: Path, grid: Path, out: Path) -> None:
     head = heads(root, prior, lock)["trained"]
     axis = calibrate([(t.velocity, t.attitude) for t in euroc(root, TRAIN).values()])
     bank, visual = cohort(root, grid, catalog, TRAIN, axis)
-    arms, meta = train(out, bank, visual, encoder, head)
+    arms, meta = train(out, bank, visual, encoder, head, policy)
     datasets = {
         k: cohort(root, grid, catalog, keys, axis)
         for k, keys in (("euroc", TEST), ("development", VALIDATION))
@@ -250,12 +265,14 @@ def study(root: Path, grid: Path, out: Path) -> None:
     if (
         meta["encoder"] != fingerprint(encoder)
         or meta["head"] != fingerprint(head)
-        or meta["policy"] != digest(SPEC)
+        or meta["policy"] != digest(policy)
         or meta != json.loads((out / "lock.json").read_bytes())
         or any(meta["hashes"][k] != fingerprint(m) for k, m in arms.items())
         or any(meta["models"][k]["sha"] != digest(out / k / "correction.pt") for k in MODES)
     ):
         raise ValueError("Changed study")
+    if directional is not None:
+        compare_geometry(result, json.loads((directional / "results.json").read_bytes()))
     save(out, "results", dict(**result, weights=meta, deployed=False))
     save(out, "progress", result["progress"])
 
@@ -264,6 +281,9 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     for name in ("root", "grid", "out"):
         cli.add_argument(name, type=Path)
+    cli.add_argument(
+        "--directional", type=Path, help="Prior motion study for a transverse comparison"
+    )
     args = cli.parse_args()
     torch.set_num_threads(2)
-    study(args.root, args.grid, args.out)
+    study(args.root, args.grid, args.out, directional=args.directional)

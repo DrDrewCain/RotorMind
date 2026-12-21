@@ -56,7 +56,7 @@ def observed_velocity(samples: torch.Tensor, tick: int, start: int, end: int) ->
     return valid.mean(0).numpy()
 
 
-def build(root: Path, name: str) -> dict:
+def build(root: Path, name: str, *, transverse: bool = False) -> dict:
     import cv2
 
     if name not in EUROC:
@@ -109,7 +109,11 @@ def build(root: Path, name: str) -> dict:
 
                     velocity = observed_velocity(src.velocity, tick, i0, i1)
                     features[:, 6:] = motion(
-                        rays(undistort(p), r0), rays(undistort(q), r1), dt, velocity
+                        rays(undistort(p), r0),
+                        rays(undistort(q), r1),
+                        dt,
+                        velocity,
+                        transverse=transverse,
                     )
             counts.append(n)
             output.append(features)
@@ -122,7 +126,7 @@ def build(root: Path, name: str) -> dict:
     )
 
 
-def prepare(root: Path, out: Path) -> None:
+def prepare(root: Path, out: Path, *, transverse: bool = False) -> None:
     import cv2
 
     cv2.setNumThreads(1)
@@ -130,7 +134,7 @@ def prepare(root: Path, out: Path) -> None:
     meta = manifest(root)
     records = {}
     for name in EUROC:
-        data = build(root, name)
+        data = build(root, name, transverse=transverse)
         file = out / (name + ".pt")
         torch.save(data, file)
         counts = data["counts"]
@@ -156,6 +160,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("root", type=Path)
     cli.add_argument("out", type=Path)
+    cli.add_argument("--transverse", action="store_true")
     args = cli.parse_args()
     torch.set_num_threads(1)
-    prepare(args.root, args.out)
+    prepare(args.root, args.out, transverse=args.transverse)

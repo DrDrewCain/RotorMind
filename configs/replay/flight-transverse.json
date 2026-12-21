@@ -1,0 +1,11 @@
+{
+  "reference": "7c8dadbf12da9af097efc40dcbf8f4b9dd89553e4114144d41b7842a4cb570be",
+  "traces": "21ba2640af42d73348c77ff194f58f2341cfcd823c4a5cc64535e387f25de385",
+  "catalog": "30338195c244616ec80f4caf0bf4f1a565fab0dff031dea24e9a8fc6924e33b3",
+  "source": "ETH Zurich EuRoC MAV, https://projects.asl.ethz.ch/datasets/euroc-mav/ . Use the original 5 training, 2 development and 4 evaluation sequences. Same image selection as scene_memory. Count every original anchor even when tracks are missing.",
+  "hypothesis": "Pooling across rays with at least 0.3 squared transverse projection improves predictions compared to looking only along the intended direction. Use signed apparent motion divided by that projection. Same initialization, training, validation and adaptation as flight-optic.json.",
+  "inputs": "Left exposures 30-110 ms before the issue and 250 ms earlier, previous or equal orientation, 20 Hz observed velocity history. Up to 192 round-trip tracks with at most 1.5 pixels of backtracking error. Mask visual statistics under five matches. Include previous one-second summary within flight. No route, command, position or future observations. Reference state is estimated offline.",
+  "train": "Keep the compass32-01 model and JEPA frozen. Train the same axis-shared 41-24-4 correction capped at 1.5 logit units with motion only, plus camera orientation, then plus flow. Seed 7149 and identical batches of 128 observations at 4 Hz sampled with replacement. Cross entropy at four 250 ms horizons with double terminal weight. AdamW 0.003 with cosine decay for 12 epochs of 32 steps. Final checkpoints only.",
+  "gate": "Reproduce prior forecasts exactly. Apply the flight-impulse gate separately on all 448 evaluation and 200 development anchors with fixed and delayed adaptive predictions. Require 90% accuracy, macro recall, changed recall, climb recall, precision and new climb recall with all classes present. Beat both matched controls on changes and match or beat both controls, prior, persistence and the original 249/448 on total accuracy. Retrospective only. No promotion. Also require identical non-flow control traces and strictly more changes correct without losing total accuracy versus the directional camera version, in both modes on both splits.",
+  "directional": "52bd17bd38aa8b940fd6485d8ddf742d690298699a0361fc31bbb096b06aaeb9"
+}

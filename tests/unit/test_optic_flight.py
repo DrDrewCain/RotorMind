@@ -119,3 +119,46 @@ def test_zero_correction_matches_reference_then_uses_only_unmasked_inputs():
         inputs[:, 740:] = 0
         b = model.estimate(inputs, route)[0]
         assert not torch.equal(a, b)
+
+
+def test_vertical_motion_is_observable_on_a_wall_below_the_horizon():
+    wall = np.column_stack((np.linspace(-0.35, 0.35, 30), np.full(30, -0.4)))
+    before = rays(wall, np.eye(3))
+    after = rays(wall - [0, 0.1], np.eye(3))
+    v = np.array([0.0, 1.0, 0.0])
+    old = motion(before, after, 0.25, v)
+    assert old[3, 0] == 0 and old[4, 0] == 1
+    new = motion(before, after, 0.25, v, transverse=True)
+    assert new[3, 0] == new[4, 0] == 1 and new[3, 2] > 0 and new[4, 2] < 0
+    assert new[5, 0] == new[6, 0] == 0
+    np.testing.assert_allclose(new[0], old[0])
+    stopped = motion(before, before, 0.25, v * 0, transverse=True)
+    assert not stopped[:, 1:].any()
+
+
+def test_transverse_study_rejects_a_mismatched_control_or_clock():
+    from copy import deepcopy
+    from scripts.optic_trial import compare_geometry
+
+    def score(key):
+        return dict(
+            trace=key,
+            fixed=dict(correct=9, changed=dict(correct=4)),
+            adaptive=dict(correct=9, changed=dict(correct=4)),
+        )
+
+    def trial():
+        return dict(
+            progress=dict(
+                scores={"euroc": {k: score(k) for k in ("baseline", "blind", "rotation", "flow")}}
+            ),
+            checks={"euroc": True},
+        )
+
+    previous = trial()
+    new = deepcopy(previous)
+    compare_geometry(new, previous)
+    assert not new["checks"]["euroc"]
+    new["progress"]["scores"]["euroc"]["blind"]["trace"] = "different"
+    with pytest.raises(ValueError):
+        compare_geometry(new, previous)

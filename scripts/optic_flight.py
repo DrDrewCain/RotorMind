@@ -40,7 +40,14 @@ def rays(normalized: np.ndarray, rotation: np.ndarray) -> np.ndarray:
     return np.asarray(v / np.linalg.norm(v, axis=1, keepdims=True))
 
 
-def motion(before: np.ndarray, after: np.ndarray, dt: float, velocity: np.ndarray) -> np.ndarray:
+def motion(
+    before: np.ndarray,
+    after: np.ndarray,
+    dt: float,
+    velocity: np.ndarray,
+    *,
+    transverse: bool = False,
+) -> np.ndarray:
     """Summarize world ray changes and signed approach rates by direction.
 
     On a stationary surface, angular flow equals minus the transverse velocity
@@ -68,14 +75,22 @@ def motion(before: np.ndarray, after: np.ndarray, dt: float, velocity: np.ndarra
     magnitude = np.linalg.norm(flow, axis=1)
     signed = flow @ AXES.T
     for j, axis in enumerate(AXES):
-        mask = mid @ axis > 0.3 if j else np.ones(len(mid), bool)
+        projection = signed[:, j]
+        if transverse and j:
+            # Translation projects onto the tangent plane of each viewing ray.
+            # Reject rays too close to the motion axis to constrain that component.
+            leverage = 1.0 - (mid @ axis) ** 2
+            mask = leverage >= 0.3
+            projection = -projection / leverage.clip(0.3)
+        else:
+            mask = mid @ axis > 0.3 if j else np.ones(len(mid), bool)
         if mask.sum() < 5:
             continue
         valid = mask & (power >= 0.04)
         rates = rate[valid].clip(-4, 4) if valid.sum() >= 5 else np.zeros(1)
         out[j] = [
             mask.mean(),
-            *np.quantile(signed[mask, j], [0.2, 0.5, 0.8]),
+            *np.quantile(projection[mask], [0.2, 0.5, 0.8]),
             *np.quantile(magnitude[mask], [0.5, 0.9]),
             *np.quantile(rates, [0.1, 0.5, 0.9]),
             rates.mean(),
