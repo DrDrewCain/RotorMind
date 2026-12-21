@@ -1,0 +1,9 @@
+{
+  "source": "ETH Zurich EuRoC MAV. Same camera pairs as the stereo replay. doi:10.3929/ethz-b-000690084.",
+  "reference": "6ea7f0d949c49fd29241cd462800e9c554e58d569f388735f386252c883a2dc8",
+  "image_index": "485a8faa75f1b20c277e38c36b116c3de8ceb0621e8348bfcdcbdb66001d0d80",
+  "hypothesis": "Previously seen surfaces can constrain upcoming motion even when the current camera no longer sees them.",
+  "measurement": "Recordings use offline reference state estimates. Only frames 30-110 ms old at issue are eligible. Register points within 9 m using the last pose at or before the exposure. Project the current and 250 ms earlier clouds onto 20 cm voxels. Summarize surfaces up to 6 m in each direction. Remember 10 seconds, confirm each cell in two or more distinct exposures. Reset the map between flights. No pose or route as a direct network input.",
+  "comparison": "Train all arms on the same five EuRoC training flights at 4 Hz with the same pair cadence per offset, supplementary AI-IO training data without images at 20 Hz, and prior rotor supervision. Same seed, architecture, training budget and final checkpoint as inertial-transfer. Compare all new columns zeroed, recent cells only, and recent plus remembered surfaces (primary). No changes to the test data. Delayed feedback via forecast-pool.",
+  "gate": "Retrospective diagnostics. Require at least 90% accuracy, macro recall, change accuracy and climb recall on all original 448 EuRoC forecasts for fixed and adaptive modes. No decline vs either control or previous rotor pool. No promotion."
+}

@@ -1,0 +1,131 @@
+{
+  "source": "MILUV: A Multi-UAV Indoor Localization dataset with UWB and Vision",
+  "authors": [
+    "Mohammed Shalaby",
+    "Syed Shabbir Ahmed",
+    "Nicholas Dahdah",
+    "Charles Cossette",
+    "Jerome Le Ny",
+    "James R. Forbes"
+  ],
+  "url": "https://doi.org/10.25452/figshare.plus.28386041.v1",
+  "license": "CC BY 4.0",
+  "selection": "All single-aircraft nonstatic experiments, using only v2 for the superseded low pace recording. Compare the downloaded ifo001 files listed below. No train or tuning split.",
+  "task": "Forecast seven-way dominant velocity 1 second ahead every second. Positions differenced over the trailing 100 ms at the last available timestamps. No plan, command, motor, future or file identity features. Observations expire after 75 ms. Reset feedback on every recording and gap.",
+  "groups": [
+    "piloted",
+    "random",
+    "structured"
+  ],
+  "gate": "Both fixed and delayed adaptive primary must reach the threshold on accuracy, macro recall, change recovery, climb recall, all group accuracies and the lower bound of the whole-flight 95% accuracy bootstrap. Match or exceed both controls and persistence on overall accuracy. No release on missing support.",
+  "threshold": 0.9,
+  "minimum": {
+    "flights": 17,
+    "decisions": 1000,
+    "changes": 100,
+    "climbs": 30,
+    "classes": 7
+  },
+  "encoder": "ed803184b571d69ce0418b54cfeecf5071ab7df614c0618c9db4134e9a2c24ab",
+  "models": {
+    "motion": {
+      "hash": "8899c1d027b11b0ba54df8c85093d70dd82fe24af2191c5bbde92fd31c84e19f",
+      "sha": "1ce91d575186b0d209fc369bc291e0048f77a355c1f9236efa637eb9c73605f7"
+    },
+    "rotor": {
+      "hash": "5840a3b79c92869b58d12dd75cbb89c2aca47aa72fd329c998e2590a9a56361a",
+      "sha": "6ed7d71a90706418579c3e273e1055fb0f4e45ebcf69bf7aebc8ca9f09c55606"
+    },
+    "primary": {
+      "hash": "2a8cd72397bc22b9124ca51dc88f4311b5f1e5949a4ce94c8e60f36d8688b23a",
+      "sha": "0f1f5dd7e4f00872f53d1cac765f9c7ee09916e8842a96a08a5cdfad1cd4011d"
+    }
+  },
+  "records": {
+    "cirObstacles_1_random3_0": {
+      "archive": "https://ndownloader.figshare.com/files/52317533",
+      "imu_px4.csv": "fcb573dce68beb669a1c3875b01ecbd579d5f0bbbc03c0d38bfcf6caae29423c",
+      "mocap.csv": "338101f301c76c903abe5918759604aed6600f4ec3fc96c0f2366e1c1b7e7feb"
+    },
+    "cirOneTagOneAnchor_1_angular_0": {
+      "archive": "https://ndownloader.figshare.com/files/52317524",
+      "imu_px4.csv": "29823fe9febefb13c5bf863a0141110058964565e3cbe7388659ebf7d75522f0",
+      "mocap.csv": "9d26880e91dc438d8f0ae410169c7eb11e987ade984f589d6bae2fe991a41bff"
+    },
+    "cirOneTagOneAnchor_1_linear_0": {
+      "archive": "https://ndownloader.figshare.com/files/52317527",
+      "imu_px4.csv": "bf766bc2a11f2e9f79e695290e7f6ae6de646d256763c71a8111943980f3a4b4",
+      "mocap.csv": "717a88716ea9183e9a5c151775da2b88d9919bf7f1fac002ab3d3155d1fe5dbd"
+    },
+    "cir_1_circular2D_0": {
+      "archive": "https://ndownloader.figshare.com/files/52250708",
+      "imu_px4.csv": "718a61a60905135c7fa04dcf42fe9ee5dcc08885e7d089c9df5237f0091297f2",
+      "mocap.csv": "dee62ce79cf6008f10db42bf46c9c6396b8f8b8376d27e844d7d2e6b9e140fa2"
+    },
+    "default_1_circular2D_0": {
+      "archive": "https://ndownloader.figshare.com/files/52250714",
+      "imu_px4.csv": "336b204e7698de8038dd1398c001ef305fd052f15d46314baeba7f183be4208b",
+      "mocap.csv": "32bf4a2876a3a4902d1dc387feb084a253528f60d35f1b98ce57c75ba4c5a19a"
+    },
+    "default_1_circular3D_0": {
+      "archive": "https://ndownloader.figshare.com/files/52250702",
+      "imu_px4.csv": "5763f1da6ee760e192dc9acd31ccb3860e452dba4f145bf2c1159e6fc28647ff",
+      "mocap.csv": "b508cc1479b697a1eb49ad5e259d1ade8501e1cf3d7821202bfa603e234d43e5"
+    },
+    "default_1_random3_0": {
+      "archive": "https://ndownloader.figshare.com/files/52250735",
+      "imu_px4.csv": "0412852862463031ba8736eb22e58ea9fedb7df3f65f9f1ac739ab22047c9fa7",
+      "mocap.csv": "08bb608c14050f83a4f40711f09d8c281e4d6560663852ec3b7e0a3b021d5855"
+    },
+    "default_1_random3_1": {
+      "archive": "https://ndownloader.figshare.com/files/52250729",
+      "imu_px4.csv": "bf007adefce577a26a787176d7b100f4235af8c9567c5b633b839b907bcb59a7",
+      "mocap.csv": "f328fdcdd1a24e3d7ece3794125e1c10a69eefa343351d620e65217252c1daa8"
+    },
+    "default_1_random3_2": {
+      "archive": "https://ndownloader.figshare.com/files/52250747",
+      "imu_px4.csv": "c295b110e65d7e979f5adf8fcc87da269142c337e73a2d3d87b7f03298ddd4f3",
+      "mocap.csv": "6d575bb162f2b0557984a001a7cbf2b43a080bb1c013ad8e062d544011082130"
+    },
+    "default_1_remoteControlHighPace_0": {
+      "archive": "https://ndownloader.figshare.com/files/52250744",
+      "imu_px4.csv": "16304670ad614cae452305c3711b8fc2407f29fb906049bf3cd22f247479253b",
+      "mocap.csv": "a47a9a38d6fbaeb0066cedd395f883d0c6f9fc90821c760be01f346fc26c908c"
+    },
+    "default_1_remoteControlHighPace_1": {
+      "archive": "https://ndownloader.figshare.com/files/52250723",
+      "imu_px4.csv": "20adb4db1a48ecac39a2220ae677e143a93ba7ac39826f155be3eb250ba9ca56",
+      "mocap.csv": "8c1637c2b608d09d3056c3bfd909a6c9dc00e63f5323bad0333f2dfe42a7448f"
+    },
+    "default_1_remoteControlHighPace_2": {
+      "archive": "https://ndownloader.figshare.com/files/52250705",
+      "imu_px4.csv": "491a3f0ffd51fdbc446fc3b2e8415ce19b0eba72317667966aad06480b7fd217",
+      "mocap.csv": "62d59d822795b901373e778ae8dcd29572fb3bf005021185a2f6d0038777590b"
+    },
+    "default_1_remoteControlLowPace_0_v2": {
+      "archive": "https://ndownloader.figshare.com/files/52250750",
+      "imu_px4.csv": "fbdb2cfeb3c1118905f2904e7e4b62c8e38956610333d37bceb72dd3abab7f84",
+      "mocap.csv": "73da61b5fac331c87f773f781140ec1075558d7ee982a698b646b6a2c3e1fbe9"
+    },
+    "noAprilTags_1_random3_2b": {
+      "archive": "https://ndownloader.figshare.com/files/52250720",
+      "imu_px4.csv": "ac07626b2bfb32997c93eb0db55050ce14c86555732b42c481afda877dbf5775",
+      "mocap.csv": "4d483cdba7587ca151ecdae90a6a48b776c0e6c9757cfddf3603b51e816d6f33"
+    },
+    "noAprilTags_1_remoteControlHighPace_2b": {
+      "archive": "https://ndownloader.figshare.com/files/52250711",
+      "imu_px4.csv": "e169de555819e51ab7cc62defaa98f5843235b747e1002e19d54f38f53226969",
+      "mocap.csv": "99e502eee5a32b901b24cb2dda2c5eaacd99c277b67bf49b3a7f55e7cd512575"
+    },
+    "obstacles_1_random3_0b": {
+      "archive": "https://ndownloader.figshare.com/files/52250738",
+      "imu_px4.csv": "10400be99c16ca35697f8f0203b72c88c95541d037c648b89ba6f115295075ce",
+      "mocap.csv": "ebc8d3dde64760bf30487c8505a9c41f3cf25f1bd55856b394f8dc92ab821d9f"
+    },
+    "oneTagPerRobot_1_random3_0": {
+      "archive": "https://ndownloader.figshare.com/files/52250741",
+      "imu_px4.csv": "d0793215e99e4625375136b58caa9e16d8d81fa6046b937f5fd035a80db5cb29",
+      "mocap.csv": "5da0c84e36f8836ed8e6307603de8aa497712de9739dccd5eb1273fad3fb3889"
+    }
+  }
+}

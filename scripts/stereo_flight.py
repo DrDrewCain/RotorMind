@@ -5,6 +5,7 @@ offline reference states. Do not infer onboard estimator performance from this.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from hashlib import sha256
@@ -138,7 +139,7 @@ class Rig:
             disp12MaxDiff=1, uniquenessRatio=9, speckleWindowSize=36, speckleRange=2,
         )
 
-    def measure(self, pair: list[np.ndarray], rotation: np.ndarray) -> tuple[Tensor, int]:
+    def cloud(self, pair: list[np.ndarray], rotation: np.ndarray) -> np.ndarray:
         import cv2
 
         if len(pair) != 2 or any(x.shape != (240, 376) or x.dtype != np.uint8 for x in pair):
@@ -150,11 +151,16 @@ class Rig:
         disparity = self.matcher.compute(*rectified).astype(np.float32) / 16
         cloud = cv2.reprojectImageTo3D(disparity, self.depth)[::4, ::4]
         surface = cloud[(disparity[::4, ::4] >= 1.5) & (cloud[:, :, 2] > 0)]
-        world = (surface @ self.body.T + self.offset) @ rotation.T @ TO_SIM.T
+        return np.asarray((surface @ self.body.T + self.offset) @ rotation.T @ TO_SIM.T)
+
+    def measure(self, pair: list[np.ndarray], rotation: np.ndarray) -> tuple[Tensor, int]:
+        world = self.cloud(pair, rotation)
         return torch.from_numpy(clearance(world)), len(world)
 
 
-def extract(root: Path, name: str) -> dict:
+def extract(
+    root: Path, name: str, *, observe: Callable[[int, int, np.ndarray], None] | None = None
+) -> dict:
     """Audit timestamps and exact image contents before computing visual observations."""
     import cv2
 
@@ -186,8 +192,11 @@ def extract(root: Path, name: str) -> dict:
                 if sha256(raw).hexdigest() != info[1]:
                     raise ValueError("Camera frame digest mismatch")
                 pair.append(cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_UNCHANGED))
-            frames[tick], count = rig.measure(pair, pose[index])
-            support.append(count)
+            cloud = rig.cloud(pair, pose[index])
+            frames[tick] = torch.from_numpy(clearance(cloud))
+            support.append(len(cloud))
+            if observe is not None:
+                observe(tick, index, cloud)
             ages.append(issued - stamp)
     ticks = torch.arange(HZ, len(stamps) - HZ, 50 if name in TRAIN else HZ)
     return dict(

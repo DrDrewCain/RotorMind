@@ -57,6 +57,11 @@ def forecast(
     g: Stream, net: Dynamics, model: Forecast, measured: bool
 ) -> tuple[Tensor, Tensor, Tensor]:
     x = inputs(g.data, net, measured)
+    return pooled_forecast(g, x, model)
+
+
+@torch.no_grad()
+def pooled_forecast(g: Stream, x: Signals, model: Forecast) -> tuple[Tensor, Tensor, Tensor]:
     logits = model(x).logits
     fixed = logits[:, -1].log_softmax(1)
     online = correct(fixed, x.now, g.flights)
@@ -101,6 +106,18 @@ def evaluate(
         ):
             raise ValueError("Forecast changed during masked replay")
         forecasts[label] = forecasted
+    return compare(g, forecasts, key, out, pool, ref, "attitude")
+
+
+def compare(
+    g: Stream,
+    forecasts: dict[str, tuple[Tensor, Tensor, Tensor]],
+    key: str,
+    out: Path,
+    pool: Path,
+    ref: dict,
+    primary: str,
+) -> dict:
     prior = pool / f"{key}-dynamic.jsonl"
     if digest(prior) != ref["trace"]:
         raise ValueError("Unverified reference trace")
@@ -109,6 +126,25 @@ def evaluate(
     for r, orig in zip(before, base, strict=True):
         if any(r[k] != orig[k] for k in r):
             raise ValueError("Changed forecast clock")
+    results, traces = report_scores(g, forecasts, key, out, before)
+    if any(x["first"] != y["first"] for x, y in zip(traces[primary], base, strict=True)):
+        raise ValueError("Changed transition clock")
+    return dict(
+        **results,
+        paired=paired(traces["control"], traces[primary]),
+        versusPool=paired(base, traces[primary]),
+        passed=all(passes(results[primary], results[k], ref) for k in results if k != primary),
+    )
+
+
+def report_scores(
+    g: Stream,
+    forecasts: dict[str, tuple[Tensor, Tensor, Tensor]],
+    key: str,
+    out: Path,
+    before: list[dict],
+) -> tuple[dict, dict]:
+    w = g.data
     path = directions(w.series[:, 20:, :3].flatten(0, 1)).view(-1, 21)
     now = path[:, 0]
     y = path[:, -1]
@@ -121,7 +157,7 @@ def evaluate(
                 fixed=int(heads[i, -1]),
                 adaptive=int(adaptive[i]),
                 gradient=int(gradient[i]),
-                first=base[i]["first"],
+                first=int((path[i] == y[i]).long().argmax()),
                 predictions=heads[i].tolist(),
                 targets=path[i, 5::5].tolist(),
             )
@@ -151,12 +187,7 @@ def evaluate(
         )
         traces[arm] = rows
         results[arm] = record(key, arm, out, m, rows, before)
-    return dict(
-        **results,
-        paired=paired(traces["control"], traces["attitude"]),
-        versusPool=paired(base, traces["attitude"]),
-        passed=passes(results["attitude"], results["control"], ref),
-    )
+    return results, traces
 
 
 def run(root: Path, pool: Path, out: Path) -> None:
