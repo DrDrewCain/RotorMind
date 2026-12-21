@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -108,11 +109,37 @@ def prepare(b: Bank, hop: int, encoder: Dynamics, teacher: Compass, phase: Harmo
 def train_one(out: Path, name: str, arm: Revision, train: list[Examples]) -> dict:
     if name not in ARMS:
         raise ValueError("Unexpected revision study")
-    net = arm.revision.requires_grad_(True).train()
+    return optimize(out, name, arm.revision, train, SEED, "revision.pt", revision_cost)
+
+
+def revision_cost(name: str, net: torch.nn.Module, batch: Examples) -> tuple[Tensor, Tensor]:
+    revisions = net(batch.inputs)
+    pred = forecast(batch.logits, revisions)
+    loss = objective(
+        pred,
+        revisions,
+        batch.outcome,
+        batch.other if name == "shifted" else batch.later,
+        batch.logits[:, -1],
+        batch.valid & (name != "outcome"),
+    )
+    return pred, loss
+
+
+def optimize(
+    out: Path,
+    name: str,
+    net: torch.nn.Module,
+    train: list[Examples],
+    seed: int,
+    filename: str,
+    compute: Callable[[str, torch.nn.Module, Examples], tuple[Tensor, Tensor]],
+) -> dict:
+    net.requires_grad_(True).train()
     initial = fingerprint(net)
     opt = torch.optim.AdamW(net.parameters(), lr=0.001)
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 800)
-    rng = torch.Generator().manual_seed(SEED)
+    rng = torch.Generator().manual_seed(seed)
     draws = sha256()
     counts = [torch.zeros(len(b.outcome), dtype=torch.long) for b in train]
     for epoch in range(1, 21):
@@ -129,16 +156,7 @@ def train_one(out: Path, name: str, arm: Revision, train: list[Examples]) -> dic
                     for source in zip(*train, strict=True)
                 )
             )
-            revisions = net(batch.inputs)
-            pred = forecast(batch.logits, revisions)
-            loss = objective(
-                pred,
-                revisions,
-                batch.outcome,
-                batch.other if name == "shifted" else batch.later,
-                batch.logits[:, -1],
-                batch.valid & (name != "outcome"),
-            )
+            pred, loss = compute(name, net, batch)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0, error_if_nonfinite=True)
@@ -157,10 +175,10 @@ def train_one(out: Path, name: str, arm: Revision, train: list[Examples]) -> dic
             n=40 * 64 * len(train),
             rank=fingerprint(net),
         )
-    arm.eval().requires_grad_(False)
+    net.eval().requires_grad_(False)
     if fingerprint(net) == initial:
         raise ValueError("No revision update")
-    path = out / name / "revision.pt"
+    path = out / name / filename
     torch.save(net.state_dict(), path)
     return dict(
         initial=initial,
@@ -204,7 +222,7 @@ def train_models(
     return arms, lock
 
 
-def fresh(root: Path, out: Path, known: list[Bank], cfg: dict, prior: dict) -> Bank:
+def field_history(root: Path, out: Path, known: list[Bank], cfg: dict, prior: dict) -> list[Bank]:
     ext = root / "external"
     loc = ext / "lead37"
     if (
@@ -229,7 +247,11 @@ def fresh(root: Path, out: Path, known: list[Bank], cfg: dict, prior: dict) -> B
     new, records = cohort(loc, plan, "transfer", known + past, next_sample=True)
     check_history(new)
     save(out, "lead37", records)
-    return new._replace(command=torch.empty(0))
+    return past + [new._replace(command=torch.empty(0))]
+
+
+def fresh(root: Path, out: Path, known: list[Bank], cfg: dict, prior: dict) -> Bank:
+    return field_history(root, out, known, cfg, prior)[-1]
 
 
 def late_groups(series: Tensor, trace: list[dict]) -> dict:
@@ -307,7 +329,7 @@ def replay(
     for key, group in state["scores"].items():
         counts[key] = len({f.split("/")[0] for f in banks[key].flights})
         ref = None
-        if key != "transfer":
+        if key not in ("transfer", "px4"):
             ref = aligned(
                 root / "harmonic36-01/phase" / (key + "-attention.jsonl"),
                 previous["progress"]["scores"][key]["phase"]["trace"],
@@ -331,12 +353,9 @@ def replay(
     )
 
 
-def study(root: Path, out: Path) -> None:
-    out.mkdir(exist_ok=False)
-    progress(out, stage="Checking sources")
-    cfg = json.loads(SPEC.read_bytes())
-    original = digest(SPEC)
-    encoder, teacher, phase, previous = restore(root, cfg)
+def recordings(
+    root: Path, out: Path, previous: dict, *, include_px4: bool = False
+) -> tuple[list[Bank], dict[str, Bank], list[Bank]]:
     _, known = load_inputs(root)
     learn, dev, test = splits(root, known)
     groups, meta = load_files(root, json.loads(POLICY.read_bytes()))
@@ -350,6 +369,8 @@ def study(root: Path, out: Path) -> None:
         "piloted": test[3],
         **{key: mocap(g) for key, g in groups.items()},
     }
+    if include_px4:
+        banks["px4"] = test[1]
     all_banks = learn + dev + test + [banks[k] for k in groups]
     seen: set[bytes] = set()
     for b in all_banks:
@@ -359,6 +380,16 @@ def study(root: Path, out: Path) -> None:
         seen.update(ids)
     if len(seen) != previous["moving"]:
         raise ValueError("Changed source coverage")
+    return learn, banks, all_banks
+
+
+def study(root: Path, out: Path) -> None:
+    out.mkdir(exist_ok=False)
+    progress(out, stage="Checking sources")
+    cfg = json.loads(SPEC.read_bytes())
+    original = digest(SPEC)
+    encoder, teacher, phase, previous = restore(root, cfg)
+    learn, banks, all_banks = recordings(root, out, previous)
     arms, lock = train_models(out, learn, encoder, teacher, phase)
     progress(out, stage="Checking new aircraft")
     banks["transfer"] = fresh(root, out, all_banks, cfg, previous)
@@ -382,7 +413,7 @@ def study(root: Path, out: Path) -> None:
             **outcome,
             weights=lock,
             deployed=False,
-            moving=len(seen),
+            moving=previous["moving"],
             overlap=0,
             receipts={
                 k: digest(out / (k + ".json"))

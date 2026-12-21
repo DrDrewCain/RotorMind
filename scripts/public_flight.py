@@ -44,7 +44,27 @@ def check_status(s: dict) -> None:
         raise ValueError("Unverified hardware flight")
 
 
-def extract(raw: bytes, out: Path, *, instruments: bool = False) -> dict:
+def save_reference(path: Path, fields: dict[str, np.ndarray], origin: int) -> dict:
+    """Optional post-score labels. Missing or invalid clocks never remove a flight."""
+    names = [f"velocity[{i}]" for i in range(3)]
+    if "timestamp" not in fields or not all(name in fields for name in names):
+        return {}
+    t = fields["timestamp"].astype("int64") - origin
+    if (
+        t.ndim != 1
+        or not len(t)
+        or (np.diff(t) <= 0).any()
+        or any(fields[k].shape != t.shape for k in names)
+    ):
+        return {}
+    with path.open("xb") as dest:
+        np.savez_compressed(dest, t=t, v=np.column_stack([fields[k] for k in names]))
+    return dict(reference=digest(path))
+
+
+def extract(
+    raw: bytes, out: Path, *, instruments: bool = False, reference: Path | None = None
+) -> dict:
     """Reduce a public ULog locally. No GPS, pilot data or absolute timestamps."""
     import io
     from pyulog import ULog
@@ -52,7 +72,14 @@ def extract(raw: bytes, out: Path, *, instruments: bool = False) -> dict:
     if len(raw) > 64 << 20 or not raw.startswith(b"ULog\x01\x12\x35"):
         raise ValueError("Invalid ULog")
     topics = {**TOPICS, "sensor_combined": SENSOR} if instruments else TOPICS
-    u = ULog(io.BytesIO(raw), message_name_filter_list=list(topics))
+    names = list(topics)
+    if reference is not None:
+        if reference.parent.resolve() == out.parent.resolve():
+            raise ValueError("Keep labels separate from model observations")
+        if reference.exists():
+            raise FileExistsError(reference)
+        names.append("trajectory_setpoint")
+    u = ULog(io.BytesIO(raw), message_name_filter_list=names)
     hw = str(u.msg_info_dict.get("ver_hw", "")).upper()
     hitl = u.initial_parameters.get("SYS_HITL")
     if u.file_corruption or not hardware(hw, hitl):
@@ -71,8 +98,18 @@ def extract(raw: bytes, out: Path, *, instruments: bool = False) -> dict:
         data[key] = data[key].astype("int64") - t0
     with out.open("xb") as f:
         np.savez_compressed(f, **data)
+    extra = {}
+    if reference is not None:
+        refs = [v for v in u.data_list if v.name == "trajectory_setpoint" and v.multi_id == 0]
+        if len(refs) == 1:
+            extra = save_reference(reference, refs[0].data, t0)
     return dict(
-        hardware=hw, hitl=0, sha=sha256(raw).hexdigest(), size=len(raw), payload=digest(out)
+        hardware=hw,
+        hitl=0,
+        sha=sha256(raw).hexdigest(),
+        size=len(raw),
+        payload=digest(out),
+        **extra,
     )
 
 
