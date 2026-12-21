@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import NamedTuple
 import torch
 from torch import Tensor, nn
@@ -112,7 +113,7 @@ class Forecast(nn.Module):
         self.dv = nn.Linear(48, 12)
         self.effort = nn.Linear(48, 5)
 
-    def forward(self, x: Signals) -> Prediction:
+    def represent(self, x: Signals) -> tuple[Tensor, Tensor]:
         if x.ids.shape != (len(x.now),) or not ((x.ids == 0) | (x.ids == 1)).all():
             raise ValueError("Bad routing assignment")
         sensor = x.imu if self.measured else torch.zeros_like(x.imu)
@@ -122,12 +123,23 @@ class Forecast(nn.Module):
         local = self.shared(torch.cat([x.motion, sensor, types, current], 2))
         z = self.state(torch.cat([local.amax(1), x.latent], 1))
         joint = torch.cat([local, z[:, None].expand(-1, 7, -1)], 2)
+        return joint, z
+
+    def heads(self, x: Signals, joint: Tensor, z: Tensor) -> Prediction:
         out = joint.new_empty(len(x.now), 7, 4)
         for j, expert in enumerate(self.experts):
             mask = x.ids == j
             if mask.any():
                 out[mask] = expert(joint[mask])
         return Prediction(out.transpose(1, 2), self.dv(z).view(-1, 4, 3), self.effort(z))
+
+    def forward(self, x: Signals) -> Prediction:
+        return self.heads(x, *self.represent(x))
+
+    def training_loss(
+        self, x: Signals, v: Tensor, rpm: Tensor, motor: bool, train_shift: Tensor | None
+    ) -> Tensor:
+        return loss(self(x), v, rpm, motor, train_shift)
 
 
 def loss(
@@ -156,13 +168,14 @@ def fit(
     dev: tuple[Signals, Windows],
     *,
     label: str | None = None,
+    build: Callable[[str, int], Forecast] = Forecast,
     train_shift: Tensor | None = None,
 ) -> Forecast:
     if len(groups) != 2:
         raise ValueError("Both training sources required")
     torch.manual_seed(SEED)
     g = torch.Generator().manual_seed(SEED)
-    model = Forecast(arm, groups[0][0].motion.size(-1))
+    model = build(arm, groups[0][0].motion.size(-1))
     opt = torch.optim.AdamW(model.parameters(), lr=0.002)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, EPOCHS * STEPS)
     report(
@@ -185,7 +198,7 @@ def fit(
             v = torch.cat([w.series[i, 20::5, :3] for i, (_, w) in zip(idx, groups, strict=True)])
             motor = torch.cat([w.rpm[i] for i, (_, w) in zip(idx, groups, strict=True)])
             opt.zero_grad(set_to_none=True)
-            loss(model(b), v, motor, arm == "rotor", train_shift).backward()
+            model.training_loss(b, v, motor, arm == "rotor", train_shift).backward()
             nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
             opt.step()
             schedule.step()

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
+from typing import TypeVar
 import json
 from pathlib import Path
 
@@ -101,6 +103,32 @@ def validate_history(g: Stream) -> None:
         raise ValueError("Inconsistent feedback endpoints")
 
 
+Forecasts = dict[str, tuple[Tensor, Tensor, Tensor]]
+
+
+def checked_forecasts(
+    g: Stream, predict: Callable[[Stream], Forecasts]
+) -> tuple[list[dict], Forecasts]:
+    before = clock(g)
+    validate_history(g)
+    w = g.data
+    clean = Windows(w.series[:, :21], w.sensor, torch.empty(0))
+    predictions = predict(Stream(clean, g.flights))
+    cut = max(1, len(before) // 2)
+    prefix = Stream(Windows(*(x[:cut] for x in clean)), g.flights[:cut])
+    for check in (g, prefix):
+        repeated = predict(check)
+        for arm, values in predictions.items():
+            if any(
+                len(b) != len(check.flights)
+                or len(a) != len(g.flights)
+                or not torch.equal(a[: len(b)], b)
+                for a, b in zip(values, repeated[arm], strict=True)
+            ):
+                raise ValueError("Prediction changed on future masking or truncation")
+    return before, predictions
+
+
 def evaluate(
     g: Stream,
     net: Dynamics,
@@ -110,20 +138,7 @@ def evaluate(
     out: Path,
     prior: Path,
 ) -> dict:
-    before = clock(g)
-    validate_history(g)
-    w = g.data
-    clean = Windows(w.series[:, :21], w.sensor, torch.empty(0))
-    predictions = infer(Stream(clean, g.flights), net, rotor, models)
-    cut = max(1, len(before) // 2)
-    prefix = Stream(Windows(*(x[:cut] for x in clean)), g.flights[:cut])
-    for check in (g, prefix):
-        repeated = infer(check, net, rotor, models)
-        for arm, values in predictions.items():
-            if any(
-                not torch.equal(a[: len(b)], b) for a, b in zip(values, repeated[arm], strict=True)
-            ):
-                raise ValueError("Prediction changed on future masking or truncation")
+    before, predictions = checked_forecasts(g, lambda stream: infer(stream, net, rotor, models))
     m, rows = report_scores(g, predictions, key, out, before)
     if key != "fleet":
         ref = prior / (key + "-control.jsonl")
@@ -140,31 +155,47 @@ def evaluate(
     return m
 
 
-def run(root: Path, training: Path, rotor_path: Path, prior: Path, out: Path) -> None:
+Model = TypeVar("Model", bound=torch.nn.Module)
+
+
+def locked_trial(
+    root: Path,
+    training: Path,
+    rotor_path: Path,
+    prior: Path,
+    out: Path,
+    *,
+    spec: Path,
+    candidate: str,
+    build: Callable[[str], Model],
+    score: Callable[[Stream, Dynamics, Forecast, dict[str, Model], str, Path, Path], dict],
+    metadata: dict,
+) -> None:
+    """Verify both checkpoints before reading outcomes and again after each cohort."""
     torch.set_num_threads(2)
     out.mkdir(exist_ok=False)
     lock = json.loads((training / "checkpoints.json").read_bytes())
-    cfg = json.loads(SPEC.read_bytes())
+    cfg = json.loads(spec.read_bytes())
     if (
         digest(prior / "results.json") != cfg["previous"]
         or digest(rotor_path) != cfg["rotor"]
-        or digest(SPEC) != lock["policy"]
+        or digest(spec) != lock["policy"]
         or lock["encoder"] != LATENT
         or cfg["latent"] != LATENT
         or digest(training / "training.json") != lock["training"]
-        or set(lock["models"]) != {"control", "learned"}
+        or set(lock["models"]) != {"control", candidate}
     ):
         raise ValueError("Unverified trial inputs")
     net, _ = load_inputs(root)
     rotor = Forecast("rotor").eval()
     rotor.load_state_dict(torch.load(rotor_path, map_location="cpu", weights_only=True))
     parent = fingerprint(rotor)
-    models = {}
+    models: dict[str, Model] = {}
     for arm, meta in lock["models"].items():
         path = training / (arm + ".pt")
         if digest(path) != meta["sha"]:
             raise ValueError("Unexpected checkpoint")
-        model = Learner().eval()
+        model = build(arm).eval()
         model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
         models[arm] = model.requires_grad_(False)
 
@@ -189,15 +220,15 @@ def run(root: Path, training: Path, rotor_path: Path, prior: Path, out: Path) ->
         ("independent", Stream(combined, a.flights + b.flights)),
         ("miluv", singles["all"]),
     ]:
-        results[key] = evaluate(g, net, rotor, models, key, out, prior)
+        results[key] = score(g, net, rotor, models, key, out, prior)
         verify()
         save(out, "progress", results)
     catalog = digest(CATALOG)
     group, inputs = fleet(root, singles["all"], single_audit)
     save(out, "audit", inputs)
-    results["fleet"] = evaluate(group, net, rotor, models, "fleet", out, prior)
+    results["fleet"] = score(group, net, rotor, models, "fleet", out, prior)
     verify()
-    if catalog != digest(CATALOG) or digest(SPEC) != lock["policy"]:
+    if catalog != digest(CATALOG) or digest(spec) != lock["policy"]:
         raise ValueError("Changed field protocol")
     save(
         out,
@@ -208,11 +239,25 @@ def run(root: Path, training: Path, rotor_path: Path, prior: Path, out: Path) ->
             policy=lock["policy"],
             catalog=catalog,
             audit=digest(out / "audit.json"),
-            fastWeights=96,
-            independent="fleet",
+            **metadata,
             deployed=False,
             passed=all(r["passed"] for r in results.values()),
         ),
+    )
+
+
+def run(root: Path, training: Path, rotor_path: Path, prior: Path, out: Path) -> None:
+    locked_trial(
+        root,
+        training,
+        rotor_path,
+        prior,
+        out,
+        spec=SPEC,
+        candidate="learned",
+        build=lambda _: Learner(),
+        score=evaluate,
+        metadata=dict(fastWeights=96, independent="fleet"),
     )
 
 

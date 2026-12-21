@@ -123,6 +123,19 @@ def join(parts: dict[str, Windows]) -> Stream:
     )
 
 
+def euroc_imu(root: Path, name: str) -> Tensor:
+    if name not in TRAIN + VALIDATION + TEST:
+        raise ValueError("Unknown EuRoC track")
+    imu = root / "external/eth-imu"
+    t = np.loadtxt(
+        root / "euroc" / (name + ".csv"), delimiter=",", skiprows=1, usecols=0, dtype=np.int64
+    )
+    path = imu / (name + ".csv")
+    stamps = np.loadtxt(path, delimiter=",", skiprows=1, usecols=0, dtype=np.int64)
+    raw = np.loadtxt(path, delimiter=",", skiprows=1, usecols=range(1, 7), dtype=np.float32)
+    return torch.from_numpy(raw[align(t, stamps)])
+
+
 def collect(root: Path, *, attitude: bool = False) -> tuple[dict[str, Stream], dict]:
     folder = root / "external/aiio11/raw"
     if digest(folder / "catalog.json") != CATALOG:
@@ -163,13 +176,7 @@ def collect(root: Path, *, attitude: bool = False) -> tuple[dict[str, Stream], d
     tracks = euroc(root, TRAIN + VALIDATION + TEST)
     axis = calibrate([(tracks[k].velocity, tracks[k].attitude) for k in TRAIN])
     for name, track in tracks.items():
-        t = np.loadtxt(
-            root / "euroc" / (name + ".csv"), delimiter=",", skiprows=1, usecols=0, dtype=np.int64
-        )
-        path = imu / (name + ".csv")
-        stamps = np.loadtxt(path, delimiter=",", skiprows=1, usecols=0, dtype=np.int64)
-        raw = np.loadtxt(path, delimiter=",", skiprows=1, usecols=range(1, 7), dtype=np.float32)
-        signals = torch.from_numpy(raw[align(t, stamps)])
+        signals = euroc_imu(root, name)
         x = physical(track.velocity, track.attitude, signals, axis)
         if attitude:
             x = torch.cat([x, body_axis(track.attitude, axis, 2)], 1)
