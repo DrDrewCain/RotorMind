@@ -118,11 +118,15 @@ def tracks(a: dict, q: dict, land: dict, status: dict) -> list[tuple[np.ndarray,
     return result
 
 
+def track_windows(ts: np.ndarray, samples: Tensor) -> tuple[np.ndarray, Tensor]:
+    if len(ts) != len(samples):
+        raise ValueError("Mismatched track clocks")
+    idx = torch.arange(0, len(samples) - 40, 20)
+    return ts[idx.numpy() + 20], samples[idx[:, None] + torch.arange(41)]
+
+
 def trajectories(a: dict, q: dict, land: dict, status: dict) -> list[Tensor]:
-    return [
-        samples[torch.arange(0, len(samples) - 40, 20)[:, None] + torch.arange(41)]
-        for _, samples in tracks(a, q, land, status)
-    ]
+    return [track_windows(ts, samples)[1] for ts, samples in tracks(a, q, land, status)]
 
 
 def selection(
@@ -131,7 +135,10 @@ def selection(
     reserve: Path | None = None,
     additional: Path | None = None,
     followup: Path | None = None,
+    next_sample: Path | None = None,
 ) -> list[dict]:
+    if next_sample is not None and followup is None:
+        raise ValueError("Check previous follow-up first")
     if followup is not None and additional is None:
         raise ValueError("Check additional aircraft first")
     policy = json.loads(PLAN.read_bytes())
@@ -226,25 +233,51 @@ def selection(
             or holdout != json.loads(followup.read_bytes())
         ):
             raise ValueError("Unexpected follow-up aircraft")
-        return holdout
+        if next_sample is None:
+            return holdout
+        final = [
+            dict(**buckets[g][i], group=g, slot=i, partition="transfer")
+            for i in range(59, 65)
+            for g in GROUPS
+        ]
+        all_rows = combined + holdout + final
+        if (
+            len({p["vehicle"] for p in all_rows}) != 260
+            or len({p["log_id"] for p in all_rows}) != 260
+            or final != json.loads(next_sample.read_bytes())
+        ):
+            raise ValueError("Unexpected transfer selection")
+        return final
     if additional is not None:
         raise ValueError("Check prior reservations before adding aircraft")
     return plan
 
 
-def read_windows(path: Path) -> list[Tensor]:
+def read_tracks(path: Path) -> list[tuple[np.ndarray, Tensor]]:
     with np.load(path, allow_pickle=False) as f:
         a, q, land, s = [
             {name: f[f"{i}_{name}"] for name in names.split()}
             for i, names in enumerate(TOPICS.values())
         ]
-    return trajectories(a, q, land, s)
+    return tracks(a, q, land, s)
+
+
+def read_windows(path: Path) -> list[Tensor]:
+    return [track_windows(ts, samples)[1] for ts, samples in read_tracks(path)]
 
 
 def cohort(
-    folder: Path, plan: list[dict], split: str, others: list[Bank], *, followup: bool = False
+    folder: Path,
+    plan: list[dict],
+    split: str,
+    others: list[Bank],
+    *,
+    followup: bool = False,
+    next_sample: bool = False,
 ) -> tuple[Bank, dict]:
-    if followup and split != "transfer":
+    if next_sample and followup:
+        raise ValueError("Choose a single transfer cohort")
+    if (followup or next_sample) and split != "transfer":
         raise ValueError("Reserved for evaluation")
     if split not in ("train", "transfer"):
         raise ValueError("Probes cannot enter the trial")
@@ -299,7 +332,7 @@ def cohort(
         meta.update(
             n=len(b.flights), segments=len(rows), sha=entry["sha"], payload=entry["payload"]
         )
-    expected = 40 if followup else (56 if split == "train" else 36)
+    expected = 24 if next_sample else 40 if followup else (56 if split == "train" else 36)
     if len(audit) != expected or not parts:
         raise ValueError("Incomplete selection")
     return pack(parts), audit

@@ -77,6 +77,11 @@ def fit(
     exposure: Tensor | None = None,
     regularizer: Callable[[Context], Tensor] | None = None,
     seed: int | None = None,
+    initialize: Callable[[], Context] = Context,
+    supervise: (
+        Callable[[Context, Tensor, Tensor, list[Tensor]], tuple[Tensor, Tensor, Tensor, Tensor]]
+        | None
+    ) = None,
 ) -> Context:
     if arm not in ARMS:
         raise ValueError("Unknown memory type")
@@ -84,7 +89,7 @@ def fit(
         seed = SEED + int(parent is not None)
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
-    model = Context()
+    model = initialize()
     if parent is not None:
         model.load_state_dict(parent.state_dict())
     if (joint is None) != (series is None):
@@ -119,7 +124,13 @@ def fit(
                 latent = joint.encoder(inputs(raw[:, :21])).unflatten(0, r.shape)
                 x = torch.cat([x[:, :, :110], latent], 2)
                 auxiliary = dynamics_loss(joint, teacher, raw, x.new_zeros(len(raw), 4, 25))
-            base, q, k = [m.unflatten(0, r.shape) for m in model(x.flatten(0, 1), r.flatten())]
+            if supervise is None:
+                outputs = model(x.flatten(0, 1), r.flatten())
+            else:
+                a, b, c, term = supervise(model, x.flatten(0, 1), r.flatten(), clips)
+                outputs = a, b, c
+                auxiliary = auxiliary + term
+            base, q, k = [m.unflatten(0, r.shape) for m in outputs]
             episodes = None
             if any(g.episodes is not None for g in groups):
                 episodes = torch.cat(

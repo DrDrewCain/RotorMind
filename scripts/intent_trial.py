@@ -153,6 +153,12 @@ def train(root: Path, out: Path) -> None:
 
 
 def inputs(root: Path, out: Path, *, reserved: Bank | None = None) -> dict[str, Bank]:
+    return inputs_with_history(root, out, reserved=reserved)[0]
+
+
+def inputs_with_history(
+    root: Path, out: Path, *, reserved: Bank | None = None
+) -> tuple[dict[str, Bank], list[Bank]]:
     folder = root / "external"
     roster = folder / "intent27/selection.json"
     if digest(roster) != json.loads(SPEC.read_bytes())["selection"]:
@@ -187,7 +193,7 @@ def inputs(root: Path, out: Path, *, reserved: Bank | None = None) -> dict[str, 
     banks = dict(euroc=test[0], development=dev[0], px4=test[1], transfer=held)
     for b in banks.values():
         check_history(b)
-    return {k: b._replace(command=torch.empty(0)) for k, b in banks.items()}
+    return {k: b._replace(command=torch.empty(0)) for k, b in banks.items()}, [*prior, held]
 
 
 def recovery(y: Tensor, estimates: dict[str, Tensor]) -> dict:
