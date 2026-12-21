@@ -36,6 +36,12 @@ class Router:
     weights: Tensor = field(default_factory=lambda: torch.tensor([0.55, 0.20, 0.1, 0.15]))
     pending: Tensor | None = None
     updates: int = 0
+    rate: float = 0.65
+    share: float = 0.02
+
+    def __post_init__(self) -> None:
+        if not 0 < self.rate <= 10 or not 0 <= self.share <= 1:
+            raise ValueError("Invalid adaptation parameters")
 
     def issue(self, candidates: Tensor) -> int:
         if self.pending is not None:
@@ -56,7 +62,9 @@ class Router:
         # Bounded Brier loss. Fixed share prevents permanent expert starvation.
         target = F.one_hot(torch.tensor(label), 7)
         cost = (self.pending - target).square().sum(1)
-        self.weights = 0.98 * (self.weights.log() - 0.65 * cost).softmax(0) + 0.02 / 4
+        self.weights = (1 - self.share) * (self.weights.log() - self.rate * cost).softmax(
+            0
+        ) + self.share / 4
         self.pending = None
         self.updates += 1
 

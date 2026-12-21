@@ -58,7 +58,7 @@ def disjoint(rows: list[dict]) -> dict[str, list[dict]]:
     return groups
 
 
-def decode(path: Path, expected: str) -> Tensor:
+def waveform(path: Path, expected: str) -> Tensor:
     import soundfile as sf
     from scipy.signal import resample_poly
 
@@ -69,8 +69,11 @@ def decode(path: Path, expected: str) -> Tensor:
         if audio.samplerate != 48000 or audio.channels != 1 or not 2000 <= len(audio) <= 96000:
             raise ValueError("Expected mono 48 kHz Opus")
         x = audio.read(dtype="float32")
-    wave = torch.from_numpy(np.ascontiguousarray(resample_poly(x, 1, 3)))
-    power = spectrum(wave)
+    return torch.from_numpy(np.ascontiguousarray(resample_poly(x, 1, 3)))
+
+
+def decode(path: Path, expected: str) -> Tensor:
+    power = spectrum(waveform(path, expected))
     return power[sample_frames(power)]
 
 
