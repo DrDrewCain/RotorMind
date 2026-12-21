@@ -279,13 +279,18 @@ def late_groups(series: Tensor, trace: list[dict]) -> dict:
     return result
 
 
-def passes(k: str, scores: dict, climbs: dict, vehicles: int) -> bool:
+def passes(
+    k: str, scores: dict, climbs: dict, vehicles: int, names: tuple[str, str, str] = ARMS
+) -> bool:
+    left, right, candidate = names
+    if len({"phase", *names}) != 4 or set(scores) != {"phase", *names}:
+        raise ValueError("Expected three distinct readers and the phase reference")
     return all(
-        forecast_gate(k, scores["aligned"], scores["phase"], scores[c], climbs["aligned"], vehicles)
-        for c in ("outcome", "shifted")
+        forecast_gate(k, scores[candidate], scores["phase"], scores[c], climbs[candidate], vehicles)
+        for c in (left, right)
     ) and all(
-        climbs["aligned"][m]["start"]["n"] > 0
-        and (k != "vertical" or scores["aligned"][m]["correct"] >= 51)
+        climbs[candidate][m]["start"]["n"] > 0
+        and (k != "vertical" or scores[candidate][m]["correct"] >= 51)
         for m in ("fixed", "adaptive")
     )
 
@@ -298,6 +303,9 @@ def replay(
     encoder: Dynamics,
     arms: dict[str, Harmonic],
     previous: dict,
+    *,
+    names: tuple[str, str, str] = ARMS,
+    supplement: Callable[[Tensor, list[str], int], Tensor] | None = None,
 ) -> dict:
     extra = {}
     for key, b in banks.items():
@@ -312,6 +320,9 @@ def replay(
             check = clock_features(prefix.series[span, :, :3], b.flights[span], 20)
             torch.testing.assert_close(check[-1], wave[j], rtol=1e-6, atol=1e-6)
         extra[key] = torch.cat([x[:, 174:], wave.flatten(1)], 1)
+        if supplement is not None:
+            history = supplement(prefix.series[:, :, :3], b.flights, 20)
+            extra[key] = torch.cat([extra[key], history.flatten(1)], 1)
     state = compare_streams(
         out, {k: (encoder, m) for k, m in arms.items()}, banks, True, extra=extra
     )
@@ -343,7 +354,7 @@ def replay(
             ref = trace
             climbs[key][name] = climb_breakdown(trace)
             timing[key][name] = late_groups(banks[key].series, trace)
-        checks[key] = passes(key, group, climbs[key], counts[key])
+        checks[key] = passes(key, group, climbs[key], counts[key], names)
     return dict(
         checks=checks,
         vehicles=counts,
