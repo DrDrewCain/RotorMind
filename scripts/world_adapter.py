@@ -117,7 +117,9 @@ class Semantic(nn.Module):
         # The train set defines the centre and charging prototype. No test feature fits these.
         text = inputs.language(0)
         self.register_buffer("centre", text["text"].mean(0))
-        self.charge = nn.Parameter(F.normalize(text["text"][text["intent"] == 0].mean(0) - self.centre, dim=0))
+        self.charge = nn.Parameter(
+            F.normalize(text["text"][text["intent"] == 0].mean(0) - self.centre, dim=0)
+        )
         down = nn.Linear(896, 32, bias=False)
         up = nn.Linear(32, 896, bias=False)
         nn.init.zeros_(up.weight)
@@ -291,6 +293,23 @@ def feedback(out: dict[str, Tensor], b: Batch) -> tuple[Counts, dict[str, Tensor
     return counts, losses
 
 
+class DriftLimit:
+    """Project a trainable group onto an L2 ball around its initial weights."""
+
+    def __init__(self, params: list[nn.Parameter], radius: float):
+        if not params or not np.isfinite(radius) or radius <= 0:
+            raise ValueError("Invalid drift limit")
+        self.radius = radius
+        self.pairs = [(p, p.detach().clone()) for p in params]
+
+    @torch.no_grad()
+    def project(self) -> None:
+        distance = sum(float((p - a).square().sum()) for p, a in self.pairs) ** 0.5
+        if distance > self.radius:
+            for p, a in self.pairs:
+                p.copy_(a + (p - a) * (self.radius / distance))
+
+
 class Online:
     def __init__(self, model: WorldAdapter, spatial: Spatial | None = None):
         # Keep dropout and batch statistics fixed during online inference AND learning.
@@ -298,9 +317,14 @@ class Online:
         self.original = deepcopy(model).eval().requires_grad_(False)
         model.camera.spatial = spatial
         self.model = model.eval()
-        self.camera_anchor = [p.detach().clone() for p in model.camera.parameters()] if spatial else []
+        self.limits: list[DriftLimit] = []
+        if spatial:
+            self.limit_drift(list(model.camera.parameters()), 0.025)
         self.revision = 0
         self.reset_optimizer()
+
+    def limit_drift(self, params: list[nn.Parameter], radius: float) -> None:
+        self.limits.append(DriftLimit(params, radius))
 
     def reset_optimizer(self) -> None:
         model = self.model.eval()
@@ -332,15 +356,17 @@ class Online:
         self.digest = fingerprint(model)
 
     @torch.no_grad()
-    def compare(self, b: Batch) -> tuple[Counts, Counts]:
+    def compare(self, b: Batch, *, audio_prior: Tensor | None = None) -> tuple[Counts, Counts]:
         candidate = self.core.prepare(b, False) if self.core else b
-        return feedback(self.model(candidate), b)[0], feedback(self.original(b), b)[0]
+        out = self.model(candidate, audio_prior=audio_prior)
+        return feedback(out, b)[0], feedback(self.original(b), b)[0]
 
-    def update(self, b: Batch) -> dict:
+    def update(self, b: Batch, *, audio_prior: Tensor | None = None) -> dict:
         with torch.no_grad():
             frozen, _ = feedback(self.original(b), b)
         candidate = self.core.prepare(b, True) if self.core else b
-        current, losses = feedback(self.model(candidate, supervise_audio=True), b)
+        out = self.model(candidate, audio_prior=audio_prior, supervise_audio=True)
+        current, losses = feedback(out, b)
         loss = torch.stack(list(losses.values())).sum()
         if not loss.isfinite():
             raise ValueError("Invalid feedback")
@@ -355,13 +381,8 @@ class Online:
         self.optim.step()
         changes: dict[str, float] = {}
         with torch.no_grad():
-            # Limit drift from the accepted spatial trial between development runs.
-            if self.camera_anchor:
-                pairs = list(zip(self.model.camera.parameters(), self.camera_anchor, strict=True))
-                distance = sum(float((p - a).square().sum()) for p, a in pairs) ** 0.5
-                if distance > 0.025:
-                    for p, a in pairs:
-                        p.copy_(a + (p - a) * (0.025 / distance))
+            for limit in self.limits:
+                limit.project()
             for name, p in params.items():
                 prefix = name.split(".")
                 key = prefix[1] if prefix[0] == "semantic" else prefix[0]

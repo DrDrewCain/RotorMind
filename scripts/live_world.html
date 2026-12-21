@@ -55,6 +55,7 @@ h1{font-size:18px}
 .stamp span:nth-child(even){text-align:right}
 .stamp span:nth-child(odd){color:var(--dim)}
 #digest{color:var(--mint)}
+#recipe{font-size:12px;margin:8px 0 0}#recipe:empty{display:none}.gate{min-width:0}.gatebody>div{min-width:0}#why{overflow-wrap:anywhere}
 .strip{padding:13px 20px;gap:12px;border-bottom:1px solid var(--line)}
 .sub{gap:9px;color:var(--dim);font-size:12px}
 .tab{font-size:12px;padding:6px 10px}
@@ -126,7 +127,11 @@ footer span{display:block}
 <section class="gate">
 <div class="flex"><h2>End-to-end readiness</h2><span id="ready"></span></div>
 <div class="gatebody"><div id="ring"></div><div><b id="headline"></b><p id="why"></p></div></div>
-<div class="stamp"><span>Adapter step</span><span id="step"></span><span>Adapter hash</span><span id="digest"></span></div>
+<div class="stamp">
+<span>Training step</span><span id="step"></span>
+<span>Live adapter</span><span id="digest"></span>
+<span>Validated at <span id="validatedStep"></span></span><span id="validatedHash"></span>
+</div><p id="recipe"></p>
 </section>
 </div>
 <section>
@@ -252,15 +257,15 @@ function draw(){
  const active=s.phase==="Learning"&&!stale;
  set("status",s.error?"Failed · "+s.error:s.phase==="Learning"?(stale?"Stale feed":"Live training"):s.phase);
  $("status").classList.toggle("warn",!active);
- if(!s.gate){set("wait",$("status").textContent+"…");return}
+ if(!s.gate){$("board").hidden=true;$("wait").hidden=false;set("wait",$("status").textContent+"…");return}
  $("board").hidden=false;$("wait").hidden=true;
  scope(s.capacity);
  const core=s.coreUpdate;
  $("coreLive").hidden=!core?.step;
  if(core?.step){
   set("coreSource","Core step "+fmt(core.step)+" · "+core.source);
-  set("routed",fmt(core.experts)+" experts updated · "+fmt(core.seen)+" reached so far");
-  set("weightCount",fmt(core.changed)+" core weights changed this step");
+  set("routed",fmt(core.experts)+(core.experts===1?" expert":" experts")+" updated · "+fmt(core.seen)+" reached so far");
+  set("weightCount",fmt(core.changed)+(core.changed===1?" core weight":" core weights")+" changed this step");
   set("coreDigest","Verified at "+core.verifiedStep+" · "+core.initial.slice(0,7)+" → "+core.verified.slice(0,7));
   $("coreDigest").title=core.initial+" → "+core.verified;
  }
@@ -269,8 +274,14 @@ function draw(){
  const g=s.gate,ready=g.ready&&active&&s.at-s.motionAt<15;
  $("ring").innerHTML=ring(g.passed,g.required);
  set("ready",ready?"Eligible":"On hold");$("ready").className=ready?"high":"low";
- set("headline",ready?"Ready for testing":g.blocked.length?g.blocked.length+" checks remaining":"Waiting for live data");
- set("why","Every signal and guardrail must reach 90% before the full test.");
+ set("headline",ready?"Ready for testing":g.blocked.length?g.blocked.length+(g.blocked.length===1?" check remaining":" checks remaining"):"Waiting for live data");
+ const failures=g.blocked.map(k=>names[k][0]+" "+(k==="simulation"&&(!s.motionAt||s.at-s.motionAt>15)?"stale":pct(row(k).a)));
+ set("why",failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
+ const checkedHash=s.checkedDigest??s.checks.at(-1)?.digest;
+ set("validatedStep",fmt(s.checked));
+ set("validatedHash",checkedHash?.slice(0,14)??"—");$("validatedHash").title=checkedHash??"";
+ set("recipe",s.acousticPrior?"From core step "+fmt(s.parent.coreStep)+" · Local Whisper features · Panorama plane matching":"");
+ $("recipe").title=s.acousticPrior?fmt(s.acousticPrior.frozenParameters)+" frozen feature parameters · Projection "+s.acousticPrior.projection:"";
  set("step",fmt(s.step));set("digest",s.digest.slice(0,14));$("digest").title=s.digest;
  const keys=guards?s.guards:[...s.domains,"recorded","simulation"];
  set("tableTitle",guards?"Validation guardrails":"Training domains");
@@ -309,7 +320,7 @@ async function update(){
   if(!response.ok)throw Error("Offline");
   state=await response.json();draw();
  }catch(error){
-  set("status","Disconnected");$("status").classList.add("warn");set("ready","On hold");$("ready").className="low";
+  set("status","Disconnected");$("status").classList.add("warn");set("ready","On hold");$("ready").className="low";set("headline","Last saved scores");
  }
  setTimeout(update,1000);
 }
