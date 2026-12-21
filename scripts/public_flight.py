@@ -113,22 +113,25 @@ def extract(
     )
 
 
-def tracks(a: dict, q: dict, land: dict, status: dict) -> list[tuple[np.ndarray, Tensor]]:
+def tracks(
+    a: dict, q: dict, land: dict, status: dict, *, include_ground: bool = False
+) -> list[tuple[np.ndarray, Tensor]]:
     check_status(status)
     if not intact_attitude(q):
         raise ValueError("Invalid orientation")
     t, att, flags, states = map(stamps, (a, q, land, status))
     flag = flags.searchsorted(t, side="right") - 1
     state = states.searchsorted(t, side="right") - 1
-    ready = (flag >= 0) & (t - flags[flag] <= 1_100_000) & (land["landed"][flag] == 0)
+    invalid = ~np.isin(land["landed"], (0, 1)) if include_ground else land["landed"] != 0
+    ready = (flag >= 0) & (t - flags[flag] <= 1_100_000) & ~invalid[flag]
     ready &= (state >= 0) & (status["arming_state"][state] == 2)
     velocity = columns(a, ["vy", "vz", "vx"]) * np.array([1, -1, -1], dtype=np.float32)
     ready &= (a["v_xy_valid"] == 1) & (a["v_z_valid"] == 1) & np.isfinite(velocity).all(1)
-    # Even a brief touchdown or disarm between position publications breaks history.
+    # Disarming breaks both clocks. Touchdown breaks the original airborne clock.
     ids = np.flatnonzero(ready)
     breaks = (np.diff(ids) != 1) | (np.diff(t[ids]) > 120000)
     for counter in (
-        np.cumsum(land["landed"] != 0)[flag],
+        np.cumsum(invalid)[flag],
         np.cumsum(status["arming_state"] != 2)[state],
         a["vxy_reset_counter"],
         a["vz_reset_counter"],
@@ -174,7 +177,10 @@ def selection(
     followup: Path | None = None,
     next_sample: Path | None = None,
     later: tuple[Path, ...] = (),
+    training_tail: Path | None = None,
 ) -> list[dict]:
+    if training_tail is not None and not later:
+        raise ValueError("Check all reserved aircraft before extending training")
     if later and next_sample is None:
         raise ValueError("Missing first transfer cohort")
     if next_sample is not None and followup is None:
@@ -292,19 +298,32 @@ def selection(
                 or final != json.loads(sheet.read_bytes())
             ):
                 raise ValueError("Unexpected transfer selection")
+        if training_tail is not None:
+            g = "takeoff_landing"
+            n = len(buckets[g])
+            tail = [
+                dict(**buckets[g][i], group=g, slot=i, partition="train") for i in range(n - 24, n)
+            ]
+            all_rows.extend(tail)
+            if (
+                len({p["vehicle"] for p in all_rows}) != len(all_rows)
+                or len({p["log_id"] for p in all_rows}) != len(all_rows)
+                or tail != json.loads(training_tail.read_bytes())
+            ):
+                raise ValueError("Training aircraft overlap or roster changed")
         return final
     if additional is not None:
         raise ValueError("Check prior reservations before adding aircraft")
     return plan
 
 
-def read_tracks(path: Path) -> list[tuple[np.ndarray, Tensor]]:
+def read_tracks(path: Path, *, include_ground: bool = False) -> list[tuple[np.ndarray, Tensor]]:
     with np.load(path, allow_pickle=False) as f:
         a, q, land, s = [
             {name: f[f"{i}_{name}"] for name in names.split()}
             for i, names in enumerate(TOPICS.values())
         ]
-    return tracks(a, q, land, s)
+    return tracks(a, q, land, s, include_ground=include_ground)
 
 
 def read_windows(path: Path) -> list[Tensor]:
@@ -319,7 +338,11 @@ def cohort(
     *,
     followup: bool = False,
     next_sample: bool = False,
+    training_extension: bool = False,
+    include_ground: bool = False,
 ) -> tuple[Bank, dict]:
+    if training_extension and split != "train":
+        raise ValueError("Extension is for training only")
     if next_sample and followup:
         raise ValueError("Choose a single transfer cohort")
     if (followup or next_sample) and split != "transfer":
@@ -358,14 +381,27 @@ def cohort(
         ):
             raise ValueError("Unverified log")
         try:
-            tracks = read_windows(path)
+            tracks = (
+                [
+                    track_windows(ts, samples)[1]
+                    for ts, samples in read_tracks(path, include_ground=True)
+                ]
+                if include_ground
+                else read_windows(path)
+            )
         except ValueError as exc:
             if str(exc) not in ("Invalid publication times", "Invalid orientation"):
                 raise
             meta.update(excluded=str(exc))
             continue
         if not tracks:
-            meta.update(excluded="No contiguous airborne windows")
+            meta.update(
+                excluded=(
+                    "No contiguous armed windows"
+                    if include_ground
+                    else "No contiguous airborne windows"
+                )
+            )
             continue
         rows = {f"{key}/{i}": (s, s.new_empty(len(s), 0)) for i, s in enumerate(tracks)}
         b = pack(rows)
@@ -377,7 +413,11 @@ def cohort(
         meta.update(
             n=len(b.flights), segments=len(rows), sha=entry["sha"], payload=entry["payload"]
         )
-    expected = 24 if next_sample else 40 if followup else (56 if split == "train" else 36)
+    expected = (
+        24
+        if (next_sample or training_extension)
+        else 40 if followup else (56 if split == "train" else 36)
+    )
     if len(audit) != expected or not parts:
         raise ValueError("Incomplete selection")
     return pack(parts), audit

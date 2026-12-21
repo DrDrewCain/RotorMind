@@ -138,3 +138,44 @@ test("a resumed tab cannot replace a newer run with archived scores", async t =>
     assert.equal(await page.innerText("#status"),"Live training");
   }
 });
+
+test("preparing the next run invalidates the old gate even before step zero", async t => {
+  const browser = await chromium.launch({channel:"chrome",headless:true});
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const started = Date.now()/1000 - 60;
+  const old = snapshot("live",started - 3600);
+  old.digest = "72494bcd9854ed".padEnd(64,"0");
+  old.gate = {ready:false,passed:14,required:18,blocked:["action"]};
+  let report = old;
+  await page.route("**/*", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/") return route.fulfill({path:join(__dirname,"../../scripts/live_world.html")});
+    if (path === "/state.json") return route.fulfill({json:report});
+    return route.abort();
+  });
+  const wake = async next => {
+    report = next;
+    const polled = page.waitForResponse("**/state.json");
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true})));
+    await polled;
+    await page.waitForFunction(() => pending === null);
+  };
+  await page.goto("http://127.0.0.1/");
+  await page.waitForSelector("#stamp:visible");
+  assert.equal(await page.innerText("#step"),"7,692");
+  await wake({started,phase:"Preparing inputs"});
+  assert.equal(await page.isVisible("#board"),false);
+  await wake(old);
+  assert.equal(await page.isVisible("#ring"),false);
+  assert.equal(await page.isVisible("#stamp"),false);
+  const next = snapshot("replay",started);
+  next.step=12;
+  next.checked=12;
+  next.checks[0].step=12;
+  await wake(next);
+  assert.equal(await page.innerText("#step"),"12");
+  assert.equal(await page.innerText("#headline"),"1 check remaining");
+  assert.match(await page.innerText("#transition"),/New run.*7,692/);
+  assert.equal(await page.innerText("#digest"),next.digest.slice(0,14));
+});

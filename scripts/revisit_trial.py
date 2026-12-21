@@ -72,9 +72,9 @@ def fit(
     return arms, lock
 
 
-def transfer(
+def field_history(
     root: Path, out: Path, known: list[Bank], cfg: dict, previous: dict, study39: dict
-) -> Bank:
+) -> list[Bank]:
     ext = root / "external"
     path = ext / "revisit40"
     if (
@@ -110,7 +110,13 @@ def transfer(
     sample, ledger = cohort(path, plan, "transfer", known + prior + [history], next_sample=True)
     check_history(sample)
     save(out, "revisit40", ledger)
-    return sample
+    return prior + [history, sample]
+
+
+def transfer(
+    root: Path, out: Path, known: list[Bank], cfg: dict, previous: dict, study39: dict
+) -> Bank:
+    return field_history(root, out, known, cfg, previous, study39)[-1]
 
 
 def load_readers(out: Path, encoder: Dynamics, phase: Harmonic) -> tuple[dict[str, Harmonic], dict]:

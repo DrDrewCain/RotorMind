@@ -367,8 +367,11 @@ $("fixed").onclick=()=>{fixed=true;detail()};
 $("toggle").onclick=()=>{guards=!guards;focusKey=guards?"recall_crate":"action";draw()};
 window.addEventListener("resize",()=>{if(state?.gate)detail()});
 function regressed(next){
- if(!state?.gate||!next.gate)return false;
+ // A new run supersedes every older checkpoint as soon as it starts preparing.
+ if(!Number.isFinite(next.started))return true;
+ if(!state)return false;
  if(next.started!==state.started)return next.started<state.started;
+ if(!state.gate||!next.gate)return false;
  return next.step<state.step||next.checked<state.checked||next.at<state.at;
 }
 async function update(){
@@ -385,10 +388,11 @@ async function update(){
   outdated=regressed(next);
   if(outdated){
    connected=false;
-   draw();
+   if(state)draw();
+   else set("wait","Waiting for a dated trainer snapshot…");
    return;
   }
-  if(state?.gate&&next.gate&&next.started!==state.started){
+  if(state?.gate&&next.started!==state.started){
    changedRun=true;
    set("transition","New run · Previous run last seen at step "+fmt(state.step)+".");
   }

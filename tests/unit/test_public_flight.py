@@ -224,3 +224,21 @@ def test_climb_start_is_measured_from_observed_direction() -> None:
     assert s["fixed"]["start"] == dict(correct=1, n=1, falseAlarms=1)
     assert s["adaptive"]["ongoing"] == dict(correct=1, n=1, falseAlarms=1)
     assert s["fixed"]["ongoing"] == s["adaptive"]["ongoing"]
+
+
+def test_armed_diagnostic_preserves_liftoff_but_never_stitches_disarmed_samples():
+    from scripts.public_flight import tracks
+
+    a, q, land, status = measured(101)
+    land["landed"][:55] = 1
+    normal = tracks(a, q, land, status)
+    full = tracks(a, q, land, status, include_ground=True)
+    assert len(normal) == len(full) == 1
+    assert normal[0][0][0] == 55 * 50000
+    assert full[0][0][0] == 0
+    assert torch.equal(normal[0][1], full[0][1][55:])
+    status["arming_state"][50] = 1
+    parts = tracks(a, q, land, status, include_ground=True)
+    assert [len(t) for t, _ in parts] == [50, 50]
+    land["landed"][35] = 3
+    assert len(tracks(a, q, land, status, include_ground=True)) == 1
