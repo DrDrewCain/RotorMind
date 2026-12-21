@@ -1,0 +1,61 @@
+// Run with node --test tests/integration/live_world.cjs. All requests are intercepted.
+const {test} = require("node:test");
+const {chromium} = require("playwright");
+const assert = require("node:assert/strict");
+const {join} = require("node:path");
+
+function snapshot(mode, started) {
+  const now = Date.now()/1000;
+  const step = mode === "restarted" ? 12 : 7692;
+  const counts = {action:[91,100], recall_crate:[94,100], recorded:[95,100], simulation:[96,100]};
+  return {
+    started, step, checked:step, digest:"a".repeat(64),
+    phase:"Learning", at:now-(mode === "stale" ? 80 : 0),
+    motionAt:now-(mode === "oldMotion" ? 80 : 0),
+    gate:{ready:true,passed:18,blocked:[],required:18},
+    domains:["action"], guards:["recall_crate"], history:[],
+    motion:{}, window:counts, baseline:counts, control:counts, validation:counts,
+    checks:[{step, score:counts, digest:"a".repeat(64)}],
+    totals:counts, size:1, updates:{}, deltas:{}, excluded:0, excludedValidation:0
+  };
+}
+
+test("redrawing offline scores cannot restore eligibility", async t => {
+  const browser = await chromium.launch({channel:"chrome",headless:true});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:390,height:920}});
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const now = Date.now()/1000;
+  let mode = "live";
+  await page.route("**/*", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/") return route.fulfill({path:join(__dirname,"../../scripts/live_world.html")});
+    if (path !== "/state.json" || mode === "down") return route.abort();
+    return route.fulfill({json:snapshot(mode, now-(mode === "restarted" ? 60 : 3600))});
+  });
+  const waitFor = (selector, value) => page.waitForFunction(
+    ([id,text]) => document.querySelector(id).textContent === text,
+    [selector,value], {timeout:5000}
+  );
+  await page.goto("http://127.0.0.1/");
+  await waitFor("#ready","Eligible");
+  const first = await page.innerText("#runStarted");
+  mode = "down";
+  await waitFor("#status","Disconnected");
+  await page.click("#toggle");
+  assert.equal(await page.innerText("#ready"),"On hold");
+  assert.equal(await page.innerText("#status"),"Disconnected");
+  mode = "stale";
+  await waitFor("#status","Stale feed");
+  assert.equal(await page.innerText("#ready"),"On hold");
+  mode = "oldMotion";
+  await waitFor("#status","Live training");
+  assert.equal(await page.innerText("#ready"),"On hold");
+  mode = "restarted";
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true})));
+  await waitFor("#step","12");
+  assert.notEqual(await page.innerText("#runStarted"),first);
+  assert.equal(await page.innerText("#ready"),"Eligible");
+  assert.deepEqual(errors,[]);
+});

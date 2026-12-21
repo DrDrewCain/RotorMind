@@ -52,7 +52,7 @@ h1{font-size:18px}
 .gate p,#description,footer,.summary{line-height:1.5;color:var(--dim);font-size:13px}
 .gate b{display:block;font-size:14px;margin-bottom:5px;font-weight:560}
 .stamp{font:12px var(--num);color:#c8d6e4;border-top:1px solid var(--line);padding-top:13px;display:grid;grid-template-columns:auto auto;gap:7px}
-.stamp span:nth-child(even){text-align:right}
+.stamp > :nth-child(even){text-align:right}
 .stamp span:nth-child(odd){color:var(--dim)}
 #digest{color:var(--mint)}
 #replayNote{font-size:12px;line-height:1.55;text-align:left;color:#86ddcf;margin:5px 0 0;padding:2px 0;max-width:100%}
@@ -87,7 +87,7 @@ footer{gap:14px;margin-top:12px;font-size:12px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:1050px){.cards{grid-template-columns:minmax(0,1fr) 310px}.grid{grid-template-columns:1.7fr 1fr repeat(4,1fr) .8fr}.grid>*:last-child{display:none}.meta small{display:none}.tools{gap:12px}.brand span{font-size:13px}}
 @media(max-width:860px){.cards{grid-template-columns:1fr;gap:12px;margin-bottom:12px}.gate{display:grid;grid-template-columns:1.5fr 1fr;gap:8px 23px;align-items:center;padding:16px}.gate .flex{grid-column:1/-1}.gatebody{margin:0}#ring{height:72px;width:72px}.stamp{border:none;padding:0}.grid{grid-template-columns:1.8fr repeat(4,1fr) .75fr;gap:6px;padding:0 12px}.grid>*:nth-child(2){display:none}.brand span,#uptime,.sub span{display:none}.strip{padding:12px}.domain{font-size:13px;gap:6px}footer{display:block}}
-@media(max-width:610px){header{min-height:62px}.brand{font-size:16px;gap:6px}.brand svg{width:27px}.link{font-size:11px;padding:7px}.tools{gap:10px}.label{font-size:12px}.spot{padding:12px}.modes button{font-size:11px;padding:6px}.meta{font-size:11px;gap:9px}#big{font-size:27px}#diff{font-size:12px}#denom{font-size:10px}.gate{grid-template-columns:1fr}.stamp{display:flex;gap:5px;flex-wrap:wrap;font-size:11px}.stamp span:nth-child(2){margin-right:auto}.grid{grid-template-columns:1.85fr repeat(3,1fr);gap:4px;padding:0 8px;font-size:11px}.grid>*:nth-child(6),.grid>*:nth-child(7){display:none}.domain{font-size:12px;gap:4px}.domain svg{width:15px}.gatebody{gap:14px}.data{height:39px}h1,h2{font-size:15px}.metric{gap:7px}.summary{font-size:11px}#description{padding:12px}.grid>span:first-child{overflow-wrap:anywhere}}
+@media(max-width:610px){header{min-height:62px}.brand{font-size:16px;gap:6px}.brand svg{width:27px}.link{font-size:11px;padding:7px}.tools{gap:10px}.label{font-size:12px}.spot{padding:12px}.modes button{font-size:11px;padding:6px}.meta{font-size:11px;gap:9px}#big{font-size:27px}#diff{font-size:12px}#denom{font-size:10px}.gate{grid-template-columns:1fr}.stamp{gap:5px;font-size:11px;border-top:1px solid var(--line);padding-top:10px}.grid{grid-template-columns:1.85fr repeat(3,1fr);gap:4px;padding:0 8px;font-size:11px}.grid>*:nth-child(6),.grid>*:nth-child(7){display:none}.domain{font-size:12px;gap:4px}.domain svg{width:15px}.gatebody{gap:14px}.data{height:39px}h1,h2{font-size:15px}.metric{gap:7px}.summary{font-size:11px}#description{padding:12px}.grid>span:first-child{overflow-wrap:anywhere}}
 #coreLive{border-top:1px solid var(--line);display:flex;gap:7px 20px;align-items:center;justify-content:space-between;padding:10px 0;flex-wrap:wrap;font-size:12px;color:#b4c8dc}
 #coreLive strong{color:var(--mint);font-weight:550}
 #coreLive code{font-family:var(--num);color:#dce6fa;font-size:11px}
@@ -130,6 +130,7 @@ footer span{display:block}
 <div class="flex"><h2>End-to-end readiness</h2><span id="ready"></span></div>
 <div class="gatebody"><div id="ring"></div><div><b id="headline"></b><p id="why"></p><button hidden type="button" id="replayNote" aria-label="Inspect the recorded flight replay"></button></div></div>
 <div class="stamp">
+<span>Run started</span><time id="runStarted"></time>
 <span>Training step</span><span id="step"></span>
 <span>Live adapter</span><span id="digest"></span>
 <span>Validated at <span id="validatedStep"></span></span><span id="validatedHash"></span>
@@ -179,6 +180,7 @@ const fmt=n=>n==null?"—":n.toLocaleString("en-US"), rate=c=>c?.[1]?c[0]/c[1]:n
 const pct=v=>v==null?"—":(100*v).toFixed(2)+"%";
 const diff=(a,b)=>a==null||b==null?"—":(a>b?"+":"")+(100*(a-b)).toFixed(2)+" pp";
 const tone=(a,b=.9)=>a==null?"":a>=b?"high":"low";
+let connected=false,polling=false,timer;
 let state,focusKey="action",fixed=false,guards=false;
 function graph(values,base,mini){
  const w=mini?150:Math.max(220,$("plot").clientWidth),h=mini?27:108,l=mini?2:39,r=w-7,t=mini?4:9,b=h-t;
@@ -256,8 +258,8 @@ function scope(c){
 }
 function draw(){
  const s=state,stale=!s.at||Date.now()/1000-s.at>15;
- const active=s.phase==="Learning"&&!stale;
- set("status",s.error?"Failed · "+s.error:s.phase==="Learning"?(stale?"Stale feed":"Live training"):s.phase);
+ const active=connected&&s.phase==="Learning"&&!stale;
+ set("status",!connected?"Disconnected":s.error?"Failed · "+s.error:s.phase==="Learning"?(stale?"Stale feed":"Live training"):s.phase);
  $("status").classList.toggle("warn",!active);
  if(!s.gate){$("board").hidden=true;$("wait").hidden=false;set("wait",$("status").textContent+"…");return}
  $("board").hidden=false;$("wait").hidden=true;
@@ -271,13 +273,18 @@ function draw(){
   set("coreDigest","Verified at "+core.verifiedStep+" · "+core.initial.slice(0,7)+" → "+core.verified.slice(0,7));
   $("coreDigest").title=core.initial+" → "+core.verified;
  }
+ const start=new Date(s.started*1000);
+ $("runStarted").dateTime=start.toISOString();
+ $("runStarted").title=start.toLocaleString();
+ set("runStarted",start.toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}));
  const age=Math.max(0,Math.floor(s.at-s.started));
  set("uptime",[Math.floor(age/3600),Math.floor(age/60)%60,age%60].map(n=>String(n).padStart(2,"0")).join(":"));
- const g=s.gate,ready=g.ready&&active&&s.at-s.motionAt<15;
+ const motionFresh=Boolean(s.motionAt)&&Date.now()/1000-s.motionAt<15;
+ const g=s.gate,ready=g.ready&&active&&motionFresh;
  $("ring").innerHTML=ring(g.passed,g.required);
  set("ready",ready?"Eligible":"On hold");$("ready").className=ready?"high":"low";
- set("headline",ready?"Ready for testing":g.blocked.length?g.blocked.length+(g.blocked.length===1?" check remaining":" checks remaining"):"Waiting for live data");
- const failures=g.blocked.map(k=>names[k][0]+" "+(k==="simulation"&&(!s.motionAt||s.at-s.motionAt>15)?"stale":pct(row(k).a)));
+ set("headline",!active?"Last saved scores":ready?"Ready for testing":g.blocked.length?g.blocked.length+(g.blocked.length===1?" check remaining":" checks remaining"):"Waiting for live data");
+ const failures=g.blocked.map(k=>names[k][0]+" "+(k==="simulation"&&!motionFresh?"stale":pct(row(k).a)));
  set("why",failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
  const [hits,total]=s.motion?.recorded?.score??[0,0];
  const target=Math.ceil(total*s.goal);
@@ -314,7 +321,7 @@ function draw(){
   cells[6].textContent=fmt(motion?.updates??s.updates[k]);
   const delta=motion?.delta??s.deltas[k];cells[7].textContent=delta==null?"—":delta.toExponential(2);
  }
- set("info",fmt(s.excluded)+" training orders excluded · "+fmt(s.excludedValidation)+" validation orders excluded · Flight rows score a separate motion predictor before each update"+(!s.motionAt||s.at-s.motionAt>15?" · Motion feed stale":""));
+ set("info",fmt(s.excluded)+" training orders excluded · "+fmt(s.excludedValidation)+" validation orders excluded · Flight rows score a separate motion predictor before each update"+(!motionFresh?" · Motion feed stale":""));
  detail();
 }
 $("replayNote").onclick=()=>{
@@ -326,15 +333,29 @@ $("fixed").onclick=()=>{fixed=true;detail()};
 $("toggle").onclick=()=>{guards=!guards;focusKey=guards?"recall_crate":"action";draw()};
 window.addEventListener("resize",()=>{if(state?.gate)detail()});
 async function update(){
+ if(polling)return;
+ clearTimeout(timer);
+ polling=true;
  try{
   const response=await fetch("/state.json",{cache:"no-store",signal:AbortSignal.timeout(4500)});
   if(!response.ok)throw Error("Offline");
-  state=await response.json();draw();
+  state=await response.json();connected=true;draw();
  }catch(error){
+  connected=false;
   set("status","Disconnected");$("status").classList.add("warn");set("ready","On hold");$("ready").className="low";set("headline","Last saved scores");
+  if(!state?.gate)set("wait","Trainer unavailable. Retrying…");
+ }finally{
+  polling=false;
+  timer=setTimeout(update,1000);
  }
- setTimeout(update,1000);
 }
+function reconnect(){
+ if(document.hidden)return;
+ if(state?.gate)draw();
+ update();
+}
+document.addEventListener("visibilitychange",reconnect);
+window.addEventListener("pageshow",event=>{if(event.persisted)reconnect()});
 update();
 </script>
 </html>
