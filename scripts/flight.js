@@ -2403,7 +2403,12 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const due=energy.due(poses,dt,i=>errands.has(i),dropNeed),{back,checked}=due,[leave,moves]=[due.leave,due.moves].map(entries=>entries.filter(({index})=>!flightless(index)));
     if(checked)turnRoutes();
     for(const {index} of [...due.leave,...due.moves])if(flightless(index))energy.release(index);
-    for(const {index,bay,charger} of [...leave,...moves]){pins.set(index,bay);chargerOf.set(index,charger);}
+    for(const {index,bay,charger} of [...leave,...moves]){
+      const down=grounded.get(index);
+      if(down&&!down.landed)down.bay=bay;
+      else pins.set(index,bay);
+      chargerOf.set(index,charger);
+    }
     for(const index of back){pins.delete(index);asked.delete(index);}
     const backToWork=back.filter(index=>errands.has(index));
     for(const index of backToWork)setOff(index);
