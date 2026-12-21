@@ -10,6 +10,11 @@ export const EYE=Object.freeze({width:160,height:96});
 export const LIFE_HIDDEN_M=112;
 const blank=new Uint8Array(EYE.width*EYE.height*4);
 
+/** @param {unknown} value @returns {unknown} */
+const copied=value=>value===null||value===undefined?null:structuredClone(value);
+/** @param {unknown} weather @returns {unknown} */
+const airOf=weather=>typeof weather==="object"&&weather!==null&&"air" in weather?weather.air??null:null;
+
 /** @param {unknown} site */
 export function prepareSite(site){
   return placeDeliveryPoints(placeChargers(site));
@@ -49,19 +54,22 @@ export function countingTimer(looks,asked=looks){
  * @typedef {{seed:number,start?:number[],kind?:string,label?:string,population?:number|null,city?:{slug?:string,area?:number,scale?:number}}} Site
  * @typedef {{record:(event:unknown)=>void,enrol:(vehicle:{id:string,kind:string})=>{accepted:boolean,reason?:string}}} Ledger
  * @typedef {{T:object,site:Site,assets:Map<string,unknown>,parent:object,host:{clientWidth:number,clientHeight:number},camera:object,view?:object,
- *   drones?:number,charge?:{drones:number[]|null}|null,start:number,weather?:unknown,air?:()=>unknown,bodies?:(()=>unknown[])|null,looks?:number,asked?:number,
+ *   drones?:number,charge?:{drones:number[]|null}|null,start:number,weather?:unknown,bodies?:(()=>unknown[])|null,looks?:number,asked?:number,
  *   record?:(event:unknown)=>void,report?:(status:unknown)=>void,ledger?:Ledger|null,eyes?:(()=>Frame|null)|null,hidden?:()=>boolean,yaw?:number}} WorldOptions
  */
 
 /** @param {WorldOptions} options */
-export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,charge=null,start,weather=null,air=()=>null,bodies=null,looks=PLANNER.looks,asked=PLANNER.asked,
+export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,charge=null,start,weather=null,bodies=null,looks=PLANNER.looks,asked=PLANNER.asked,
   record=()=>{},report=()=>{},ledger=null,eyes=null,hidden=()=>false,yaw=site.start?.[2]??0}){
   if(!Number.isFinite(start))throw Error("a world needs its starting time");
+  let weatherNow=copied(weather);
+  /** @type {{value:unknown}|null} */
+  let offered=null;
   const planner=countingTimer(looks,asked);
   let askedAt=-1,askedHeard=false;
   function urge(){planner.press(true);askedAt=count;askedHeard=false;}
   const core=droneCore({site,random:LW.rng(LW.hash(site.seed,"parcels")),count:drones,yaw,record,report,levels:charge?.drones??undefined,ledger,
-    air,bodies,timer:planner.timer,sliceMs:planner.sliceMs,urge});
+    air:()=>airOf(weatherNow),bodies,timer:planner.timer,sliceMs:planner.sliceMs,urge});
   /** @type {{poses:{x:number,z:number}[]}|null} */
   let machinesOnGround=null;
   const hiddenFrom=site.city?LIFE_HIDDEN_M*(site.city.scale??1):0;
@@ -76,12 +84,15 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
   core.fleet.send("survey");
   /** @type {Set<(second:number)=>void>} */
   const seconds=new Set();
+  /** @type {Set<(second:number,weather:unknown)=>void>} */
+  const weathers=new Set();
   let count=0,carry=0,scans=0;
   const machines=()=>[...core.fleet.vehicles.filter(v=>v.kind==="drone"),...(ground?.machines??[])];
   const header={
     seed:site.seed,
     site:{kind:site.kind??null,population:site.population??null,city:site.city?.slug??null,area:site.city?.area??null,label:site.label??null},
-    start,weather,
+    start,weather:copied(weatherNow),
+    weatherChanges:"a reading offered by the page or the recorder is taken at the next whole fleet second and recorded with it",
     charge:{drones:core.energy.snapshot(core.poses).charge,ground:Object.fromEntries((ground?.machines??[]).map(v=>[v.id,v.charge]))},
     step:{seconds:STEP_S,perSecond:STEPS_PER_SECOND,lookEvery:LOOK_STEPS},
     planner:{looks,asked,askedSteps:PLANNER.askedSteps,timer:"counting: a step's planning ends after looks looks, or asked looks while a person's order is being planned"},
@@ -101,6 +112,15 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
     if(planner.looks()>before){askedHeard=true;return;}
     if(askedHeard||count-askedAt>PLANNER.askedSteps)planner.press(false);
   }
+  /** @param {number} second */
+  function takeWeather(second){
+    if(!offered)return;
+    const next=offered.value;
+    offered=null;
+    if(JSON.stringify(next)===JSON.stringify(weatherNow))return;
+    weatherNow=next;
+    for(const listener of weathers)listener(second,copied(next));
+  }
   function step(){
     const before=planner.looks();
     ground?.tick(STEP_S);
@@ -108,7 +128,10 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
     count++;
     settleAsked(before);
     if(count%LOOK_STEPS===0)look();
-    if(count%STEPS_PER_SECOND===0)for(const listener of seconds)listener(count/STEPS_PER_SECOND);
+    if(count%STEPS_PER_SECOND!==0)return;
+    const second=count/STEPS_PER_SECOND;
+    takeWeather(second);
+    for(const listener of seconds)listener(second);
   }
   /**
    * @param {number} wallSeconds
@@ -132,9 +155,14 @@ export function createWorld({T,site,assets,parent,host,camera,view={},drones=6,c
     get alpha(){return carry;},
     get asking(){return planner.pressing;},
     get scans(){return scans;},
+    get weather(){return copied(weatherNow);},
+    /** @param {unknown} reading */
+    offerWeather(reading){offered={value:copied(reading)};},
+    /** @param {(second:number,weather:unknown)=>void} listener */
+    onWeather(listener){weathers.add(listener);return ()=>weathers.delete(listener);},
     looks:planner.looks,
     /** @param {(second:number)=>void} listener */
     onSecond(listener){seconds.add(listener);return ()=>seconds.delete(listener);},
-    dispose(){ground?.dispose();seconds.clear();}
+    dispose(){ground?.dispose();seconds.clear();weathers.clear();}
   };
 }
