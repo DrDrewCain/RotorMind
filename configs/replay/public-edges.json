@@ -1,0 +1,7 @@
+{
+  "study": "Before any transfer scores, compare boundary-aware training against public-flight.json joint. Secondary matched comparison only. No model promotion.",
+  "control": "New flights plus joint JEPA training under public-flight.json. Same initial model, seed and number of optimizer steps, identical four original sources and matched number of examples. The two other controls are unchanged.",
+  "change": "Only the fifth source changes. Make every valid forecast an equally likely first position, including short continuous segments. When crossing a break or wrapping around, clear access to all prior forecasts. Do not synthesize training samples or pad missing targets.",
+  "clock": "Use the same locked validation and transfer cohorts. Evaluate both arms with identical one-second delayed feedback. Independently verify original control scores, updates and complete flight clocks. Reuse of the same samples is not a second independent verification.",
+  "criteria": "Require every public-flight.json threshold, equal or better fixed and adaptive accuracy versus the original joint model on each split, and coverage of all 265 climb windows in the added training logs. Report all outcomes."
+}

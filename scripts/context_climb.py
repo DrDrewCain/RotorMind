@@ -99,14 +99,17 @@ def passes(item: dict, original: bool) -> bool:
 
 
 @torch.inference_mode()
-def replay(out: Path, study: Study, realtime: bool) -> None:
-    encoder, models, banks, info = study
+def compare_streams(
+    out: Path, models: dict[str, tuple[Dynamics, Context]], banks: dict[str, Bank], realtime: bool
+) -> dict:
+    total = sum(len(b.flights) for b in banks.values())
+    first = next(iter(models))
     streams = {
         (k, rule): issue(
             Bank(b.series[:, :21], torch.empty(0), b.flights), encoder, {"attention": model}
         )
         for k, b in banks.items()
-        for rule, model in models.items()
+        for rule, (encoder, model) in models.items()
     }
     pending: dict[tuple[str, str], list[dict]] = {}
     rows: dict[tuple[str, str], list[dict]] = {tag: [] for tag in streams}
@@ -129,9 +132,10 @@ def replay(out: Path, study: Study, realtime: bool) -> None:
             else:
                 del streams[tag]
         if tick:
-            scores = {k: {rule: subset(rows[k, rule]) for rule in RULES} for k in banks}
+            scores = {k: {rule: subset(rows[k, rule]) for rule in models} for k in banks}
             data = dict(
-                n=sum(x["climb"]["fixed"]["n"] for x in scores.values()),
+                total=total,
+                n=sum(x[first]["fixed"]["n"] for x in scores.values()),
                 scores=scores,
                 tick=tick,
                 seconds=time.monotonic() - start,
@@ -139,17 +143,25 @@ def replay(out: Path, study: Study, realtime: bool) -> None:
             )
             save(out, "progress", dict(stage="Replaying", **data))
         tick += 1
-    final = {}
     for k, b in banks.items():
-        for rule, model in models.items():
-            if fingerprint(model) != info["models"][rule]["hash"]:
-                raise ValueError("Unexpected weight update")
+        for rule, (encoder, model) in models.items():
             verdict = verify(k, b, rows[k, rule], {"attention": model}, encoder, out / rule)
             checked = verdict["arms"]["attention"]
             if any(checked[m] != scores[k][rule][m] for m in ("fixed", "adaptive")):
                 raise ValueError("Mismatched live and offline metrics")
             scores[k][rule] = checked
-        final[k] = passes(scores[k], k == "euroc")
+    if data["n"] != total:
+        raise ValueError("Incomplete stream")
+    return data
+
+
+def replay(out: Path, study: Study, realtime: bool) -> None:
+    encoder, models, banks, info = study
+    data = compare_streams(out, {k: (encoder, v) for k, v in models.items()}, banks, realtime)
+    scores = data["scores"]
+    if any(fingerprint(m) != info["models"][k]["hash"] for k, m in models.items()):
+        raise ValueError("Unexpected weight update")
+    final = {k: passes(scores[k], k == "euroc") for k in banks}
     if data["n"] != 648:
         raise ValueError("Incomplete replay")
     data["scores"] = scores

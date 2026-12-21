@@ -80,7 +80,15 @@ class Context(nn.Module):
         return logit.transpose(1, 2), F.normalize(q, dim=2), F.normalize(k, dim=2)
 
 
-def update(base: Tensor, q: Tensor, k: Tensor, past: Tensor, learned: bool) -> Tensor:
+def update(
+    base: Tensor,
+    q: Tensor,
+    k: Tensor,
+    past: Tensor,
+    learned: bool,
+    *,
+    episodes: Tensor | None = None,
+) -> Tensor:
     """past[t] resolves forecast t-1. An empty memory contributes zero."""
     n, t = base.shape[:2]
     if (
@@ -103,6 +111,17 @@ def update(base: Tensor, q: Tensor, k: Tensor, past: Tensor, learned: bool) -> T
         scores = torch.eye(7, device=q.device).repeat(t, t - 1).log().expand(n, -1, -1)
     clock = torch.arange(t, device=q.device).repeat_interleave(7)
     scores = scores.masked_fill(clock[:, None] <= clock[None, :-7], -torch.inf)
+    if episodes is not None:
+        if episodes.shape != (n, t):
+            raise ValueError("Mismatched flight boundaries")
+        # A packed clip can visit the same aircraft more than once. Distinguish runs.
+        run = (
+            episodes.diff(dim=1, prepend=episodes[:, :1])
+            .ne(0)
+            .cumsum(1)
+            .repeat_interleave(7, dim=1)
+        )
+        scores = scores.masked_fill(run[:, :, None] != run[:, None, :-7], -torch.inf)
     # Include a null entry so the first decision has a finite denominator.
     weights = F.pad(scores, (0, 1)).softmax(-1)[:, :, :-1]
     correction = (weights @ values).view(n, t, 7, 4).transpose(2, 3)

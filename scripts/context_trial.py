@@ -12,6 +12,8 @@ import torch
 from torch import Tensor
 import torch.nn.functional as F
 
+from src.world.jepa import frozen_copy, ema_update
+from .flight_dynamics import inputs, loss as dynamics_loss
 from .direction_chain import observe
 from .dynamics_trial import Bank, Dynamics
 from .flight_context import Context, update, windows
@@ -36,6 +38,7 @@ class Group(NamedTuple):
     past: Tensor
     target: Tensor
     clips: Tensor
+    episodes: Tensor | None = None
 
 
 def examples(b: Bank, net: Dynamics, stride: int) -> Group:
@@ -67,6 +70,10 @@ def fit(
     *,
     parent: Context | None = None,
     climb_weight: float = 1.0,
+    joint: Dynamics | None = None,
+    series: list[Tensor] | None = None,
+    frozen_encoder: str | None = None,
+    exposure: Tensor | None = None,
 ) -> Context:
     if arm not in ARMS:
         raise ValueError("Unknown memory type")
@@ -76,7 +83,15 @@ def fit(
     model = Context()
     if parent is not None:
         model.load_state_dict(parent.state_dict())
+    if (joint is None) != (series is None):
+        raise ValueError("Joint optimization requires aligned motion windows")
+    teacher = None
     opt = torch.optim.AdamW(model.parameters(), lr=0.002 if parent is None else 0.001)
+    if joint is not None and series is not None:
+        if any(s.shape != (len(g.x), 41, 6) for s, g in zip(series, groups, strict=True)):
+            raise ValueError("Inconsistent motion inputs")
+        teacher = frozen_copy(joint.encoder)
+        opt.add_param_group({"params": joint.parameters(), "lr": 0.0002})
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, EPOCHS * STEPS)
     for e in range(EPOCHS):
         total = 0.0
@@ -84,19 +99,44 @@ def fit(
         n = 0
         for _ in range(STEPS):
             clips = [g.clips[torch.randint(len(g.clips), (5,), generator=gen)] for g in groups]
+            if exposure is not None:
+                if exposure.shape != (len(groups[-1].x),):
+                    raise ValueError("Exposure counter must match the final source")
+                exposure.add_(torch.bincount(clips[-1].flatten(), minlength=len(exposure)))
             x, r, past, y = [
-                torch.cat([g[j][idx] for g, idx in zip(groups, clips)]) for j in range(4)
+                torch.cat([value[idx] for value, idx in zip(values, clips, strict=True)])
+                for values in zip(*[(g.x, g.route, g.past, g.target) for g in groups], strict=True)
             ]
+            auxiliary = x.new_zeros(())
+            if joint is not None and series is not None and teacher is not None:
+                raw = torch.cat([s[idx] for s, idx in zip(series, clips, strict=True)]).flatten(
+                    0, 1
+                )
+                latent = joint.encoder(inputs(raw[:, :21])).unflatten(0, r.shape)
+                x = torch.cat([x[:, :, :110], latent], 2)
+                auxiliary = dynamics_loss(joint, teacher, raw, x.new_zeros(len(raw), 4, 25))
             base, q, k = [m.unflatten(0, r.shape) for m in model(x.flatten(0, 1), r.flatten())]
-            adapted = update(base, q, k, past, arm == "attention")
+            episodes = None
+            if any(g.episodes is not None for g in groups):
+                episodes = torch.cat(
+                    [
+                        g.episodes[idx] if g.episodes is not None else torch.zeros_like(idx)
+                        for g, idx in zip(groups, clips, strict=True)
+                    ]
+                )
+            adapted = update(base, q, k, past, arm == "attention", episodes=episodes)
             obj = (
                 cost(base, y, climb_weight=climb_weight)
                 + cost(adapted, y, climb_weight=climb_weight)
-            ) / 2
+            ) / 2 + 0.5 * auxiliary
             opt.zero_grad(set_to_none=True)
             obj.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            if joint is not None:
+                torch.nn.utils.clip_grad_norm_(joint.parameters(), 1.0, error_if_nonfinite=True)
             opt.step()
+            if joint is not None and teacher is not None:
+                ema_update(teacher, joint.encoder, 0.995)
             decay.step()
             total += obj.item()
             for j, m in enumerate((base, adapted)):
@@ -113,6 +153,7 @@ def fit(
             correct=correct,
             step=(e + 1) * STEPS,
             hash=fingerprint(model),
+            encoder=fingerprint(joint.encoder) if joint is not None else frozen_encoder,
         )
     torch.save(model.state_dict(), out / (arm + ".pt"))
     return model.eval().requires_grad_(False)
