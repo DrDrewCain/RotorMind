@@ -5,6 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
+from scripts.sensor_audit import load_model
 from src.continual.robot_world import World
 from src.continual.sensor_stream import SensorModel
 
@@ -16,8 +17,10 @@ def canonical(value: object) -> str:
 
 
 def gate(report: dict, name: str, old: bool) -> int:
-    position = len(report["events"])+1 if old else report[name]
-    if not old and (type(position) is not int or not 0 <= position <= len(report["events"])):
+    if old:
+        return len(report["events"]) + 1
+    position: object = report[name]
+    if type(position) is not int or not 0 <= position <= len(report["events"]):
         raise ValueError(f"Invalid {name} version")
     return position
 
@@ -83,8 +86,6 @@ def check_world(report: dict, base: SensorModel) -> World:
 
 
 if __name__ == "__main__":
-    from scripts.robot_lab import load_model
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("audit", type=Path)
     parser.add_argument("--checkpoint", type=Path, default=Path("data/robots-10/sonar-weights.json"))

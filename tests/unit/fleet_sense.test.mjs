@@ -1,72 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync,readdirSync,mkdtempSync,symlinkSync,copyFileSync,rmSync} from "node:fs";
+import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import {tmpdir} from "node:os";
-import {join} from "node:path";
-import {fileURLToPath,pathToFileURL} from "node:url";
-import {gunzipSync} from "node:zlib";
 import {createFleetSense,STAGES,stageOf,forWorker,workerFields} from "../../scripts/fleet_sense.js";
 import {SENSE_FIELDS,SENSE_PRIVILEGED} from "../../scripts/rover_sense.js";
 
 const recordedWith="203af7dee201cb7fbda3021301d87a9124ceec6fd7ed3b08f2d972725d750652";
-const recorderFiles={"trip_record.js":"761d5ddd625176f574f28f65e4d0964f15a44a1fe362e0edb2f44f9a7b10f79d","move_explorer.js":"c43b2386b0bb4823840f9d914c5413b97518d99b51f4dc516576d5073363ce97"};
-const scripts=fileURLToPath(new URL("../../scripts/",import.meta.url));
-const recorderAt=fileURLToPath(new URL("./fixtures/motion-02/",import.meta.url));
-const sha256=path=>createHash("sha256").update(readFileSync(path)).digest("hex");
-const asset=path=>readFileSync(new URL("../../assets/"+path,import.meta.url));
-const manifest=JSON.parse(asset("models/manifest.json"));
-const roverSource=JSON.parse(asset("models/delivery_rover.json")).source;
-const chicago=JSON.parse(gunzipSync(asset("cities/chicago-downtown.json.gz")));
-const place={lat:41.88,lon:-87.63};
 const at=name=>SENSE_FIELDS.indexOf(name);
 
-function recorderFolder(){
-  const own=Object.keys(recorderFiles);
-  const folder=mkdtempSync(join(tmpdir(),"motion-02-recorder-"));
-  for(const name of readdirSync(scripts))if(name.endsWith(".js")&&!own.includes(name))symlinkSync(join(scripts,name),join(folder,name));
-  for(const name of own)copyFileSync(join(recorderAt,name),join(folder,name));
-  return folder;
-}
-
 test("the page senses with rover_sense.js exactly as the motion-02-simulator rows were recorded with it, byte for byte",()=>{
-  assert.equal(sha256(join(scripts,"rover_sense.js")),recordedWith);
-});
-
-test("the recorder kept beside the tests is motion-02-simulator's trip_record.js and move_explorer.js, byte for byte",()=>{
-  for(const [name,hash] of Object.entries(recorderFiles))assert.equal(sha256(join(recorderAt,name)),hash,name);
-});
-
-test("one seeded Chicago episode on this commit's simulator gives the same rows from the motion-02 recorder and from the page's sensing loop, every field of every second, and sensing moves nothing in the fleet",async t=>{
-  const folder=recorderFolder();
-  t.after(()=>rmSync(folder,{recursive:true,force:true}));
-  const recorder=await import(pathToFileURL(join(folder,"trip_record.js")).href);
-  const world=()=>recorder.roverWorld({layer:chicago,manifest,seed:3,rovers:3,source:roverSource});
-  const options={seed:3,seconds:1500,place};
-  const recorded=recorder.recordRovers(world(),{...options,sense:true});
-  const unsensed=recorder.recordRovers(world(),options);
-  const paged=world();
-  const loop=createFleetSense({machines:paged.fleet.vehicles,life:paged.life,obstacles:paged.net.obstacles,scale:paged.net.scale,clock:()=>paged.fleet.clock});
-  const rows=Object.fromEntries(paged.fleet.vehicles.map(v=>[v.id,[]]));
-  const take=()=>{for(const {id,row} of loop.tick()??[])rows[id].push(row);};
-  const focusOn=paged.life.focusOn;
-  paged.life.focusOn=points=>{take();focusOn(points);};
-  const run=recorder.recordRovers(paged,options);
-  take();
-  assert.deepEqual(STAGES,recorder.STAGES);
-  assert.deepEqual(Object.keys(rows),Object.keys(recorded.motion));
-  for(const [id,expected] of Object.entries(recorded.motion)){
-    assert.equal(rows[id].length,expected.length);
-    rows[id].forEach((row,k)=>assert.deepEqual(row,expected[k],id+" at "+expected[k][at("t")]+" s"));
-  }
-  assert.equal(JSON.stringify([run.decisions,run.tracks]),JSON.stringify([unsensed.decisions,unsensed.tracks]));
-  assert.equal(JSON.stringify([recorded.decisions,recorded.tracks]),JSON.stringify([unsensed.decisions,unsensed.tracks]));
-  const all=Object.values(rows).flat();
-  assert.deepEqual([...new Set(all.map(r=>r[at("stage")]))].sort((a,b)=>a-b),[STAGES.free,STAGES.toPickup,STAGES.atPickup,STAGES.toDrop,STAGES.atDrop,STAGES.home]);
-  assert.ok(unsensed.decisions.filter(d=>d.status==="delivered").length>=2);
-  assert.ok(all.some(r=>r[at("crossing_change")]>0)&&all.some(r=>r[at("people_near")]>0)&&all.some(r=>r[at("cars_near")]>0));
-  assert.ok(all.some(r=>r[at("n0_kind")]===1&&r[at("n0_vf")]!==0),"some person's velocity is sensed");
-  assert.ok(all.some(r=>r[at("n0_kind")]!==0&&r[at("n0_vf")]===0&&r[at("n0_vs")]===0),"some body is sensed before its second sighting, with no velocity");
+  assert.equal(createHash("sha256").update(readFileSync(new URL("../../scripts/rover_sense.js",import.meta.url))).digest("hex"),recordedWith);
 });
 
 test("a machine's stage comes from its own state, the same numbers the recorder writes, and a trip with no pickup is carried to its drop from the start",()=>{

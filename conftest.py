@@ -1,12 +1,15 @@
-"""
-Pytest configuration file.
+"""Shared test configuration for the RotorMind source checkout."""
 
-This file is automatically loaded by pytest and configures the test environment.
-"""
+from hashlib import sha256
 
-import sys
-from pathlib import Path
+import pytest
 
-# Add the project root to Python path so we can import src modules
-project_root = Path(__file__).parent
-sys.path.insert(0, str(project_root))
+
+@pytest.fixture
+def three_module(monkeypatch: pytest.MonkeyPatch) -> bytes:
+    """Exercise HTTP guards without requiring a downloaded renderer on CI."""
+    from scripts import world_lab
+
+    module = b"export const REVISION = 'test';"
+    monkeypatch.setattr(world_lab, "THREE_HASH", sha256(module).hexdigest())
+    return module

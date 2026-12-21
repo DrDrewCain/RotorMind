@@ -31,7 +31,6 @@ import argparse
 import sys
 from pathlib import Path
 import torch
-from tqdm import tqdm
 
 # Add src to path
 sys.path.append(str(Path(__file__).parent.parent))

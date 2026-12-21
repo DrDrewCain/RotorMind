@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import suppress
 import json
 import sys
 import threading
@@ -163,7 +164,7 @@ class LocalHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         policy = ("default-src 'none'; script-src 'self' 'unsafe-inline'" + (" 'wasm-unsafe-eval'" if wasm else "") + "; "
-                  "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+                  "style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.send_header("Content-Security-Policy", policy + ("; font-src 'self'" if self.local_fonts else ""))
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="minimac-{filename}"')
@@ -171,7 +172,7 @@ class LocalHandler(BaseHTTPRequestHandler):
         try:
             self.wfile.write(data)
         except (BrokenPipeError, ConnectionResetError):
-            pass
+            self.close_connection = True
 
 
 def handler(session: Session) -> type[BaseHTTPRequestHandler]:
@@ -242,10 +243,8 @@ def main() -> None:
         worker = (threading.Thread(target=session.read, args=(sys.stdin.buffer,), daemon=True)
                   if args.stdin else threading.Thread(target=session.replay, daemon=True))
         worker.start()
-        try:
+        with suppress(KeyboardInterrupt):
             server.serve_forever()
-        except KeyboardInterrupt:
-            pass
 
 
 if __name__ == "__main__":

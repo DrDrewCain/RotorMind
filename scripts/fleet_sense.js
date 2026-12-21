@@ -11,7 +11,7 @@ const clockSlack=1e-6;
 /** @typedef {{id:string,row:number[]}} Sensed */
 /** @typedef {{passes:number,lastMs:number,maxMs:number,totalMs:number}} SenseCost */
 /** @typedef {{machines:GroundMachine[],life:unknown,kinds:{net:{obstacles:unknown,scale:number},fleet:{clock:number}}[]}} Ground */
-/** @typedef {{keep?:number,timer?:()=>number}} SenseOptions */
+/** @typedef {{keep?:number,timer?:()=>number,clock?:()=>number}} SenseOptions */
 
 /** @param {GroundMachine} machine */
 export function stageOf(machine){

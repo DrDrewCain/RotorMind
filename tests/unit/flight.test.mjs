@@ -1019,3 +1019,25 @@ test("a click no drone can take yet carries its order id on its command and wait
   assert.equal(events.find(event=>event.event==="command")?.id,id);
   assert.equal(events.find(event=>event.event==="waiting")?.id,id,"no waiting row with the order id: "+JSON.stringify(events.map(event=>event.event)));
 });
+
+test("observing current guidance does not dispatch or change the survey",()=>{
+  const run=observe=>{
+    const {fleet,poses,events}=fleetFixture();
+    fleet.send("survey");
+    let watched=false;
+    for(let i=0;i<600;i++){
+      if(fleet.scanning)fleet.observe(blank,160,96);
+      fleet.tick(.1);
+      if(observe&&i%5===0){
+        const input=fleet.flightIntent;
+        assert.equal(input.length,poses.length);
+        assert.ok(input.every(r=>r.length===20&&r.every(Number.isFinite)));
+        assert.deepEqual(input,fleet.flightIntent);
+        if(fleet.watchSeconds>0&&input.some(r=>r[3]>0))watched=true;
+      }
+    }
+    if(observe)assert.equal(watched,true);
+    return {events,poses};
+  };
+  assert.deepEqual(run(true),run(false));
+});

@@ -21,7 +21,7 @@ function closure(roots){
   return seen;
 }
 const model=new Set(["machine_model.js","fleet_inference.js","minimac_worker.js","minimac_web.js","world_package.js"]);
-const simulator=closure(["flight.js","dispatch.js","drone.js","ground.js","delivery.js","energy.js","ledger.js","kerb.js","lab_controls.js"]);
+const simulator=closure(["flight.js","dispatch.js","drone.js","ground.js","delivery.js","energy.js","ledger.js","kerb.js","lab_controls.js","world_setup.js"]);
 const page=closure(["world_lab.html"]);
 
 test("nothing the simulator imports reaches the model, so the model cannot steer a machine",()=>{

@@ -3,6 +3,7 @@ const GROUP = {drone: "drones", rover: "rovers", android: "robots", walker: "rob
 const GROUPS = ["drones", "rovers", "robots"];
 const FILTER_NAMES = {all: "All", drones: "Drones", rovers: "Rovers", robots: "Robots"};
 const ACTIVE = new Set(["assigned", "carrying"]);
+const CHARGE_WORDS = new Map([["to charger", "Going to charge"], ["queued", "Going to charge"], ["charging", "Charging"]]);
 const UNTRAINED = "Not trained yet · using the baseline rule";
 
 export function duration(seconds) {
@@ -50,7 +51,7 @@ function doing(row, orders) {
   const current = currentOrder(row.id, orders);
   if (current?.status === "carrying") return "Carrying to " + placeName(current.to);
   if (current) return current.from ? "Collecting from " + placeName(current.from) : "Heading to " + placeName(current.to);
-  return row.active ? "On an order" : "Waiting for an order";
+  return CHARGE_WORDS.get(row.energyState) ?? (row.active ? "On an order" : "Waiting for an order");
 }
 
 function stats(row) {
@@ -71,7 +72,7 @@ export function ranking(standings, orders, filter = "all") {
 }
 
 export function countNote(ledger) {
-  return ledger?.restarted ? "The count began again because drones now fly at real speeds." : null;
+  return ledger?.restarted ? "The count and MiniMac's lessons began again because drones now fly at real speeds." : null;
 }
 
 export function totalsLine({delivered, failed, visited = 0, open}) {
@@ -296,7 +297,7 @@ function installStyle() {
 
 export const BOARD_DECISIONS = 3;
 
-export function createObservatory(root, {ledger, follow, models = () => null, decisions = null, decisionSheet = null, lineOf = null, allDecisions = null}) {
+export function createObservatory(root, {ledger, follow, models = () => null, decisions = null, decisionSheet = null, lineOf = null, allDecisions = null, running = () => true, energyState = () => null}) {
   installStyle();
   let source = ledger, current = null, unsubscribe = null, filter = "all", open = null, pending = 0, watch = 0, reading = null;
   const views = new Map();
@@ -334,10 +335,10 @@ export function createObservatory(root, {ledger, follow, models = () => null, de
   function readDecision(id) {
     const entry = sheet ? decisions.entry(id) : null;
     if (!entry) return;
-    const answer = entry.outcome ? null : decisions.answer(id);
-    reading = {id, outcome: entry.outcome, said: JSON.stringify(answer)};
+    const moment = {answer: entry.outcome ? null : decisions.answer(id), running: running()};
+    reading = {id, outcome: entry.outcome, said: JSON.stringify(moment)};
     reader.hidden = false;
-    sheet.show(entry.decision, entry.outcome, {answer});
+    sheet.show(entry.decision, entry.outcome, moment);
     render();
     root.scrollTop = 0;
   }
@@ -345,12 +346,12 @@ export function createObservatory(root, {ledger, follow, models = () => null, de
   function showReading() {
     const entry = decisions.entry(reading.id);
     if (!entry) { reading = null; sheet.hide(); return false; }
-    const answer = entry.outcome ? null : decisions.answer(reading.id);
-    const said = JSON.stringify(answer);
+    const moment = {answer: entry.outcome ? null : decisions.answer(reading.id), running: running()};
+    const said = JSON.stringify(moment);
     if (entry.outcome !== reading.outcome || said !== reading.said) {
       reading.outcome = entry.outcome;
       reading.said = said;
-      sheet.update(entry.decision, entry.outcome, {answer});
+      sheet.update(entry.decision, entry.outcome, moment);
     }
     return true;
   }
@@ -410,7 +411,7 @@ export function createObservatory(root, {ledger, follow, models = () => null, de
     pending = 0;
     if (root.hidden) return;
     const data = current;
-    const standings = data ? data.standings() : [];
+    const standings = data ? data.standings().map(row => ({...row, energyState: energyState(row.id)})) : [];
     const orders = data ? data.orders(40) : [];
     const sums = data ? data.totals() : {delivered: 0, failed: 0, open: 0, byKind: {}};
     const inSheet = reading != null && showReading();

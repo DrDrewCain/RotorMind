@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import suppress
 import gzip
 import importlib
 import importlib.util
@@ -21,6 +22,7 @@ from urllib.parse import urlsplit
 import numpy as np
 
 from scripts.live_sensors import LocalHandler
+from scripts.moe_package import verify_package
 from src.continual.camera_readout import classify, features, pixels, predict, reference
 from src.continual.robot_scenarios import CELLS, SCENARIOS, SPACING, generate
 from src.continual.robot_vision import FRAME_BYTES, PIXELS, detect
@@ -42,6 +44,11 @@ CITIES = ROOT / "assets" / "cities"
 THREE = ROOT / "data" / "robots-10" / "three.module.min.js"
 THREE_HASH = "f7cee3c7533449a1505cc12cb5128b89e3d4fd3d7ea62b05f9f5464a217472ee"
 WEB_MODEL = ROOT / "checkpoints" / "minimac-web"
+VISION = ROOT / "checkpoints" / "minimac-13-moe-jepa" / "vision.bin"
+AUDIO = VISION.with_name("audio.bin")
+FLIGHT = VISION.with_name("flight.bin")
+FLIGHT_BYTES = 2 * (67 * 64 + 65 * 64 + 65 * 10) * 4
+VISION_BYTES = (192 * 48 + 48 + 48 * 16 + 16) * 4
 BRAIN_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}\.(?:json|bin|wasm)")
 BRAIN_TYPES = {".json": "application/json", ".bin": "application/octet-stream", ".wasm": "application/wasm"}
 BRAIN_LIMIT = 10_000_000
@@ -50,7 +57,7 @@ CAMERA = ROOT / "checkpoints" / "camera-11" / "camera.npz"
 FRAMES = ROOT / "data" / "robots-10" / "frames"
 REPORTS = ROOT / "data" / "living-world"
 REPORT_NAMES = frozenset(("vision_gate", "readout_score", "bench", "calibration", "samples"))
-LINKABLE = frozenset(("place", "weather", "kind", "size", "siteSeed", "look", "mode", "range", "speed", "quality", "models",
+LINKABLE = frozenset(("edge", "place", "weather", "kind", "size", "siteSeed", "look", "mode", "range", "speed", "quality", "models",
                       "cam", "wipe", "rate", "fleet", "sync", "scale", "model"))
 PORT = 7463
 RESERVED = frozenset(range(7448, 7453)) | {7461, 7462}
@@ -500,6 +507,12 @@ class Lab:
         self.layouts: dict[str, bytes] = {}
         self.weather = weather
         self.thoughts = thoughts
+        self.vision: bytes | None = None
+        self.motion_only = False
+        self.flight: bytes | None = None
+        self.audio: bytes | None = None
+        self.model_path = WEB_MODEL
+        self.model_pin = ""
 
     def register(self, raw: bytes) -> bytes:
         key = sha256(raw).hexdigest()
@@ -569,6 +582,11 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
         local_fonts = True
         linkable = LINKABLE
 
+        def end_headers(self) -> None:
+            permission = "(self)" if lab.audio is not None else "()"
+            self.send_header("Permissions-Policy", f"microphone={permission}")
+            super().end_headers()
+
         def brain(self, name: str) -> None:
             entry = package.get(name)
             if entry is None:
@@ -605,7 +623,25 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
                 return
             parts = urlsplit(self.path)
             if parts.path == "/" and re.fullmatch(r"[A-Za-z0-9_=&.,%+'()!*~-]{0,200}", parts.query):
-                self.send(page.read_bytes(), "text/html; charset=utf-8")
+                html = page.read_bytes()
+                if lab.model_pin:
+                    tag = b' data-core-pin="' + lab.model_pin.encode("ascii") + b'"'
+                    html = html.replace(b'<html lang="en"', b'<html lang="en"' + tag, 1)
+                if lab.thoughts is not None:
+                    html = html.replace(b'<html lang="en"', b'<html lang="en" data-keep-decisions="1"', 1)
+                if lab.motion_only:
+                    html = html.replace(b'<html lang="en"', b'<html lang="en" data-motion-only="1"', 1)
+                for field_name, data in ((b"vision", lab.vision), (b"flight", lab.flight), (b"audio", lab.audio)):
+                    if data is not None:
+                        attr = b' data-' + field_name + b'="' + sha256(data).hexdigest().encode("ascii") + b'"'
+                        html = html.replace(b'<html lang="en"', b'<html lang="en"' + attr, 1)
+                self.send(html, "text/html; charset=utf-8")
+            elif self.path == "/audio.bin" and lab.audio is not None:
+                self.send(lab.audio, "application/octet-stream")
+            elif self.path == "/flight.bin" and lab.flight is not None:
+                self.send(lab.flight, "application/octet-stream")
+            elif self.path == "/vision.bin" and lab.vision is not None:
+                self.send(lab.vision, "application/octet-stream")
             elif self.path.startswith("/brain/"):
                 self.brain(self.path[len("/brain/"):])
             elif self.path == "/three.js":
@@ -765,7 +801,7 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
 
 
 def serve(lab: Lab, port: int = PORT) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), handler(lab))
+    return ThreadingHTTPServer(("127.0.0.1", port), handler(lab, brain=lab.model_path))
 
 
 def main() -> None:
@@ -774,7 +810,12 @@ def main() -> None:
     parser.add_argument("--three", type=Path, default=THREE)
     parser.add_argument("--snapshots", type=Path, help="Accept PNG snapshots from the page into this directory")
     parser.add_argument("--no-live-weather", action="store_true", help="Never ask Open-Meteo; the page runs seeded weather")
-    parser.add_argument("--thoughts", type=Path, help="Append MiniMac's decisions from the page to daily files here")
+    parser.add_argument("--model-dir", type=Path, help="Local Q8 package for a validated model")
+    parser.add_argument("--manifest-sha256", help="Approved digest printed by the Q8 exporter")
+    parser.add_argument("--no-voice", action="store_true", help="Withhold audio weights and block browser microphone access")
+    parser.add_argument("--motion-only", type=Path, help="Use a telemetry-only flight checkpoint directory")
+    parser.add_argument("--no-panorama", action="store_true", help="Skip the optional RotorMind visual readout")
+    parser.add_argument("--thoughts", type=Path, help="Append RotorMind's decisions from the page to daily files here")
     args = parser.parse_args()
     if args.port in RESERVED or not 1024 <= args.port <= 65535:
         parser.error("Choose a free port outside 7448-7452, 7461 and 7462")
@@ -782,15 +823,47 @@ def main() -> None:
         lab = Lab(args.three.read_bytes(), Library(), camera=load_camera(), snapshots=args.snapshots,
                   weather=None if args.no_live_weather else WeatherFeed(city_table(CITIES / "index.json"), open_meteo),
                   thoughts=None if args.thoughts is None else ThoughtStore(args.thoughts))
+        if (args.model_dir is None) != (args.manifest_sha256 is None):
+            raise ValueError("Provide both --model-dir and --manifest-sha256")
+        if args.model_dir is not None:
+            verify_package(read_brain(args.model_dir / "manifest.json"), args.manifest_sha256)
+            lab.model_pin = args.manifest_sha256
+            lab.model_path = args.model_dir
+        if not args.no_voice and AUDIO.is_file():
+            lab.audio = read_brain(AUDIO)
+            if not lab.audio or len(lab.audio) > 2_000_000:
+                raise ValueError("Unexpected audio checkpoint size")
+            if lab.model_pin:
+                size = int.from_bytes(lab.audio[:4], "little")
+                if not 0 < size <= 4096 or json.loads(lab.audio[4:4+size]).get("manifest") != lab.model_pin:
+                    lab.audio = None
+        if FLIGHT.is_file():
+            with FLIGHT.open("rb") as weights:
+                lab.flight = weights.read(FLIGHT_BYTES + 1)
+            if args.motion_only is None and len(lab.flight) != FLIGHT_BYTES:
+                raise ValueError("Unexpected flight checkpoint size")
+        if args.motion_only is not None:
+            with (args.motion_only / "flight.bin").open("rb") as weights:
+                candidate = weights.read(FLIGHT_BYTES + 1)
+            meta = json.loads((args.motion_only / "training.json").read_bytes())
+            if (len(candidate) != FLIGHT_BYTES or not isinstance(meta, dict)
+                    or meta.get("frame") != "motion-only-v1"
+                    or meta.get("sha256") != sha256(candidate).hexdigest()):
+                raise ValueError("Expected matching motion-only weights and metadata")
+            lab.flight = candidate
+            lab.motion_only = True
+        if not args.no_panorama and VISION.is_file():
+            with VISION.open("rb") as weights:
+                lab.vision = weights.read(VISION_BYTES + 1)
+            if len(lab.vision) != VISION_BYTES:
+                raise ValueError("Unexpected visual checkpoint size")
     except (OSError, ValueError) as error:
         parser.error(str(error))
         return
     with serve(lab, args.port) as server:
-        print(f"MiniMac living world lab at http://127.0.0.1:{server.server_port}/", flush=True)
-        try:
+        print(f"RotorMind v1 simulator at http://127.0.0.1:{server.server_port}/", flush=True)
+        with suppress(KeyboardInterrupt):
             server.serve_forever()
-        except KeyboardInterrupt:
-            pass
 
 
 if __name__ == "__main__":

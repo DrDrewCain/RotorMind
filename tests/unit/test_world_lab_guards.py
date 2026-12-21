@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from scripts import world_lab
-from scripts.world_lab import THREE, Lab, Library, accepts_gzip, handler, script_module
+from scripts.world_lab import Lab, Library, accepts_gzip, handler, script_module
 
 OPENED: list[str] = []
 RECORDING = threading.Event()
@@ -35,8 +35,8 @@ sys.addaudithook(audit)
 Served = tuple[int, Path, Path]
 
 
-def start(tmp_path: Path, **folders: Path) -> ThreadingHTTPServer:
-    state = Lab(THREE.read_bytes(), Library(tmp_path / "models"), reports=tmp_path / "reports", frames=tmp_path,
+def start(tmp_path: Path, three_module: bytes, **folders: Path) -> ThreadingHTTPServer:
+    state = Lab(three_module, Library(tmp_path / "models"), reports=tmp_path / "reports", frames=tmp_path,
                 cities=folders.pop("cities", tmp_path / "cities"))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler(state, **folders))
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .01}, daemon=True).start()
@@ -44,7 +44,7 @@ def start(tmp_path: Path, **folders: Path) -> ThreadingHTTPServer:
 
 
 @pytest.fixture
-def scripts_folder(tmp_path: Path) -> Iterator[Served]:
+def scripts_folder(tmp_path: Path, three_module: bytes) -> Iterator[Served]:
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     (scripts / "flight.js").write_bytes(FLIGHT)
@@ -56,7 +56,7 @@ def scripts_folder(tmp_path: Path) -> Iterator[Served]:
     secret = tmp_path / "secret.js"
     secret.write_bytes(SECRET)
     (scripts / "outside.js").symlink_to(secret)
-    server = start(tmp_path, scripts=scripts, checks=tmp_path / "absent_checks.js")
+    server = start(tmp_path, three_module, scripts=scripts, checks=tmp_path / "absent_checks.js")
     try:
         yield server.server_port, scripts, secret
     finally:
@@ -183,14 +183,14 @@ def test_gzip_negotiation_is_linear_on_hostile_headers(header: str) -> None:
 
 
 @pytest.fixture
-def city(tmp_path: Path) -> Iterator[tuple[int, bytes]]:
+def city(tmp_path: Path, three_module: bytes) -> Iterator[tuple[int, bytes]]:
     layer = gzip.compress(b'{"slug":"testville"}')
     cities = tmp_path / "cities"
     cities.mkdir()
     (cities / "testville.json.gz").write_bytes(layer)
     (cities / "index.json").write_text(json.dumps(
         {"cities": [{"slug": "testville", "file": "testville.json.gz", "sha256": sha256(layer).hexdigest()}]}))
-    server = start(tmp_path, cities=cities)
+    server = start(tmp_path, three_module, cities=cities)
     try:
         yield server.server_port, layer
     finally:
@@ -237,3 +237,39 @@ def test_the_lab_never_serves_without_a_lab_even_when_the_parser_error_returns(
     monkeypatch.setattr(argparse.ArgumentParser, "error", record)
     world_lab.main()
     assert refusals == [WRONG] and wrong_three == []
+
+
+def test_forecast_and_vision_weights_have_separate_digests(tmp_path: Path, three_module: bytes) -> None:
+    state = Lab(three_module, Library(tmp_path / "models"), reports=tmp_path / "reports", frames=tmp_path)
+    state.flight = bytes(world_lab.FLIGHT_BYTES)
+    state.audio = b"speech-weights"
+    state.vision = bytes(world_lab.VISION_BYTES)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler(state)) as server:
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .01}, daemon=True)
+        thread.start()
+        try:
+            port = server.server_port
+            code, _, body = fetch(port, "/")
+            assert code == 200
+            assert b"data-keep-decisions" not in body
+            assert b"data-core-pin=" not in body
+            state.model_pin = "a" * 64
+            custom = fetch(port, "/?pin=" + "b" * 64)[2]
+            assert f'data-core-pin="{state.model_pin}"'.encode() in custom
+            assert b"b" * 64 not in custom
+            state.thoughts = world_lab.ThoughtStore(tmp_path / "decisions")
+            assert b'data-keep-decisions="1"' in fetch(port, "/")[2]
+            for key, data in [("flight", state.flight), ("vision", state.vision), ("audio", state.audio)]:
+                assert f'data-{key}="{sha256(data).hexdigest()}"'.encode() in body
+                assert fetch(port, f"/{key}.bin")[2] == data
+            assert fetch(port, "/")[1]["permissions-policy"] == "microphone=(self)"
+            state.audio = None
+            assert fetch(port, "/audio.bin")[0] == 404
+            _, headers, page = fetch(port, "/")
+            assert headers["permissions-policy"] == "microphone=()" and b"data-audio=" not in page
+            state.flight = None
+            assert fetch(port, "/flight.bin")[0] == 404
+            assert b"data-flight=" not in fetch(port, "/")[2]
+        finally:
+            server.shutdown()
+            thread.join(timeout=1)

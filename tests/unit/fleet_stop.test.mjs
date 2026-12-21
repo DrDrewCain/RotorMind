@@ -319,7 +319,7 @@ test("a recharge typed during the hold is heard for a few seconds, then the line
   assert.ok(flight.runUntil(30,()=>stands(flight)),"the fleet never stood");
   assert.equal(fleet.send(name+" go recharge"),null);
   fleet.status();
-  assert.equal(line.activity,"To charger · "+name);
+  assert.equal(line.activity,"Going to charge · "+name);
   flight.runUntil(9,()=>false);
   fleet.status();
   assert.deepEqual({...line},{activity:"Holding position",detail:name+" charging"},"nine seconds after the recharge was typed");

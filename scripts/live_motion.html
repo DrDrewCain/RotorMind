@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RotorMind · Live learning</title>
+<style>
+:root{color-scheme:dark;--ink:#edf5f5;--muted:#9bb0bc;--line:#273942;--teal:#74eccb;--amber:#ffc07b;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#091216;color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,93%);margin:auto;padding:25px 0}
+header,.row,.legend,.brand{display:flex;align-items:center;justify-content:space-between;gap:13px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:19px;margin-bottom:25px}
+.brand{font-size:18px;font-weight:650;letter-spacing:-.5px}
+.brand span{font-size:14px;color:var(--muted);letter-spacing:0;font-weight:400}
+.logo{color:var(--teal)}
+#state{display:flex;align-items:center;gap:9px;color:var(--teal);font-size:13px}
+#state:before{content:"";display:block;background:currentColor;width:7px;height:7px;border-radius:50%;box-shadow:0 0 10px currentColor}
+#state.idle{color:var(--amber)}
+h1,h2,p{margin:0}h1{font-size:clamp(26px,3vw,35px);letter-spacing:-1.25px;line-height:1.27}
+h2{font-size:17px;letter-spacing:-.3px;font-weight:600}
+p,.muted,footer{color:var(--muted);font-size:13px}
+p{margin-top:5px}
+code,.number,.value,td{font-family:var(--mono)}
+code{color:#b8cad4;font-size:13px}
+.cards,.graphs{display:grid;gap:14px;margin-top:21px}
+.cards{grid-template-columns:repeat(4,1fr)}
+.graphs{grid-template-columns:1.85fr 1fr;margin-top:14px}
+article{background:#101e24;border:1px solid var(--line);border-radius:15px;padding:18px 21px;min-width:0}
+.number{font-size:clamp(23px,3vw,32px);line-height:1.35;letter-spacing:-1.15px;font-weight:540;margin:5px 0}
+.green,.value{color:var(--teal)}
+.legend{font-size:12px;color:var(--muted);justify-content:start;gap:17px;margin-top:8px}
+.legend span:before{display:inline-block;content:"";width:16px;height:3px;margin:0 6px 3px 0;border-radius:2px;background:var(--teal)}
+.legend span+span:before{background:#a29aff}
+#plot{width:100%;height:174px;display:block;margin-top:10px;overflow:visible}
+.stat{display:flex;justify-content:space-between;font-size:13px;border-bottom:1px solid var(--line);padding:10px 0;color:var(--muted);gap:9px}
+.stat:last-child{border:0;padding-bottom:0}
+.value{text-transform:capitalize}
+.log{margin-top:14px;overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;margin-top:11px}
+th,td{text-align:left;padding:8px 14px 8px 0;border-top:1px solid var(--line);font-size:12px}
+th{font-weight:500;color:var(--muted);border:0}td:last-child{padding-right:0}
+tfoot{display:none}footer{padding:15px 0}
+@media(max-width:780px){.cards{grid-template-columns:1fr 1fr}.graphs{grid-template-columns:1fr}.cards,.graphs{gap:9px}article{padding:15px}.brand span{display:none}}
+</style>
+<main>
+<header><div class="brand"><svg class="logo" viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l24 24M4 28L28 4"/><circle cx="7" cy="7" r="5"/><circle cx="25" cy="7" r="5"/><circle cx="7" cy="25" r="5"/><circle cx="25" cy="25" r="5"/></svg>RotorMind <span>Flight lab</span></div><div id="state" role="status">Connecting</div></header>
+<div class="row"><div><h1>Live motion learning</h1><p>One second ahead · No route instructions · Local training only</p></div><code id="source"></code></div>
+<section class="cards">
+<article><div class="muted">Samples received</div><div class="number" id="rows">—</div><div class="muted" id="reject">Checking input</div></article>
+<article><div class="muted">Weight updates</div><div class="number green" id="updated">—</div><div class="muted" id="scored">Awaiting outcomes</div></article>
+<article><div class="muted">Adaptive accuracy</div><div class="number" id="accuracy">—</div><div class="muted" id="baseline">Original model</div></article>
+<article><div class="muted">Latest weight change</div><div class="number" id="delta">—</div><div class="muted">L2 norm per update</div></article>
+</section>
+<section class="graphs">
+<article><div class="row"><h2>Position error</h2><span class="muted">Last 120 outcomes · metres</span></div>
+<div class="legend"><span>Learning</span><span>Original</span></div>
+<svg id="plot" viewBox="0 0 576 155" preserveAspectRatio="none" role="img" aria-label="One-second position errors in metres for original and adapting readouts"></svg></article>
+<article><h2>Latest forecast</h2>
+<div class="stat">Next action <span class="value" id="next">—</span></div>
+<div class="stat">Previous forecast <span class="value" id="predicted">—</span></div>
+<div class="stat">Observed action <span class="value" id="actual">—</span></div>
+<div class="stat">Expert updated <span class="value" id="expert">—</span></div>
+<div class="stat">Candidate SHA-256 <code id="digest"></code></div>
+<div class="stat">Original SHA-256 <code id="initial"></code></div>
+</article></section>
+<article class="log"><div class="row"><h2>Training events</h2><span class="muted">Scored before each update</span></div>
+<table><thead><tr><th>Update</th><th>Source</th><th>Time</th><th>Forecast → actual</th><th>Loss</th><th>Weight change</th><th>SHA-256 before → after</th></tr></thead><tbody id="events"></tbody></table></article>
+<footer>Only the selected motion expert’s output layer learns. The original weights and flight controller are unchanged. Replay uses recorded telemetry. Simulation uses fresh generated flights.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),put=(id,v)=>{$(id).textContent=v??"—"};
+const pct=(n,d)=>d?(100*n/d).toFixed(2)+"%":"—";
+function plot(rows){
+ const svg=$("plot"),top=Math.max(.1,Math.ceil(10*Math.max(0,...rows.flatMap(r=>[r.metres,r.frozenMetres])))/10);
+ svg.replaceChildren();
+ function shape(name,attributes){
+   const node=document.createElementNS("http://www.w3.org/2000/svg",name);
+   for(const [k,v] of Object.entries(attributes))node.setAttribute(k,v);
+   svg.append(node);return node
+ }
+ for(let i=0;i<=4;i++){
+   const y=7+34*i;
+   shape("line",{x1:43,x2:574,y1:y,y2:y,stroke:"#2a3d44"});
+   shape("text",{x:0,y:y+4,fill:"#9bb0bc","font-size":11}).textContent=(top*(4-i)/4).toFixed(2)
+ }
+ for(const [field,color] of [["frozenMetres","#a29aff"],["metres","#74eccb"]]){
+   const points=rows.map((r,i)=>[44+528*i/Math.max(15,rows.length-1),143-136*r[field]/top]);
+   shape("polyline",{points:points.map(p=>p.join(",")).join(" "),fill:"none",stroke:color,"stroke-width":2,"stroke-linejoin":"round","stroke-dasharray":field==="metres"?"none":"5 3"});
+   if(points.length){const [cx,cy]=points.at(-1);shape("circle",{cx,cy,r:3,fill:color})}
+ }
+}
+function render(data){
+ const last=data.events.at(-1),live=data.status==="Receiving"&&Date.now()/1000-data.time<4;
+ $("state").classList.toggle("idle",!live);
+ put("state",live?data.mode+" · Receiving":data.status==="Receiving"?"Waiting for samples":data.status);
+ put("source",data.source+" · "+data.t+" s");
+ for(const k of ["rows","updated"])put(k,data[k].toLocaleString());
+ put("scored",data.scored.toLocaleString()+" outcomes scored");put("reject",data.rejected+" rejected · "+data.gaps+" gaps");
+ put("accuracy",pct(data.hits,data.scored));put("baseline",pct(data.frozen,data.scored)+" original");
+ put("delta",last?.delta.toExponential(2));put("next",data.next);
+ for(const k of ["actual","predicted","expert"])put(k,last?.[k]);
+ for(const k of ["digest","initial"]){put(k,data[k].slice(0,12));$(k).title=data[k]}
+ plot(data.events);
+ $("events").replaceChildren(...data.events.slice(-5).reverse().map(e=>{
+   const tr=document.createElement("tr");
+   for(const v of [e.update,e.source,e.t+" s",e.predicted+" → "+e.actual,e.loss.toFixed(4),e.delta.toExponential(3),e.before.slice(0,8)+" → "+e.after.slice(0,8)]){
+     const td=document.createElement("td");td.textContent=v;tr.append(td)
+   }
+   if(e.before!==e.after)tr.lastChild.className="green";return tr
+ }))
+}
+async function poll(){
+ try{const res=await fetch("/state.json",{cache:"no-store",signal:AbortSignal.timeout(3000)});if(!res.ok)throw Error();render(await res.json())}
+ catch{$("state").classList.add("idle");put("state","Disconnected · Retrying")}
+ setTimeout(poll,750)
+}
+poll()
+</script>
+</html>

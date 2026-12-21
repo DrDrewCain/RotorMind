@@ -1,6 +1,7 @@
 """Train MiniMac's ears on a resumable stream of synthetic and real speech; CPU only, audio is never kept on disk."""
 from __future__ import annotations
 
+from abc import abstractmethod
 import argparse
 import json
 import math
@@ -41,9 +42,13 @@ Synthesizer = Callable[[list[str], str, int], list[np.ndarray]]
 
 
 class Codec(Protocol):
-    def encode(self, text: str, add_special_tokens: bool = False) -> list[int]: ...
+    @abstractmethod
+    def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+        raise NotImplementedError
 
-    def decode(self, token_ids: list[int], skip_special_tokens: bool = True) -> str: ...
+    @abstractmethod
+    def decode(self, token_ids: list[int], skip_special_tokens: bool = True) -> str:
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)

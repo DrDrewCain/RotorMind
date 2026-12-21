@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import suppress
 import json
 import re
 import threading
@@ -147,7 +148,7 @@ def handler(table: Table) -> type[BaseHTTPRequestHandler]:
             try:
                 self.wfile.write(data)
             except (BrokenPipeError, ConnectionResetError):
-                pass
+                self.close_connection = True
 
         def do_GET(self) -> None:
             if not self.allowed():
@@ -197,10 +198,8 @@ def main() -> None:
         return
     with serve(table, args.port) as server:
         print(f"MiniMac model gallery at http://127.0.0.1:{server.server_port}/", flush=True)
-        try:
+        with suppress(KeyboardInterrupt):
             server.serve_forever()
-        except KeyboardInterrupt:
-            pass
 
 
 if __name__ == "__main__":

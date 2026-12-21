@@ -1,5 +1,5 @@
 import {cityTraffic,onStreet,stepTraffic,signalLight,floorTraffic,stepFloor,floorFixtures,fieldRows,waterLoops,
-  packagesFor} from "./flight.js";
+  packagesFor,biomeGround,KERB} from "./flight.js";
 import {skyUniforms,SKY_COLOURS} from "./sky.js";
 import {gather} from "./ground_bodies.js";
 
@@ -132,7 +132,7 @@ function cityGround(T,root,site,rng){
     c.restore();
   }
   c.lineCap="round";c.lineJoin="round";
-  for(const [extra,tone] of [[1.65,"#d9d3c6"],[.34,"#9a958b"],[.17,"#ede3ce"],[0,"#424b54"]]){
+  for(const [extra,tone] of [[KERB,"#d9d3c6"],[.34,"#9a958b"],[.17,"#ede3ce"],[0,"#424b54"]]){
     for(const [w,line] of roads){
       trace(line);c.strokeStyle=w<2&&!extra?"#838685":tone;c.lineWidth=w+extra;c.stroke();
     }
@@ -204,16 +204,14 @@ function cityGround(T,root,site,rng){
 // local metres so it stays anchored during orbit, zoom and changing sunlight.
 export function groundDetail(T,root,terrain,site,rng){
   if(site.district)return cityGround(T,root,site,rng);
-  const lake=site.kind==="synevyr",magic=site.kind==="spider",coast=site.kind==="coast";
-  const desert=site.kind==="canyon",farm=site.kind==="fields";
-  const river=["camp","valley"].includes(site.kind);
+  const magic=site.kind==="spider",desert=site.kind==="canyon",farm=site.kind==="fields";
   // Compute a single UV frame for the whole authored mesh, including the
   // outer ridges. The final texel must never be smeared across the apron.
   const geometry=terrain.geometry.clone();
   geometry.computeBoundingBox();
   const {min,max}=geometry.boundingBox;
   const spanX=max.x-min.x,spanZ=max.z-min.z;
-  const {width,depth,islands}=site.biome;
+  const {width,depth}=site.biome;
   const n=2048,c=document.createElement("canvas");
   c.width=c.height=n;
   const ctx=c.getContext("2d",{alpha:false});
@@ -251,10 +249,9 @@ export function groundDetail(T,root,terrain,site,rng){
     farm?["#e8b651","#cd9643","#e8d780"]:["#87bb4b","#adc862","#5a9146"]).map(c=>new T.Color(c));
   for(let i=0;i<9800;i++){
     const x=(rnd()-.5)*width,z=(rnd()-.5)*depth;
-    const riverX=1.65*Math.sin(-z*.39)+.8*Math.cos(z*.55);
-    const wet=(river&&Math.abs(x-riverX)<2.35)||(coast&&!islands.some(([cx,cz,rx,rz])=>Math.hypot((x-cx)/rx,(z-cz)/rz)<.74))||(lake&&Math.max(Math.abs(x),Math.abs(z))<9.4);
-    if(wet)continue;
-    const bare=(farm||magic)?Math.abs(x)<1.9:desert&&Math.abs(x+1.2*Math.sin(z*.43)-.56*Math.cos(z*.67)+2.45*Math.sin(z*.15))<1.55;
+    const ground=biomeGround(site.kind,site.biome,x,z);
+    if(ground==="water")continue;
+    const bare=ground==="road"||ground==="trail";
     const hue=palette[i%palette.length];
     for(let j=0;j<5;j++){
       const px=x+(rnd()-.5)*.42,pz=z+(rnd()-.5)*.42;
