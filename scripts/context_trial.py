@@ -64,6 +64,14 @@ def progress(out: Path, **data: object) -> None:
     report(**data)
 
 
+def refresh_latent(joint: Dynamics, x: Tensor, history: Tensor) -> Tensor:
+    """Replace only the 64 JEPA features, keeping any causal sensor channels."""
+    if x.ndim != 3 or x.shape[2] < 174 or history.shape != (x.shape[0] * x.shape[1], 21, 6):
+        raise ValueError("Expected one second of history per decision")
+    latent = joint.encoder(inputs(history)).unflatten(0, x.shape[:2])
+    return torch.cat([x[:, :, :110], latent, x[:, :, 174:]], 2)
+
+
 def fit(
     groups: list[Group],
     arm: str,
@@ -121,8 +129,7 @@ def fit(
                 raw = torch.cat([s[idx] for s, idx in zip(series, clips, strict=True)]).flatten(
                     0, 1
                 )
-                latent = joint.encoder(inputs(raw[:, :21])).unflatten(0, r.shape)
-                x = torch.cat([x[:, :, :110], latent], 2)
+                x = refresh_latent(joint, x, raw[:, :21])
                 auxiliary = dynamics_loss(joint, teacher, raw, x.new_zeros(len(raw), 4, 25))
             if supervise is None:
                 outputs = model(x.flatten(0, 1), r.flatten())

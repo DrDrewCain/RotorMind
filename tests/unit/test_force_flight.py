@@ -94,3 +94,30 @@ def test_zero_initialized_force_correction_matches_parent(mode):
     features = torch.cat([x, history(s[:, :21])], 1)
     for old, new in zip(parent(x, route), model(features, route), strict=True):
         torch.testing.assert_close(old, new, rtol=0, atol=0)
+
+
+def test_refreshing_latent_keeps_observed_force_features_and_gradients():
+    from scripts.context_trial import refresh_latent
+
+    h = series()[:, :21]
+    encoder = Dynamics()
+    x, _ = observe(Bank(h, torch.empty(0), ["a", "b"]), encoder)
+    original = torch.cat([x, history(h)], 1).detach().unsqueeze(0)
+    masked = original.clone()
+    masked[..., 110:174] = torch.nan
+    out = refresh_latent(encoder, masked, h)
+    torch.testing.assert_close(out, original)
+    out.square().mean().backward()
+    assert any(p.grad is not None and p.grad.abs().sum() > 0 for p in encoder.encoder.parameters())
+    with pytest.raises(ValueError):
+        refresh_latent(encoder, masked, series())
+
+
+def test_encoder_screen_rejects_unmatched_training():
+    from scripts.force_encoder import verify_pair
+
+    ref = dict(draws="a", exposure="b", pxSeen=300, initial_lr=0.001, params=90000)
+    verify_pair(ref.copy(), ref)
+    for key in ref:
+        with pytest.raises(ValueError):
+            verify_pair({**ref, key: None}, ref)

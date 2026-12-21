@@ -1,0 +1,6 @@
+{
+  "question": "Can updating the latent motion encoder improve the force and direction predictions together?",
+  "reference": "5481571cda8a47c37a778ad03270079948e885e76202c3fef5738652a3a3be0c",
+  "training": "Match the learned arm in flight-force.json exactly on sources, parent, seed, exposure, optimizer and 1040 steps. Unfreeze its JEPA dynamics module at initial 0.0002 with cosine decay. Add the existing half-weighted JEPA objective on the same trajectory without control inputs. Retain every causal physical channel. Use final epoch only.",
+  "evaluation": "Development screen only. Keep every existing EuRoC development and PX4Forecast validation clock. Forecast from one observed second, no pilot commands or future inputs. Score each fixed and delayed adaptive prediction before feedback. Replay EuRoC on a one-second clock, PX4 validation accelerated. Compare the saved learned head and paired encoder from flight-force.json. Require 90 percent per fixed and adaptive direction, macro recall, changes, climb precision, climb recall and climb onsets with all classes represented. Require no loss in accuracy versus the reference and no increase in mean velocity vector error after one second in either group. No promotion, no test-set evaluation or new data selection in this study."
+}

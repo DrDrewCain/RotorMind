@@ -45,7 +45,14 @@ def initialize(root: Path) -> tuple[Force, Dynamics]:
 
 
 def train_arm(
-    mode: str, parent: Force, folder: Path, groups: list[Group], refs: list[Tensor]
+    mode: str,
+    parent: Force,
+    folder: Path,
+    groups: list[Group],
+    refs: list[Tensor],
+    *,
+    joint: Dynamics | None = None,
+    series: list[Tensor] | None = None,
 ) -> dict:
     draws = sha256()
     counts = torch.zeros(len(groups[-1].x), dtype=torch.long)
@@ -70,6 +77,8 @@ def train_arm(
         seed=SEED,
         supervise=supervise,
         exposure=counts,
+        joint=joint,
+        series=series,
     )
     info = json.loads((folder / "progress.json").read_bytes())
     if info["initial_lr"] != 0.001 or info["step"] != 1040:

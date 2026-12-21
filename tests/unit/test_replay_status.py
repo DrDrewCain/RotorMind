@@ -18,9 +18,7 @@ def test_concurrent_reports_retain_each_final_result(tmp_path):
     keys = ["flight", "audio", "camera", "panorama"]
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(writer, keys))
-    assert json.loads(path.read_bytes()) == {
-        "prior": True, **{key: {"step": 11} for key in keys}
-    }
+    assert json.loads(path.read_bytes()) == {"prior": True, **{key: {"step": 11} for key in keys}}
 
 
 def test_invalid_report_preserves_prior_status(tmp_path):
