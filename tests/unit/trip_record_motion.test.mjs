@@ -6,6 +6,8 @@ import {manifest,roverSource,chicago,chicagoPlace} from "./trip_fixtures.mjs";
 const run=options=>recordRovers(roverWorld({layer:chicago,manifest,seed:3,rovers:3,source:roverSource}),{seed:3,seconds:1500,place:chicagoPlace,...options});
 const sensed=run({sense:true});
 const at=name=>SENSE_FIELDS.indexOf(name);
+const MILLIMETRE=.001;
+const ROUNDING_ERROR_M=Math.hypot(MILLIMETRE/2,MILLIMETRE/2);
 
 test("sensing records each rover once a second as it could sense itself and its surroundings, and changes nothing the fleet does",()=>{
   assert.equal(JSON.stringify(run({sense:true})),JSON.stringify(sensed));
@@ -25,7 +27,7 @@ test("sensing records each rover once a second as it could sense itself and its 
   assert.ok(sensed.meta.weather.length>=25&&sensed.meta.weather.every(w=>w.length===sensed.meta.weatherFields.length));
 });
 
-test("each sensed row lists the nearest people, cars and machines within the radius in the rover's own frame, nearest first",()=>{
+test("each sensed row lists the nearest people, cars and machines within the radius in the rover's own frame, nearest first, to the millimetre the row is written in",()=>{
   let seen=0;
   for(const rows of Object.values(sensed.motion))for(const row of rows){
     let last=0;
@@ -34,7 +36,8 @@ test("each sensed row lists the nearest people, cars and machines within the rad
       assert.ok([0,1,2,3].includes(kind));
       if(!kind){assert.equal(f,0);assert.equal(s,0);continue;}
       const d=Math.hypot(f,s);
-      assert.ok(d<=SENSE_RADIUS_M+1e-6&&d+1e-6>=last);
+      assert.ok(d<=SENSE_RADIUS_M+ROUNDING_ERROR_M);
+      assert.ok(d>=last-2*ROUNDING_ERROR_M);
       last=d;seen++;
     }
     for(let k=0;k<8;k++){const free=row[at("free_"+k)];assert.ok(free>=0&&free<=SENSE_RAY_M);}
