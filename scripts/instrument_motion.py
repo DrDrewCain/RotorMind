@@ -170,8 +170,9 @@ def fit(
     label: str | None = None,
     build: Callable[[str, int], Forecast] = Forecast,
     train_shift: Tensor | None = None,
+    sample: Callable[[torch.Generator], list[Tensor]] | None = None,
 ) -> Forecast:
-    if len(groups) != 2:
+    if sample is None and len(groups) != 2:
         raise ValueError("Both training sources required")
     torch.manual_seed(SEED)
     g = torch.Generator().manual_seed(SEED)
@@ -188,7 +189,11 @@ def fit(
     for epoch in range(1, EPOCHS + 1):
         model.train()
         for _ in range(STEPS):
-            idx = [torch.randint(len(x.now), (80,), generator=g) for x, _ in groups]
+            idx = (
+                sample(g)
+                if sample is not None
+                else [torch.randint(len(x.now), (80,), generator=g) for x, _ in groups]
+            )
             b = Signals(
                 *(
                     torch.cat([x[k][i] for i, (x, _) in zip(idx, groups, strict=True)])

@@ -165,6 +165,11 @@ def context(velocity: Tensor, logits: Tensor, z: Tensor) -> Tensor:
     return torch.cat([eye, motion, F.normalize(z, dim=2)], dim=2)
 
 
+def correct_step(state: Tensor, prediction: Tensor, features: Tensor, label: Tensor) -> Tensor:
+    gradient = prediction @ features - features[label]
+    return 0.985 * state - 0.35 * gradient
+
+
 def adapt(logits: Tensor, x: Tensor, y: Tensor, lag: int) -> tuple[Tensor, int]:
     """Online cross-entropy descent. Apply only a completed forecast's gradient once."""
     if (
@@ -186,8 +191,7 @@ def adapt(logits: Tensor, x: Tensor, y: Tensor, lag: int) -> tuple[Tensor, int]:
     for t in range(len(y)):
         due = t - lag
         if due >= 0:
-            gradient = predictions[due] @ x[due] - x[due, y[due]]
-            state = 0.985 * state - 0.35 * gradient
+            state = correct_step(state, predictions[due], x[due], y[due])
             updates += 1
         correction = (x[t] @ state).clamp(-1.5, 1.5)
         predictions.append((logits[t] + correction).softmax(0))

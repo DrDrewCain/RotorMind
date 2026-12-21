@@ -12,27 +12,29 @@ from .flight_dynamics import Dynamics
 from .flight_recall import report
 from .flight_update import FEATURES, SPEC, Learner, advance, past_outcomes, segments
 from .inertial_stream import Windows, collect
-from .instrument_motion import encode
+from .instrument_motion import Forecast, Signals, encode
+from .flight_exposure import SPEC as EXPOSURE
+from .forecast_pool import Pool
+from .sequence_flight import context, correct_step
 from .recorded_words import digest
 from .trajectory_memory import LATENT, load_inputs
 from .turn_trial import save
 from .world_adapter import fingerprint
 
 
-class Observer:
+class FlightClock:
     """One observer per flight. The caller supplies a regular one-second clock."""
 
-    def __init__(self, net: Dynamics, model: Learner) -> None:
+    def __init__(self, net: Dynamics, model: torch.nn.Module) -> None:
         if net.training or model.training:
             raise ValueError("Set models to evaluation mode")
         self.net = net
-        self.model = model
         self.last: int | None = None
         self.updates = 0
-        self.weights = torch.zeros(1, FEATURES, 4)
         self.last_observation: Tensor
-        self.keys: Tensor
-        self.logits: Tensor
+
+    def predict(self, inputs: Signals, history: Tensor, measured: Tensor, reset: bool) -> dict:
+        raise NotImplementedError
 
     @torch.inference_mode()
     def issue(self, tick: int, history: Tensor, instruments: Tensor) -> dict:
@@ -50,17 +52,9 @@ class Observer:
         if feedback is not None and not torch.equal(self.last_observation, history[0]):
             raise ValueError("Motion history does not continue prior observation")
         inputs = encode(Windows(history[None], instruments[None], torch.empty(0)), self.net)
-        raw = self.model.model(inputs).logits
-        keys = self.model.keys(inputs, raw)
         measured = past_outcomes(history[None])
-        if feedback is None:
-            weights, logits = torch.zeros_like(self.weights), raw
-        else:
-            weights, logits = advance(self.weights, self.logits, self.keys, measured, raw, keys)
-        if not (logits.isfinite().all() and weights.isfinite().all() and keys.isfinite().all()):
-            raise ValueError("Non-finite forecast")
+        prediction = self.predict(inputs, history, measured, feedback is None)
         self.updates = self.updates + 1 if feedback is not None else 0
-        self.weights, self.keys, self.logits = weights, keys, logits
         self.last = tick
         self.last_observation = history[-1].clone()
         return dict(
@@ -68,22 +62,88 @@ class Observer:
             updates=self.updates,
             feedback=feedback,
             observed=measured[0].tolist(),
+            **prediction,
+        )
+
+
+class Observer(FlightClock):
+    def __init__(self, net: Dynamics, model: Learner) -> None:
+        super().__init__(net, model)
+        self.model = model
+        self.weights = torch.zeros(1, FEATURES, 4)
+        self.keys: Tensor
+        self.logits: Tensor
+
+    def predict(self, inputs: Signals, history: Tensor, measured: Tensor, reset: bool) -> dict:
+        raw = self.model.model(inputs).logits
+        keys = self.model.keys(inputs, raw)
+        if reset:
+            weights, logits = torch.zeros_like(self.weights), raw
+        else:
+            weights, logits = advance(self.weights, self.logits, self.keys, measured, raw, keys)
+        if not (logits.isfinite().all() and weights.isfinite().all() and keys.isfinite().all()):
+            raise ValueError("Non-finite forecast")
+        self.weights, self.keys, self.logits = weights, keys, logits
+        return dict(
             forecast=logits[0].argmax(1).tolist(),
             fixed=raw[0].argmax(1).tolist(),
             weights=sha256(weights.numpy().tobytes()).hexdigest(),
         )
 
 
-def run(root: Path, folder: Path, out: Path) -> None:
+class PoolObserver(FlightClock):
+    """One pending gradient, four expert votes and bounded cycle history per flight."""
+
+    def __init__(self, net: Dynamics, model: Forecast) -> None:
+        super().__init__(net, model)
+        self.model = model
+        self.weights: Tensor
+        self.features: Tensor
+        self.online: Tensor
+        self.pool: Pool
+
+    def predict(self, inputs: Signals, history: Tensor, measured: Tensor, reset: bool) -> dict:
+        logits = self.model(inputs).logits[0]
+        if not logits.isfinite().all():
+            raise ValueError("Non-finite forecast")
+        logp = logits[-1].log_softmax(0)
+        features = context(inputs.now, logp[None], logp.new_zeros((1, 7, 1)))[0]
+        if reset:
+            self.pool = Pool()
+            weights = features.new_zeros(features.size(1))
+        else:
+            weights = correct_step(self.weights, self.online, self.features, measured[0, -1])
+        online = (logp + (features @ weights).clamp(-1.5, 1.5)).softmax(0)
+        vote = self.pool.issue(history[:, :3].numpy(), logp.exp().numpy(), online.numpy())
+        self.features, self.weights, self.online = features, weights, online
+        fixed = logits.argmax(1).tolist()
+        return dict(
+            fixed=fixed,
+            gradient=int(online.argmax()),
+            forecast=[*fixed[:3], int(vote.dynamic.argmax())],
+            mixture=vote.weights.tolist(),
+            weights=sha256(weights.numpy().tobytes()).hexdigest(),
+        )
+
+
+def run(root: Path, folder: Path, out: Path, arm: str = "learned") -> None:
     torch.set_num_threads(1)
     out.mkdir(exist_ok=False)
     net, _ = load_inputs(root)
     locks = json.loads((folder / "checkpoints.json").read_bytes())
-    lock = locks["models"]["learned"]
-    path = folder / "learned.pt"
-    if digest(path) != lock["sha"] or digest(SPEC) != locks["policy"]:
+    if arm not in ("learned", "control", "focused"):
+        raise ValueError("Unknown replay")
+    spec = SPEC if arm == "learned" else EXPOSURE
+    lock = locks["models"][arm]
+    path = folder / (arm + ".pt")
+    if (
+        digest(path) != lock["sha"]
+        or digest(spec) != locks["policy"]
+        or digest(folder / "training.json") != locks["training"]
+        or locks["encoder"] != LATENT
+    ):
         raise ValueError("Wrong checkpoint")
-    model = Learner().eval()
+    model: Learner | Forecast = Learner().eval() if arm == "learned" else Forecast("rotor").eval()
     model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
     streams, audit = collect(root)
     if audit != json.loads((folder / "training.json").read_bytes())["sources"]:
@@ -93,7 +153,12 @@ def run(root: Path, folder: Path, out: Path) -> None:
     ranges = list(segments(g.flights))
     if len(ranges) != 4 or len(g.flights) != 448:
         raise ValueError("Wrong validation set")
-    observers = {a: Observer(net, model) for a, _ in ranges}
+    if fingerprint(model) != lock["hash"]:
+        raise ValueError("Changed model")
+    observers: dict[int, FlightClock] = {
+        a: Observer(net, model) if isinstance(model, Learner) else PoolObserver(net, model)
+        for a, _ in ranges
+    }
     issued: dict[int, dict] = {}
     correct = 0
     fixed = 0
@@ -140,9 +205,9 @@ def run(root: Path, folder: Path, out: Path) -> None:
             )
 
     # Open the reference only once every online forecast has been written.
-    ref = folder / "evaluation/euroc-learned.jsonl"
+    ref = folder / ("evaluation/euroc-" + arm + ".jsonl")
     results = json.loads((folder / "evaluation/results.json").read_bytes())
-    matched = results["results"]["euroc"]["learned"]
+    matched = results["results"]["euroc"][arm]
     if digest(ref) != matched["trace"] or results["checkpoints"] != locks:
         raise ValueError("Unverified reference")
     rows = list(map(json.loads, ref.read_bytes().splitlines()))
@@ -150,6 +215,7 @@ def run(root: Path, folder: Path, out: Path) -> None:
         item = issued[i]
         if (
             any(item[k] != r[k] for k in ("file", "t", "feedback"))
+            or ("gradient" in item and item["gradient"] != r["gradient"])
             or item["fixed"] != r["predictions"]
             or item["forecast"][-1] != r["adaptive"]
             or item["observed"][-1] != r["now"]
@@ -191,5 +257,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "training", "out"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--arm", choices=["learned", "control", "focused"], default="learned")
     args = parser.parse_args()
-    run(args.root, args.training, args.out)
+    run(args.root, args.training, args.out, args.arm)
