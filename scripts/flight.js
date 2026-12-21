@@ -2111,10 +2111,45 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     return null;
   }
   function pinErrand(index,job){
+    if(job.kind==="deliver"&&!stopped())contest(index,job);
     const taken=[...otherPins(index),...standingBesides(index)],stand=crowds(job.point,taken)?standNear(job.point,taken):null;
     if(stand&&job.kind!=="deliver")job.point=stand;
     job.stand=job.kind==="deliver"?stand:null;
+    if(job.stand)job.expectedAt=clock+secondsTo(index,job.point);
     pins.set(index,job.stand??job.point);
+  }
+  function holds(k,point){
+    const job=errands.get(k);
+    return job?.kind==="deliver"&&!job.stand&&!job.arrived&&!job.winch&&pins.get(k)===job.point&&distance(job.point,point)<pinGap;
+  }
+  function inLine(k,point){
+    const job=errands.get(k);
+    return job?.kind==="deliver"&&Boolean(job.stand)&&pins.get(k)===job.stand&&distance(job.point,point)<pinGap;
+  }
+  function ahead(k,i){
+    const a=errands.get(k).expectedAt,b=errands.get(i).expectedAt;
+    return a<b||a===b&&k<i;
+  }
+  function lineAhead(index,point){
+    return [...errands.keys()].some(k=>k!==index&&inLine(k,point)&&ahead(k,index));
+  }
+  function yieldTo(index,point){
+    const holder=[...errands.keys()].find(k=>k!==index&&holds(k,point));
+    if(holder===undefined)return false;
+    const held=errands.get(holder),theirs=clock+secondsTo(holder,held.point);
+    if(!(clock+secondsTo(index,point)<theirs))return false;
+    const stand=standNear(held.point,[...otherPins(holder),held.point]);
+    if(!stand)return false;
+    held.stand=stand;held.expectedAt=theirs;pins.set(holder,stand);
+    return true;
+  }
+  function contest(index,job){
+    if(![...errands.keys()].some(k=>k!==index&&inLine(k,job.point)))yieldTo(index,job.point);
+  }
+  function overtakes(index,job){
+    if(job.tried===job.stand||!standsStill(index)||distance(here(index),job.stand)>=pinGap||lineAhead(index,job.point))return false;
+    job.tried=job.stand;
+    return yieldTo(index,job.point);
   }
   function standingBesides(index){
     return stopped()?poses.map((_,i)=>i).filter(i=>i!==index&&!excused(i)).map(here):[];
@@ -2716,13 +2751,21 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       stalled=true;
     }
   }
-  function droneRoute(i,point,from,payload,hover=0,path=flownPath(space,from,point)){
-    if(!path)return null;
+  function routeMeasure(i,from,path){
     let climb=0,descent=0,at=from;
     for(const p of path){climb+=Math.max(0,p.y-at.y);descent+=Math.max(0,at.y-p.y);at=p;}
     const length=routeLength(from,path);
     const moving=from.x===poses[i].x&&from.y===poses[i].y&&from.z===poses[i].z?velocities[i]:{x:0,y:0,z:0};
-    return {length:length/perMetre,seconds:acrossSeconds(motion,length,from,path,moving)+travelSeconds(climb,motion.climb,motion.liftUp,motion.liftBraking)+travelSeconds(descent,motion.descent,motion.liftUp,motion.liftBraking),climb:climb/perMetre,crossings:0,energy:energy?energy.expectedCost(from,path,{payload,hover}):0,price:energy?energy.pathCost(from,path,{payload}):0,spare:energy?energy.margin(i,from,path,{payload}):Infinity,windy:energy?energy.tooWindy(from,path):null,path};
+    return {length,climb,seconds:acrossSeconds(motion,length,from,path,moving)+travelSeconds(climb,motion.climb,motion.liftUp,motion.liftBraking)+travelSeconds(descent,motion.descent,motion.liftUp,motion.liftBraking)};
+  }
+  function secondsTo(i,point){
+    const from=here(i),path=routes.path(from,point);
+    return path?routeMeasure(i,from,path).seconds:Infinity;
+  }
+  function droneRoute(i,point,from,payload,hover=0,path=flownPath(space,from,point)){
+    if(!path)return null;
+    const {length,climb,seconds}=routeMeasure(i,from,path);
+    return {length:length/perMetre,seconds,climb:climb/perMetre,crossings:0,energy:energy?energy.expectedCost(from,path,{payload,hover}):0,price:energy?energy.pathCost(from,path,{payload}):0,spare:energy?energy.margin(i,from,path,{payload}):Infinity,windy:energy?energy.tooWindy(from,path):null,path};
   }
   function sendErrand(i,job){
     const recalled=energy?.release(i)??false;
@@ -3121,7 +3164,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       if(chargeTrip(index))continue;
       if(waitsForPickup(job)&&stopped())job.patience+=dt;
       if(waitsForPickup(job)&&clock-job.assignedAt>job.patience){giveBack(index,job);moved=true;continue;}
-      if(job.stand&&!flightless(index)&&!crowds(job.point,otherPins(index))){job.stand=null;pins.set(index,job.point);moved=true;continue;}
+      if(job.stand&&!flightless(index)&&(!crowds(job.point,otherPins(index))&&!lineAhead(index,job.point)||overtakes(index,job))){job.stand=null;pins.set(index,job.point);moved=true;continue;}
       if(visiting(job)&&job.arrived){
         job.held=(job.held??0)+dt;
         if(job.held>=clickHold){errands.delete(index);pins.delete(index);freed.add(index);visitDone(index,job,nextWork(index));moved=true;}
