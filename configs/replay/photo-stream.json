@@ -1,0 +1,12 @@
+{
+  "purpose":"Independent real photographic retrieval with the live adapter from core step 720. No synthetic imagery, simulator training during this evaluation, noise augmentation, transcript, filename, metadata or camera coordinates as model input.",
+  "source":"https://huggingface.co/datasets/LiteCalib/CommonsPano",
+  "revision":"365cb46c375c3119722c3755e1b950b943fb1a39",
+  "table":"7229b8983f34d2a2f08da23b9af94a4532ea2d9b563188a1cc9fe0d19614dce4",
+  "plan":"78edba986e5dcae96ad1135675aa7d04b0536091d85c41d150918477aa43ffb6",
+  "adapter":"197312b602c986011f95d7120c136660ec2764107be69929356de8ba1b4fc720",
+  "core":"15558d211ff439ee3fece240644c589a91e68a251192fc96f75332be0c6e2dfa",
+  "sampling":"Ordered reserves. First 192 eligible test photos, each with a distinct uploader and author string, first 128 updates. No identity overlap between roles or prior photographic banks under normalized metadata. Reject before scoring only for missing or invalid source, restrictions, suspected nonphotographic material, non-360 view or duplicate. Lock identities before any forward pass. Check raw and projected hashes against all training and prior study photographs. Check near-duplicates with centered correlation on 32 by 16 RGB grids across cyclic longitude shifts at 0.985 or above. Do not drop hard, dark or tilted views.",
+  "testing":"Three disjoint 64-way banks. For each, hide each face once and count ties as misses. Compare unchanged fixed checkpoint with the evolving shadow model before any feedback. After each of the first two banks, take one update on a separate never-tested 64-photo bank. Never optimize on a test photo. Retain the usual permutation checks. Include a fully identical bank as a negative control. Verify deterministic replay and no changes outside the panorama and seam branches.",
+  "threshold":"Both fixed and adaptive must reach 90% pooled, 90% on each bank and 90% for each face pooled. Require the lower endpoint of a two-sided 95% interval from 10000 stratified bootstrap replicates resampling whole panoramas within each bank to reach 90% overall. All integrity controls must pass. This is retrieval, not real-time control or independent flight readiness."
+}
