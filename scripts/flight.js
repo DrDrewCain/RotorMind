@@ -1176,6 +1176,22 @@ export function flownPath(space,from,to){
   return [{x:from.x,y:lane,z:from.z},...line.map(p=>({x:p.x,y:lane,z:p.z})),{x:to.x,y:to.y,z:to.z}];
 }
 
+const exactly=value=>Object.is(value,-0)?"-0":String(value);
+
+function keptRoutes(space){
+  let current=new Map(),previous=new Map();
+  function path(from,to){
+    const key=[from.x,from.y,from.z,to.x,to.y,to.z,maxAltitude(space.site)].map(exactly).join(" ");
+    if(!current.has(key))current.set(key,previous.has(key)?previous.get(key):flownPath(space,from,to));
+    return current.get(key)?.map(({x,y,z})=>({x,y,z}))??null;
+  }
+  function turn(){
+    previous=current;
+    current=new Map();
+  }
+  return {path,turn};
+}
+
 function targetProblem(space,targets,count,stays){
   if(!Array.isArray(targets)||targets.length!==count)return "Give one target for each drone";
   if(targets.some(p=>!p||!space.safe(p.x,p.y,p.z)))return "Outside the map or unsafe altitude";
@@ -2385,6 +2401,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     if(sinceBattery>=policy.every){sinceBattery=0;tendBattery();}
     if(state.kind==="scan")return;
     const due=energy.due(poses,dt,i=>errands.has(i),dropNeed),{back,checked}=due,[leave,moves]=[due.leave,due.moves].map(entries=>entries.filter(({index})=>!flightless(index)));
+    if(checked)turnRoutes();
     for(const {index} of [...due.leave,...due.moves])if(flightless(index))energy.release(index);
     for(const {index,bay,charger} of [...leave,...moves]){pins.set(index,bay);chargerOf.set(index,charger);}
     for(const index of back){pins.delete(index);asked.delete(index);}
@@ -2699,8 +2716,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       stalled=true;
     }
   }
-  function droneRoute(i,point,from,payload,hover=0){
-    const path=flownPath(space,from,point);
+  function droneRoute(i,point,from,payload,hover=0,path=flownPath(space,from,point)){
     if(!path)return null;
     let climb=0,descent=0,at=from;
     for(const p of path){climb+=Math.max(0,p.y-at.y);descent+=Math.max(0,at.y-p.y);at=p;}
@@ -2714,11 +2730,19 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     errands.set(i,job);pinErrand(i,job);asked.delete(i);
     return {recalled};
   }
-  const perMetre=space.site.city?.scale??1,motion=motionOf(space);
+  const perMetre=space.site.city?.scale??1,motion=motionOf(space),routes=keptRoutes(space);
+  let turnedAt=0;
+  function turnRoutes(){
+    routes.turn();
+    turnedAt=clock;
+  }
   const fleetVehicles=poses.map((_,i)=>({id:"D"+(i+1),kind:"drone",air:true,speed:motion.cruise,payload:droneLift,range:energy?.range??Infinity,whPerKm:energy?.whPerKm,index:i,rangeKm:energy?energy.range/perMetre/1000:0,
     pose:()=>({x:poses[i].x,y:poses[i].y,z:poses[i].z,yaw:poses[i].yaw}),
     get standing(){return stopped()&&!excused(i);},
-    routeTo:(point,from,{payload,handling=false})=>droneRoute(i,point,from??poses[i],payload,handling?winchDown+winchUp:0),
+    routeTo:(point,from,{payload,handling=false})=>{
+      const at=from??poses[i];
+      return droneRoute(i,point,at,payload,handling?winchDown+winchUp:0,routes.path(at,point));
+    },
     assign:job=>sendErrand(i,job),
     get busy(){return errands.has(i)||i===lock?.index||asked.has(i)||inspecting(i);},
     get charging(){return energy?.recharging(i)??false;},
@@ -3282,7 +3306,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     report(activity,phase+" · "+summary);
   }
   return {
-    tick:dt=>attempt(()=>{clock+=dt;advance(dt);watchErrands(dt);if(energy)energize(dt);searchWhileFlying();}),observe,status,stop:stopAll,
+    tick:dt=>attempt(()=>{clock+=dt;advance(dt);watchErrands(dt);if(energy)energize(dt);if(clock-turnedAt>=2*policy.every)turnRoutes();searchWhileFlying();}),observe,status,stop:stopAll,
     deliver(order){
       const job={id:order.id,kind:"deliver",tier:order.tier??"express",label:capitalFirst(order.parcel.label)+" to "+order.to.name,from:order.from,to:order.to,parcel:order.parcel,
         payload:order.payload??order.parcel.kg,due:order.due,placed:placings.has(order.placed)?order.placed:null,stage:"pickup",point:hoverOver(space,order.from.set),placedAt:clock,distance:0,carrying:false,winch:null};

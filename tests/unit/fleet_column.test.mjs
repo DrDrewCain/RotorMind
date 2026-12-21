@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {airspace,packagesFor,valley,oneAtATime,SETTLE_EFFORT} from "../../scripts/flight.js";
+import {airspace,packagesFor,valley,oneAtATime,conflictAt,SETTLE_EFFORT} from "../../scripts/flight.js";
 import {hash,rng} from "../../scripts/living_world.js";
 
 const stride=7,second=60;
@@ -26,7 +26,6 @@ const at=(track,n)=>{
   const k=Math.min(n,track.end)*stride;
   return {x:track.data[k],y:track.data[k+1],z:track.data[k+2]};
 };
-const tooNear=(a,b)=>Math.abs(a.y-b.y)<1&&Math.hypot(a.x-b.x,a.z-b.z)<1.2;
 const reaches=(track,target)=>{
   const end=at(track,track.end);
   return Math.hypot(end.x-target.x,end.y-target.y,end.z-target.z)<1e-6;
@@ -51,9 +50,8 @@ test("the two drones in one column are still planned together, and no two of the
   const lower=groupOf(sent,0),upper=groupOf(sent,1);
   assert.ok(lower&&upper,"a drone of the column was never sent");
   assert.equal(lower,upper,"the column was split: D1 with D"+lower.group.map(i=>i+1).join(", D")+", D2 with D"+upper.group.map(i=>i+1).join(", D"));
-  const tracks=sent.at(-1).tracks,length=Math.max(...tracks.map(track=>track.end));
+  const tracks=sent.at(-1).tracks;
   targets.forEach((target,i)=>assert.ok(reaches(tracks[i],target),"D"+(i+1)+" does not end at its goal"));
-  const near=[];
-  for(let n=0;n<=length;n++)tracks.forEach((mine,i)=>tracks.slice(i+1).forEach((theirs,k)=>{if(tooNear(at(mine,n),at(theirs,n)))near.push("D"+(i+1)+" and D"+(i+2+k)+" at frame "+n);}));
-  assert.deepEqual(near.slice(0,5),[]);
+  const near=tracks.flatMap((mine,i)=>tracks.slice(i+1).map((theirs,k)=>({pair:"D"+(i+1)+" and D"+(i+2+k),frame:conflictAt(mine,[theirs])})));
+  assert.deepEqual(near.filter(({frame})=>frame>=0).map(({pair,frame})=>pair+" at frame "+frame),[]);
 });
