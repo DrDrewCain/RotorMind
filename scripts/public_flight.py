@@ -126,8 +126,14 @@ def trajectories(a: dict, q: dict, land: dict, status: dict) -> list[Tensor]:
 
 
 def selection(
-    folder: Path, *, reserve: Path | None = None, additional: Path | None = None
+    folder: Path,
+    *,
+    reserve: Path | None = None,
+    additional: Path | None = None,
+    followup: Path | None = None,
 ) -> list[dict]:
+    if followup is not None and additional is None:
+        raise ValueError("Check additional aircraft first")
     policy = json.loads(PLAN.read_bytes())
     prior = folder.parent / "px4forecast" / "ATTRIBUTION.jsonl"
     catalog = folder / "catalog.json"
@@ -207,7 +213,20 @@ def selection(
             or extra != json.loads(additional.read_bytes())
         ):
             raise ValueError("Additional aircraft overlap or roster changed")
-        return extra
+        if followup is None:
+            return extra
+        holdout = [
+            dict(**buckets[g][i], group=g, slot=i, partition="transfer")
+            for i in range(49, 59)
+            for g in GROUPS
+        ]
+        if (
+            len({p["vehicle"] for p in combined + holdout}) != 236
+            or len({p["log_id"] for p in combined + holdout}) != 236
+            or holdout != json.loads(followup.read_bytes())
+        ):
+            raise ValueError("Unexpected follow-up aircraft")
+        return holdout
     if additional is not None:
         raise ValueError("Check prior reservations before adding aircraft")
     return plan
@@ -222,7 +241,11 @@ def read_windows(path: Path) -> list[Tensor]:
     return trajectories(a, q, land, s)
 
 
-def cohort(folder: Path, plan: list[dict], split: str, others: list[Bank]) -> tuple[Bank, dict]:
+def cohort(
+    folder: Path, plan: list[dict], split: str, others: list[Bank], *, followup: bool = False
+) -> tuple[Bank, dict]:
+    if followup and split != "transfer":
+        raise ValueError("Reserved for evaluation")
     if split not in ("train", "transfer"):
         raise ValueError("Probes cannot enter the trial")
     seen = set().union(*(motion_keys(b) for b in others))
@@ -276,6 +299,7 @@ def cohort(folder: Path, plan: list[dict], split: str, others: list[Bank]) -> tu
         meta.update(
             n=len(b.flights), segments=len(rows), sha=entry["sha"], payload=entry["payload"]
         )
-    if len(audit) != (56 if split == "train" else 36) or not parts:
+    expected = 40 if followup else (56 if split == "train" else 36)
+    if len(audit) != expected or not parts:
         raise ValueError("Incomplete selection")
     return pack(parts), audit

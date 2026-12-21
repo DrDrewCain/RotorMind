@@ -178,8 +178,17 @@ def passes(name: str, models: dict, climbs: dict, vehicles: int) -> bool:
         "pattern",
     ):
         return False
+    return forecast_gate(
+        name, models["impulse"], models["motion"], models["measured"], climbs, vehicles
+    )
+
+
+def forecast_gate(
+    name: str, candidate: dict, baseline: dict, control: dict, climbs: dict, vehicles: int
+) -> bool:
+    """Apply the same seven-direction acceptance criteria to matched experiments."""
     for mode in ("fixed", "adaptive"):
-        m = models["impulse"][mode]
+        m = candidate[mode]
         onset = climbs[mode]["start"]
         if (
             not qualifies(m)
@@ -190,9 +199,9 @@ def passes(name: str, models: dict, climbs: dict, vehicles: int) -> bool:
             or onset["correct"] < 0.9 * onset["n"]
             or m["correct"]
             < max(
-                models["motion"][mode]["correct"],
-                models["measured"][mode]["correct"],
-                models["impulse"]["fixed"]["correct"],
+                baseline[mode]["correct"],
+                control[mode]["correct"],
+                candidate["fixed"]["correct"],
                 m["steady"]["n"],
                 249 if name == "euroc" else 0,
             )
@@ -204,7 +213,7 @@ def passes(name: str, models: dict, climbs: dict, vehicles: int) -> bool:
             or m["changed"]["n"] < 100
             or m["climbs"] < 30
             or onset["n"] < 10
-            or not models["impulse"]["intervals"][mode][0] >= 0.9
+            or not candidate["intervals"][mode][0] >= 0.9
         ):
             return False
     return True
@@ -254,8 +263,14 @@ def restore(root: Path, out: Path) -> tuple[dict, dict[str, tuple[Dynamics, Cont
 
 
 def previous_banks(root: Path) -> list[Bank]:
+    return previous_cohorts(root)[0]
+
+
+def previous_cohorts(root: Path) -> tuple[list[Bank], list[Bank], list[Bank]]:
+    """Return the full overlap library plus the original development and test banks."""
     _, known = load_inputs(root)
-    prior = [b for group in splits(root, known) for b in group]
+    training, dev, test = splits(root, known)
+    prior = training + dev + test
     folder = root / "external/px4open23"
     plan = selection(folder)
     for split in ("train", "transfer"):
@@ -263,7 +278,7 @@ def previous_banks(root: Path) -> list[Bank]:
         if files != json.loads((root / "public23-01" / (split + ".json")).read_bytes()):
             raise ValueError("Unverified previous selection")
         prior.append(data)
-    return prior
+    return prior, dev, test
 
 
 def prepare(root: Path, out: Path, info: dict) -> dict[str, Stream]:
