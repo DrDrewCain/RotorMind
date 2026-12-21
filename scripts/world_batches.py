@@ -107,6 +107,7 @@ class Inputs:
     refine = False
     seam = False
     plane = True
+    capture_audio = False
     lexicon: Tensor | None = None
 
     def __init__(self, root: Path, frames: Path):
@@ -194,7 +195,7 @@ class Inputs:
         )
 
     def speech(self, rows: list, gen: torch.Generator, start: int = 0) -> Batch:
-        inputs, targets = [], []
+        inputs, targets, signals = [], [], []
         for i, row in enumerate(rows):
             key = row["sha256"]
             if len(key) != 64 or not all(c in "0123456789abcdef" for c in key):
@@ -203,10 +204,16 @@ class Inputs:
             if sha256(raw).hexdigest() != key:
                 raise ValueError("Changed speech clip")
             signal, _ = mixed(torch.from_numpy(from_pcm(raw)), SNR[(start + i) % len(SNR)], gen)
+            if self.capture_audio:
+                signals.append(signal)
             power = spectrum(signal)
             inputs.append(power[sample_frames(power)])
             targets.append(row["label"])
-        return dict(speech=torch.stack(inputs), command=torch.tensor(targets))
+        batch = dict(speech=torch.stack(inputs), command=torch.tensor(targets))
+        if self.capture_audio:
+            batch["wave"] = torch.nn.utils.rnn.pad_sequence(signals, batch_first=True)
+            batch["samples"] = torch.tensor([len(x) for x in signals])
+        return batch
 
     @torch.no_grad()
     def panorama(self, city: str, gen: torch.Generator, gain: float, sigma: float) -> Tensor:

@@ -125,7 +125,9 @@ class Semantic(nn.Module):
         self.visual = nn.Linear(16, 6)
         self.log_temperature = nn.Parameter(torch.tensor(2.0))
 
-    def forward(self, b: Batch) -> dict[str, Tensor]:
+    def forward(
+        self, b: Batch, *, audio_prior: Tensor | None = None, supervise_audio: bool = False
+    ) -> dict[str, Tensor]:
         result = {}
         keys = F.normalize(self.keys + b["key_shift"] if "key_shift" in b else self.keys, dim=1)
         if "text" in b:
@@ -138,7 +140,10 @@ class Semantic(nn.Module):
                 result["language"] = 2 * torch.tanh(result["language"] / 6) + 8 * self.words(b["lexicon"])
         if "marker" in b:
             result["marker"] = self.visual(2 * b["marker"] - 1)
+        if audio_prior is not None and ("speech" not in b or self.command is None or self.acoustic is None):
+            raise ValueError("Audio transfer requires all three speech paths")
         if "speech" in b:
+            proposal = None
             if self.command is not None and self.acoustic is not None:
                 signals = variants(b["speech"]).flatten(0, 1)
 
@@ -147,7 +152,17 @@ class Semantic(nn.Module):
 
                 primary = average(self.sound(signals)[0])
                 detail = average(self.acoustic(signals)[0])
-                query = fuse(primary, detail, average(self.command(signals)), keys)
+                command = average(self.command(signals))
+                if audio_prior is not None:
+                    if audio_prior.shape != primary.shape or not audio_prior.isfinite().all():
+                        raise ValueError("Invalid acoustic evidence")
+                    primary = primary + audio_prior
+                query = fuse(primary, detail, command, keys)
+                if supervise_audio:
+                    # Train on the acoustic proposal. A hard rejection substitutes
+                    # keys[0] and cuts off all gradient to the audio encoders.
+                    proposal = F.normalize(primary + detail + command, dim=1)
+                    result["speech_proposal"] = TEMPERATURE * proposal @ keys.T
             else:
                 query, _ = self.sound(b["speech"])
                 if self.acoustic is not None:
@@ -158,9 +173,11 @@ class Semantic(nn.Module):
                 # Store the visual embeddings by observation slot, with no parcel IDs.
                 memory = (self.visual(2 * b["memory"] - 1).softmax(1) @ keys[5:]).view(-1, 6, 896)
                 banks = memory[torch.arange(len(query)) % len(memory)]
-                result["action"] = self.log_temperature.clamp(1, 4).exp() * torch.einsum(
-                    "bd,bkd->bk", query, F.normalize(banks, dim=2)
-                )
+                bank_keys = F.normalize(banks, dim=2)
+                scale = self.log_temperature.clamp(1, 4).exp()
+                result["action"] = scale * torch.einsum("bd,bkd->bk", query, bank_keys)
+                if proposal is not None:
+                    result["action_proposal"] = scale * torch.einsum("bd,bkd->bk", proposal, bank_keys)
         return result
 
 
@@ -180,8 +197,10 @@ class WorldAdapter(nn.Module):
         self.assignment = nn.Parameter(torch.tensor(info["rank"]))
         self.calibration = nn.Parameter(torch.tensor(info["calibration"]))
 
-    def forward(self, b: Batch) -> dict[str, Tensor]:
-        out: dict[str, Tensor] = self.semantic(b)
+    def forward(
+        self, b: Batch, *, audio_prior: Tensor | None = None, supervise_audio: bool = False
+    ) -> dict[str, Tensor]:
+        out: dict[str, Tensor] = self.semantic(b, audio_prior=audio_prior, supervise_audio=supervise_audio)
         if "camera" in b:
             out["camera"] = self.camera(b["camera"])
         if "panorama" in b:
@@ -249,7 +268,7 @@ def feedback(out: dict[str, Tensor], b: Batch) -> tuple[Counts, dict[str, Tensor
         record("speech", accepted[active] == target[active])
         record("reject_unknown", accepted[~active] == 0)
         record("speech_top1", predicted[active] == target[active])
-        losses["speech"] = F.cross_entropy(out["speech"], target)
+        losses["speech"] = F.cross_entropy(out.get("speech_proposal", out["speech"]), target)
         if "action" in out:
             request = target >= 5
             if request.any():
@@ -261,7 +280,8 @@ def feedback(out: dict[str, Tensor], b: Batch) -> tuple[Counts, dict[str, Tensor
                 record("action", (scores.argmax(1) == answer) & spoken)
                 record("action_heard", spoken)
                 record("action_slot", (scores.argmax(1) == answer)[spoken])
-                losses["action"] = F.cross_entropy(scores, answer)
+                supervised = out.get("action_proposal", out["action"])[request]
+                losses["action"] = F.cross_entropy(supervised, answer)
     if "assignment" in out:
         classify("assignment", b["choice"])
         ratio = out["estimates"] / b["outcome"] - 1
@@ -320,7 +340,7 @@ class Online:
         with torch.no_grad():
             frozen, _ = feedback(self.original(b), b)
         candidate = self.core.prepare(b, True) if self.core else b
-        current, losses = feedback(self.model(candidate), b)
+        current, losses = feedback(self.model(candidate, supervise_audio=True), b)
         loss = torch.stack(list(losses.values())).sum()
         if not loss.isfinite():
             raise ValueError("Invalid feedback")
