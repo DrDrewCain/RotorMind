@@ -2114,7 +2114,19 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     const taken=[...otherPins(index),...standingBesides(index)],stand=crowds(job.point,taken)?standNear(job.point,taken):null;
     if(stand&&job.kind!=="deliver")job.point=stand;
     job.stand=job.kind==="deliver"?stand:null;
+    if(job.stand){job.standAt=clock;job.restedAt=null;}
     pins.set(index,job.stand??job.point);
+  }
+  function inLine(k,point){
+    const job=errands.get(k);
+    return job?.kind==="deliver"&&Boolean(job.stand)&&pins.get(k)===job.stand&&distance(job.point,point)<pinGap;
+  }
+  function waitedLonger(k,i){
+    const a=errands.get(k),b=errands.get(i),restA=a.restedAt??Infinity,restB=b.restedAt??Infinity;
+    return restA<restB||restA===restB&&(a.standAt<b.standAt||a.standAt===b.standAt&&k<i);
+  }
+  function lineAhead(index,point){
+    return [...errands.keys()].some(k=>k!==index&&inLine(k,point)&&waitedLonger(k,index));
   }
   function standingBesides(index){
     return stopped()?poses.map((_,i)=>i).filter(i=>i!==index&&!excused(i)).map(here):[];
@@ -3121,7 +3133,8 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       if(chargeTrip(index))continue;
       if(waitsForPickup(job)&&stopped())job.patience+=dt;
       if(waitsForPickup(job)&&clock-job.assignedAt>job.patience){giveBack(index,job);moved=true;continue;}
-      if(job.stand&&!flightless(index)&&!crowds(job.point,otherPins(index))){job.stand=null;pins.set(index,job.point);moved=true;continue;}
+      if(job.stand&&job.restedAt==null&&standsStill(index)&&Math.hypot(p.x-job.stand.x,p.y-job.stand.y,p.z-job.stand.z)<pinGap)job.restedAt=clock;
+      if(job.stand&&!flightless(index)&&!crowds(job.point,otherPins(index))&&!lineAhead(index,job.point)){job.stand=null;pins.set(index,job.point);moved=true;continue;}
       if(visiting(job)&&job.arrived){
         job.held=(job.held??0)+dt;
         if(job.held>=clickHold){errands.delete(index);pins.delete(index);freed.add(index);visitDone(index,job,nextWork(index));moved=true;}
