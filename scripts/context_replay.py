@@ -60,10 +60,16 @@ def prepare(root: Path, out: Path) -> tuple[Dynamics, dict[str, Context], dict[s
     return encoder, models, banks
 
 
-def issue(b: Bank, encoder: Dynamics, models: dict[str, Context]) -> Iterator[list[dict]]:
+def issue(
+    b: Bank, encoder: Dynamics, models: dict[str, Context], *, extra: torch.Tensor | None = None
+) -> Iterator[list[dict]]:
     """Give each aircraft a bounded prefix. The predictor receives no target tensors."""
     if b.series.shape != (len(b.flights), 21, 6):
         raise ValueError("Pass observed history only")
+    if extra is not None and (
+        len(extra) != len(b.flights) or extra.ndim != 2 or not torch.isfinite(extra).all()
+    ):
+        raise ValueError("Misaligned prefix features")
     flights = list(segments(b.flights))
     for t in range(max(z - a for a, z in flights)):
         idx = [a + t for a, z in flights if a + t < z]
@@ -71,6 +77,8 @@ def issue(b: Bank, encoder: Dynamics, models: dict[str, Context]) -> Iterator[li
         i = torch.tensor(idx)[:, None] + torch.arange(1 - count, 1)
         h = b.series[i].flatten(0, 1)
         x, route = observe(Bank(h, torch.empty(0), [""] * len(h)), encoder)
+        if extra is not None:
+            x = torch.cat([x, extra[i].flatten(0, 1)], 1)
         seen = past_outcomes(h).unflatten(0, i.shape)
         rows = [
             dict(index=j, file=b.flights[j], t=t, now=int(now), feedback=t - 1 if t else None)
@@ -101,10 +109,19 @@ def evaluate(arms: dict, counts: list[int], original: bool = False) -> bool:
 
 
 def verify(
-    name: str, b: Bank, rows: list[dict], models: dict[str, Context], encoder: Dynamics, out: Path
+    name: str,
+    b: Bank,
+    rows: list[dict],
+    models: dict[str, Context],
+    encoder: Dynamics,
+    out: Path,
+    *,
+    extra: torch.Tensor | None = None,
 ) -> dict:
     # Check single-recording inference with independent, batch-computed features.
     x, route = observe(b, encoder)
+    if extra is not None:
+        x = torch.cat([x, extra], 1)
     past = past_outcomes(b.series)
     # prepare() checks the four benchmark clocks against the pinned original traces.
     labels = directions(b.series[:, -1, :3]).tolist()

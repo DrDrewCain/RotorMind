@@ -100,13 +100,21 @@ def passes(item: dict, original: bool) -> bool:
 
 @torch.inference_mode()
 def compare_streams(
-    out: Path, models: dict[str, tuple[Dynamics, Context]], banks: dict[str, Bank], realtime: bool
+    out: Path,
+    models: dict[str, tuple[Dynamics, Context]],
+    banks: dict[str, Bank],
+    realtime: bool,
+    *,
+    extra: dict[str, torch.Tensor] | None = None,
 ) -> dict:
     total = sum(len(b.flights) for b in banks.values())
     first = next(iter(models))
     streams = {
         (k, rule): issue(
-            Bank(b.series[:, :21], torch.empty(0), b.flights), encoder, {"attention": model}
+            Bank(b.series[:, :21], torch.empty(0), b.flights),
+            encoder,
+            {"attention": model},
+            extra=extra[k] if extra is not None else None,
         )
         for k, b in banks.items()
         for rule, (encoder, model) in models.items()
@@ -145,7 +153,15 @@ def compare_streams(
         tick += 1
     for k, b in banks.items():
         for rule, (encoder, model) in models.items():
-            verdict = verify(k, b, rows[k, rule], {"attention": model}, encoder, out / rule)
+            verdict = verify(
+                k,
+                b,
+                rows[k, rule],
+                {"attention": model},
+                encoder,
+                out / rule,
+                extra=extra[k] if extra is not None else None,
+            )
             checked = verdict["arms"]["attention"]
             if any(checked[m] != scores[k][rule][m] for m in ("fixed", "adaptive")):
                 raise ValueError("Mismatched live and offline metrics")

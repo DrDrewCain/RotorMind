@@ -62,7 +62,7 @@ class Context(nn.Module):
         self.axis = nn.Sequential(nn.Linear(58, 64), nn.SiLU(), nn.Linear(64, 48))
         self.readout = nn.Sequential(nn.Linear(96, 64), nn.SiLU(), nn.Linear(64, 36))
 
-    def forward(self, x: Tensor, expert: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+    def representation(self, x: Tensor, expert: Tensor) -> Tensor:
         if (
             x.shape != (len(x), 174)
             or expert.shape != (len(x),)
@@ -75,7 +75,10 @@ class Context(nn.Module):
             if mask.any():
                 common[mask] = net(x[mask])
         view = self.axis(projected(x[:, :110].reshape(-1, 11, 10)))
-        z = self.readout(torch.cat([view, common[:, None].expand(-1, 7, -1)], 2))
+        return torch.cat([view, common[:, None].expand(-1, 7, -1)], 2)
+
+    def forward(self, x: Tensor, expert: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+        z = self.readout(self.representation(x, expert))
         logit, q, k = z.split([4, 16, 16], dim=2)
         return logit.transpose(1, 2), F.normalize(q, dim=2), F.normalize(k, dim=2)
 

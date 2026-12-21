@@ -19,6 +19,7 @@ from .util_field import motion_keys
 
 PLAN = SPEC.with_name("public-flight.json")
 GROUPS = ("takeoff_landing", "offboard", "altitude", "position")
+SENSOR = "timestamp gyro_rad[0] gyro_rad[1] gyro_rad[2] accelerometer_timestamp_relative accelerometer_m_s2[0] accelerometer_m_s2[1] accelerometer_m_s2[2] accelerometer_clipping gyro_clipping"
 TOPICS = {
     "vehicle_local_position": "timestamp vx vy vz v_xy_valid v_z_valid vxy_reset_counter vz_reset_counter",
     "vehicle_attitude": "timestamp q[0] q[1] q[2] q[3] quat_reset_counter",
@@ -43,14 +44,15 @@ def check_status(s: dict) -> None:
         raise ValueError("Unverified hardware flight")
 
 
-def extract(raw: bytes, out: Path) -> dict:
+def extract(raw: bytes, out: Path, *, instruments: bool = False) -> dict:
     """Reduce a public ULog locally. No GPS, pilot data or absolute timestamps."""
     import io
     from pyulog import ULog
 
     if len(raw) > 64 << 20 or not raw.startswith(b"ULog\x01\x12\x35"):
         raise ValueError("Invalid ULog")
-    u = ULog(io.BytesIO(raw), message_name_filter_list=list(TOPICS))
+    topics = {**TOPICS, "sensor_combined": SENSOR} if instruments else TOPICS
+    u = ULog(io.BytesIO(raw), message_name_filter_list=list(topics))
     hw = str(u.msg_info_dict.get("ver_hw", "")).upper()
     hitl = u.initial_parameters.get("SYS_HITL")
     if u.file_corruption or not hardware(hw, hitl):
@@ -58,13 +60,13 @@ def extract(raw: bytes, out: Path) -> dict:
     check_status(u.get_dataset("vehicle_status").data)
     data = {
         f"{i}_{name}": u.get_dataset(topic).data[name]
-        for i, (topic, names) in enumerate(TOPICS.items())
+        for i, (topic, names) in enumerate(topics.items())
         for name in names.split()
     }
     if not (data["2_landed"] == 0).any():
         raise ValueError("No airborne data")
-    t0 = min(int(data[f"{i}_timestamp"][0]) for i in range(4))
-    for i in range(4):
+    t0 = min(int(data[f"{i}_timestamp"][0]) for i in range(len(topics)))
+    for i in range(len(topics)):
         key = f"{i}_timestamp"
         data[key] = data[key].astype("int64") - t0
     with out.open("xb") as f:
@@ -74,7 +76,7 @@ def extract(raw: bytes, out: Path) -> dict:
     )
 
 
-def trajectories(a: dict, q: dict, land: dict, status: dict) -> list[Tensor]:
+def tracks(a: dict, q: dict, land: dict, status: dict) -> list[tuple[np.ndarray, Tensor]]:
     check_status(status)
     if not intact_attitude(q):
         raise ValueError("Invalid orientation")
@@ -112,12 +114,18 @@ def trajectories(a: dict, q: dict, land: dict, status: dict) -> list[Tensor]:
         samples = torch.cat([torch.as_tensor(velocity[j], dtype=torch.float32), up], 1)
         for block in np.split(good, np.flatnonzero(boundary) + 1):
             if len(block) >= 41:
-                starts = torch.arange(int(block[0]), int(block[-1]) - 39, 20)
-                result.append(samples[starts[:, None] + torch.arange(41)])
+                result.append((grid[block], samples[block]))
     return result
 
 
-def selection(folder: Path) -> list[dict]:
+def trajectories(a: dict, q: dict, land: dict, status: dict) -> list[Tensor]:
+    return [
+        samples[torch.arange(0, len(samples) - 40, 20)[:, None] + torch.arange(41)]
+        for _, samples in tracks(a, q, land, status)
+    ]
+
+
+def selection(folder: Path, *, reserve: Path | None = None) -> list[dict]:
     policy = json.loads(PLAN.read_bytes())
     prior = folder.parent / "px4forecast" / "ATTRIBUTION.jsonl"
     catalog = folder / "catalog.json"
@@ -171,6 +179,19 @@ def selection(folder: Path) -> list[dict]:
     ]
     if plan != json.loads(chosen.read_bytes()) or len({p["log_id"] for p in plan}) != 96:
         raise ValueError("Sampling rule mismatch")
+    if reserve is not None:
+        fresh = [
+            dict(**buckets[g][i], group=g, slot=i, partition="transfer")
+            for i in range(15, 23)
+            for g in GROUPS
+        ]
+        if (
+            len({p["vehicle"] for p in plan + fresh}) != 128
+            or len({p["log_id"] for p in plan + fresh}) != 128
+            or fresh != json.loads(reserve.read_bytes())
+        ):
+            raise ValueError("Reserved aircraft overlap")
+        return fresh
     return plan
 
 
