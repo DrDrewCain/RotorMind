@@ -1,0 +1,5 @@
+{
+  "extends": "inspection-policy.json",
+  "status": "Post hoc experiment after the raw-level model failed transfer. Same images, folds, fixed embeddings, training budget, supervision, causal updates and acceptance criteria. Cannot count as fresh confirmation.",
+  "comparison": "Compare AudioInput with per-band contrast normalization against a frequency-local encoder with the same normalization. Primary candidate is the frequency-local encoder. Both remove mean and divide by regularized deviation over time in each band of one completed clip. Both consume 128 by 64, no augmented data. Preserve all 11 RotorMind outputs and score every item with the same threshold. The test never drives selection."
+}
