@@ -1,0 +1,5 @@
+{
+  "scope": "Retrospective diagnostic on velocity-mixture.json. Keep both checkpoints frozen. Score the same five sets, same seven-class top-one targets, every original clock and every flight. Candidate is heading. Apply the identical gate to the control. No selection or promotion.",
+  "policy": "When the fixed and lag-one adaptive decisions disagree, count which was correct using only the next observed velocity class at the next forecast. Retain the last 32 completed disagreements. Use adaptive scores only after at least two more wins than losses in this window, otherwise retain the fixed decision. Reset on every flight and gap. Never load actual outcomes into state. Count proposals as diagnostics only.",
+  "pass": "In addition to velocity-mixture.json criteria require no regression relative to the fixed or ungated adaptive decisions on each group and 90 percent each on top-one accuracy, class macro recall, change accuracy and climb recall with positive support."
+}
