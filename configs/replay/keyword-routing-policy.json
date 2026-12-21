@@ -1,0 +1,6 @@
+{
+ "purpose":"Post hoc comparison after seeing errors from kernel memory and temporal alignment. The same 1421 clips are reused. No independent or full speech qualification. No control actions.",
+ "inputs":"Use prior thresholded decisions from both causal learners and later verified intent only. Never use fine-grained keyword, file name, speaker identity or labels as prediction inputs. Reset on recording session. Both models have the same fixed order and the same availability of previous labels.",
+ "rule":"Maintain separate cumulative mistakes per command and learner. A wrong activation costs four misses. For each disagreement, take the learner with lower historical cost on the proposed intent. Abstain on a tie or conflicting positive orders. Never output an intent that neither expert chose. Do not tune on this replay. Also report agreement-only scores as a conservative reference.",
+ "evaluation":"All speaker-memory gates remain active. Require zero false activations, 99% rejection, 90% each keyword, macro and overall accuracy for fixed, routed and each speaker and no loss against the earlier alignment method. Report every cold-start miss and rejection. Replay twice and verify that changed current and future labels cannot affect an earlier prediction."
+}
