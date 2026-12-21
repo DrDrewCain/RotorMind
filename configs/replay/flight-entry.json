@@ -1,0 +1,8 @@
+{
+  "reference": "75ef1a258b19989425e483bc9254dfeedca2d49462d6247c6a597b1e995abb7e",
+  "policy": "6c9854d35c8a6ded4af944bbf6c046f3e6ce8c53612efb0fe840acb6b288328a",
+  "prior": "16739f9a5d749dda231adf9e706642c4007b6db2d30741e3327b12101547a72a",
+  "study": "Development only. Use the same six training groups as flight-brake and the frozen airborne reader. No training, model selection or scoring on the 448 original cases or external test flights. Prior split checks may verify historical files.",
+  "method": "Identical seed 7157, minibatches, AdamW schedule and 800 updates. For each direction predict its first quarter of entry (or never) and conditional probability it holds at 1 s. Marginalize unobserved arrivals. Terminal learns only endpoint classification. Arrival adds 0.30 first-entry cross entropy. Presence also adds 0.30 conditional endpoint BCE on reached classes only.",
+  "gate": "Lock the three final readers before replay. Require existing flight-revision gates on both fixed and pre-update development scores with no regression against the brake candidate. A development pass can only authorize a larger evaluation. Never promote from this run."
+}
