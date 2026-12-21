@@ -216,3 +216,14 @@ test("the page tells the model each whole fleet second after sensing, waits ten 
   const begins=page.slice(page.indexOf("function initVehicle(){"),page.indexOf("worldModule.createWorld("));
   assert.ok(begins.includes("fleetModel?.restartLooks?.()"));
 });
+
+test("the answer to a look given up as silent, when it comes at last, was already counted late and is not counted wrong as well",()=>{
+  const c=client();
+  for(let second=1;second<=LOOK_STALL+1;second++)c.model.look(second,sensed);
+  const [silent,fresh]=c.looks();
+  c.reply({type:"predicted",key:silent.key,outcomes:[[40,2]]});
+  assert.deepEqual([c.model.looks().late,c.model.looks().wrong],[1,0]);
+  c.reply({type:"predicted",key:fresh.key,outcomes:[[41,2]]});
+  c.model.look(LOOK_STALL+2,sensed);
+  assert.deepEqual(c.model.latest(),{second:LOOK_STALL+1,machines:["R1"],outcomes:[[41,2]]});
+});
