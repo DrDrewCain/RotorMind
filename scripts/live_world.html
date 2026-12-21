@@ -129,7 +129,9 @@ footer span{display:block}
 <section class="gate">
 <div class="flex"><h2>End-to-end readiness</h2><span id="ready"></span></div>
 <div class="gatebody"><div id="ring"></div><div><b id="headline"></b><p id="why"></p><button hidden type="button" id="replayNote" aria-label="Inspect the recorded flight replay"></button></div></div>
-<div class="stamp">
+<button type="button" class="tab" hidden id="retry">Reconnect now</button>
+<p hidden role="status" id="transition"></p>
+<div class="stamp" id="stamp">
 <span>Run started</span><time id="runStarted"></time>
 <span>Training step</span><span id="step"></span>
 <span>Last update</span><time id="lastUpdate"></time>
@@ -181,7 +183,7 @@ const fmt=n=>n==null?"—":n.toLocaleString("en-US"), rate=c=>c?.[1]?c[0]/c[1]:n
 const pct=v=>v==null?"—":(100*v).toFixed(2)+"%";
 const diff=(a,b)=>a==null||b==null?"—":(a>b?"+":"")+(100*(a-b)).toFixed(2)+" pp";
 const tone=(a,b=.9)=>a==null?"":a>=b?"high":"low";
-let connected=false,polling=false,timer;
+let connected=false,pending,timer,changedRun=false;
 let state,focusKey="action",fixed=false,guards=false;
 function graph(values,base,mini){
  const w=mini?150:Math.max(220,$("plot").clientWidth),h=mini?27:108,l=mini?2:39,r=w-7,t=mini?4:9,b=h-t;
@@ -293,15 +295,19 @@ function draw(){
  const age=Math.max(0,Math.floor(s.at-s.started));
  set("uptime",[Math.floor(age/3600),Math.floor(age/60)%60,age%60].map(n=>String(n).padStart(2,"0")).join(":"));
  const motionFresh=Boolean(s.motionAt)&&Date.now()/1000-s.motionAt<15;
+ const unavailable=!connected||stale;
+ for(const id of ["ring","stamp","recipe"])$(id).hidden=unavailable;
+ $("retry").hidden=!unavailable;
+ $("transition").hidden=unavailable||!changedRun;
  const g=s.gate,ready=g.ready&&active&&motionFresh;
  $("ring").innerHTML=ring(g.passed,g.required);
  set("ready",ready?"Eligible":"On hold");$("ready").className=ready?"high":"low";
  set("headline",!active?"Last saved scores":ready?"Ready for testing":g.blocked.length?g.blocked.length+(g.blocked.length===1?" check remaining":" checks remaining"):"Waiting for live data");
  const failures=g.blocked.map(k=>names[k][0]+" "+(k==="simulation"&&!motionFresh?"stale":pct(row(k).a)));
- set("why",failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
+ set("why",unavailable?"Last update "+$("lastUpdate").textContent+". Waiting for fresh training data.":failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
  const [hits,total]=s.motion?.recorded?.score??[0,0];
  const target=Math.ceil(total*s.goal);
- $("replayNote").hidden=!total||!g.blocked.includes("recorded");
+ $("replayNote").hidden=unavailable||!total||!g.blocked.includes("recorded");
  const progress=total<448?"Waiting for all 448 forecasts":fmt(target)+" needed to pass";
  set("replayNote","Separate replay · "+fmt(hits)+" / "+fmt(total)+" correct · "+progress+" →");
  const checkedHash=s.checkedDigest??s.checks.at(-1)?.digest;
@@ -346,21 +352,37 @@ $("fixed").onclick=()=>{fixed=true;detail()};
 $("toggle").onclick=()=>{guards=!guards;focusKey=guards?"recall_crate":"action";draw()};
 window.addEventListener("resize",()=>{if(state?.gate)detail()});
 async function update(){
- if(polling)return;
  clearTimeout(timer);
- polling=true;
+ pending?.abort();
+ const request=new AbortController();
+ pending=request;
+ const cutoff=setTimeout(()=>request.abort(),4500);
  try{
-  const response=await fetch("/state.json",{cache:"no-store",signal:AbortSignal.timeout(4500)});
+  const response=await fetch("/state.json",{cache:"no-store",signal:request.signal});
   if(!response.ok)throw Error("Offline");
-  state=await response.json();connected=true;draw();
+  const next=await response.json();
+  if(pending!==request)return;
+  if(state?.gate&&next.started!==state.started){
+   changedRun=true;
+   set("transition","New run · Previous run last seen at step "+fmt(state.step)+".");
+  }
+  state=next;
+  connected=true;
+  draw();
  }catch(error){
+  if(pending!==request)return;
   connected=false;
-  showFreshness(false);
-  set("status","Disconnected");$("status").classList.add("warn");set("ready","On hold");$("ready").className="low";set("headline","Last saved scores");
-  if(!state?.gate)set("wait","Trainer unavailable. Retrying…");
+  if(state?.gate)draw();
+  else{
+   set("status","Disconnected");$("status").classList.add("warn");
+   set("wait","Trainer unavailable. Retrying…");
+  }
  }finally{
-  polling=false;
-  timer=setTimeout(update,1000);
+  clearTimeout(cutoff);
+  if(pending===request){
+   pending=null;
+   timer=setTimeout(update,1000);
+  }
  }
 }
 function reconnect(){
@@ -368,6 +390,9 @@ function reconnect(){
  if(state?.gate)draw();
  update();
 }
+$("retry").onclick=reconnect;
+window.addEventListener("focus",reconnect);
+window.addEventListener("online",reconnect);
 document.addEventListener("visibilitychange",reconnect);
 window.addEventListener("pageshow",event=>{if(event.persisted)reconnect()});
 update();
