@@ -14,7 +14,7 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 
 from src.speech.command_encoder import TEMPERATURE
-from .endpoint_voice import KEYS_680, Bank, evaluate, metrics, predict, stream
+from .endpoint_voice import INTENT_TENSOR_SHA256, Bank, evaluate, metrics, predict, stream
 from .home_acoustics import ACOUSTICS, WIDTH
 from .recorded_words import digest
 from .voice_transfer import Projection
@@ -81,7 +81,10 @@ def fit(folder: Path, keys: Tensor) -> tuple[Projection, dict]:
 def run(folder: Path, parent: Path, out: Path) -> None:
     torch.set_num_threads(2)
     keys = torch.load(parent, map_location="cpu", weights_only=True)["keys"]
-    if keys.shape != (11, 896) or sha256(keys.numpy().tobytes()).hexdigest() != KEYS_680:
+    if (
+        keys.shape != (11, 896)
+        or sha256(keys.numpy().tobytes()).hexdigest() != INTENT_TENSOR_SHA256
+    ):
         raise ValueError("Expected original step 680 speech keys")
     out.mkdir(exist_ok=False)
     net, selected = fit(folder, keys)
@@ -114,7 +117,7 @@ def run(folder: Path, parent: Path, out: Path) -> None:
         projection=model_hash,
         selected=selected,
         scores=scores,
-        keys=KEYS_680,
+        keys=INTENT_TENSOR_SHA256,
         updates=sum(e["changed"] for e in events),
         decisions_changed=sum(e["fixed"] != e["adaptive"] for e in events),
         scope="Home only. Stop intents are out of scope and cannot earn recall credit.",

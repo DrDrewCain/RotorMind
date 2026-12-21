@@ -21,7 +21,7 @@ from .robot_voice_replay import label
 from .voice_transfer import ENCODER_PARENT, Projection
 from .world_adapter import fingerprint
 
-KEYS_680 = "6c1bcf34e20cc0842d5db3473aa7dc38f39ac0cd0e6732ac211d42ef9a931e60"
+INTENT_TENSOR_SHA256 = "6c1bcf34e20cc0842d5db3473aa7dc38f39ac0cd0e6732ac211d42ef9a931e60"
 TARGETS = ("unknown", "stop", "resume", "home", "survey")
 TRAIN = ("robot-train", "home-train", "words-train", "google-train")
 DEV = ("robot-dev", "home-dev", "words-dev", "google-validation")
@@ -221,7 +221,10 @@ def main() -> None:
     args = parser.parse_args()
     torch.set_num_threads(2)
     keys = torch.load(args.parent, map_location="cpu", weights_only=True)["keys"]
-    if keys.shape != (11, 896) or sha256(keys.numpy().tobytes()).hexdigest() != KEYS_680:
+    if (
+        keys.shape != (11, 896)
+        or sha256(keys.numpy().tobytes()).hexdigest() != INTENT_TENSOR_SHA256
+    ):
         raise ValueError("Expected original RotorMind keys from step 680")
     out = args.output
     out.mkdir(exist_ok=False)
@@ -251,7 +254,7 @@ def main() -> None:
         selected=selected,
         scores=scores,
         encoder=ENCODER_PARENT,
-        keys=KEYS_680,
+        keys=INTENT_TENSOR_SHA256,
         projection=model_hash,
         updates=sum(r["changed"] for r in events),
         decisions_changed=sum(r["fixed"] != r["adaptive"] for r in events),
