@@ -1677,14 +1677,26 @@ export function* oneAtATime(space,prefix,frames,targets,turn,{elapsed,going,flya
     }
   }
   function stacked(group){
-    return group.some(i=>group.some(k=>k!==i&&distance(poses[i],poses[k])<separation.across));
+    return group.filter(i=>group.some(k=>k!==i&&distance(poses[i],poses[k])<separation.across));
   }
-  function* together(){
-    const {plan,reason}=yield* withinEffort(synchronising(space,poses,targets),Math.min(limit.each,left()),tally);
-    if(!plan){for(const i of waiting())reasons.set(i,reason);return;}
+  function* jointly(group){
+    const {plan,reason}=yield* withinEffort(synchronising(space,group.map(i=>poses[i]),group.map(i=>targets[i])),Math.min(limit.each,left()),tally);
+    return plan?{group,tracks:plan.tracks}:{group,reason};
+  }
+  function* together(column){
+    const everyone=[...poses.keys()],whole=yield* jointly(everyone);
+    if(!whole.tracks){for(const i of waiting())reasons.set(i,whole.reason);return;}
+    let joint=whole;
+    for(let group=column;group.length<everyone.length;){
+      const part=yield* jointly(group);
+      if(!part.tracks)break;
+      const blocking=everyone.filter(k=>!group.includes(k)&&part.tracks.some(track=>conflictAt(track,[tracks[k]])>=0));
+      if(!blocking.length){joint=part;break;}
+      group=[...group,...blocking].sort((i,k)=>i-k);
+    }
     const late=frameAt(elapsed());
-    poses.forEach((_,i)=>{tracks[i]=heldFor(plan.tracks[i],late);aims[i]=targets[i];moved.add(i);});
-    going([...poses.keys()],spliced(flightOf(tracks,aims),prefix,frames));
+    joint.group.forEach((i,n)=>{tracks[i]=heldFor(joint.tracks[n],late);aims[i]=targets[i];moved.add(i);});
+    going(joint.group,spliced(flightOf(tracks,aims),prefix,frames));
   }
   function* stepAside(round){
     for(const i of round){
@@ -1696,7 +1708,7 @@ export function* oneAtATime(space,prefix,frames,targets,turn,{elapsed,going,flya
     return false;
   }
   for(const i of turn.filter(k=>asideFirst.includes(k)))yield* stepAside([i]);
-  if(!moved.size&&stacked(waiting()))yield* together();
+  if(!moved.size&&stacked(waiting()).length)yield* together(stacked(waiting()));
   for(let round=waiting();round.length&&left()>0;round=waiting()){
     for(const i of round)yield* send(new Map([[i,targets[i]]]),limit.each*(wider.get(i)??1));
     if(waiting().length===round.length&&!(yield* stepAside(round)))break;
