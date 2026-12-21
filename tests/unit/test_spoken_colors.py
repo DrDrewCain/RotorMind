@@ -109,3 +109,51 @@ def test_out_of_range_recording_counts_as_miss_without_feedback() -> None:
     assert e[1]["fixed"] == e[1]["adaptive"] == -1
     assert e[1]["before"] == e[1]["after"] == e[2]["before"] == e[0]["after"]
     assert e[1]["overlength"]
+
+
+def test_short_word_routing_uses_audio_duration_only() -> None:
+    from scripts.color_duration import routed
+
+    rows = [dict(samples=n, y=1, speaker="first") for n in (16000, 20000, 20001, 68000)]
+    bank = Bank(
+        rows, torch.zeros(4, 2048), torch.randn(4, 5, 1024), torch.ones(4, 5, dtype=torch.bool)
+    )
+    short = torch.randn(4, 7)
+    temporal = Slot(torch.randn(11, 896), True).eval()
+    mixed, n = routed(bank, short, temporal)
+    assert n == 2
+    torch.testing.assert_close(mixed[:2], short[:2])
+    torch.testing.assert_close(mixed[2:], temporal(bank, torch.tensor([2, 3])))
+    for row in rows:
+        row.update(y=4, speaker="different")
+    torch.testing.assert_close(mixed, routed(bank, short, temporal)[0])
+    with pytest.raises(ValueError):
+        routed(bank, short[:3], temporal)
+
+
+def test_short_only_does_not_call_other_expert() -> None:
+    from scripts.color_duration import pooled, routed
+
+    with pytest.raises(ValueError):
+        pooled([], torch.zeros(1, 2048))
+    b = pooled([dict(samples=12000)], torch.zeros(1, 2048))
+    short = torch.randn(1, 7)
+    out, count = routed(b, short, Slot(torch.randn(11, 896), True))
+    assert count == 1
+    torch.testing.assert_close(out, short)
+
+
+def test_margin_uses_only_short_non_color_development_audio() -> None:
+    from scripts.color_duration import pooled, rejection_margin
+
+    rows = [dict(y=0, samples=16000) for _ in range(201)]
+    rows.extend([dict(y=0, samples=80000), dict(y=3, samples=16000)])
+    bank = pooled(rows, torch.zeros(len(rows), 2048))
+    logits = torch.zeros(len(rows), 7)
+    logits[:, 1] = torch.arange(len(rows))
+    baseline = rejection_margin(bank, logits)
+    assert 199 <= baseline <= 200
+    logits[-2:] *= 500
+    assert rejection_margin(bank, logits) == baseline
+    with pytest.raises(ValueError):
+        rejection_margin(pooled(rows[:150], bank.global_features[:150]), logits[:150])
