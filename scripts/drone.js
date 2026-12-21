@@ -1,6 +1,6 @@
 import {airspace,packagesFor,parcels,labelCells,readLabel,createFleet,formation} from "./flight.js";
 import {createEnergy} from "./energy.js";
-import {createOrderStream,createStandardStream} from "./delivery.js";
+import {orderStreams} from "./demand.js";
 export {valley,expedition,regions,worldRequest,vehicleCommand} from "./flight.js";
 export {placeChargers} from "./energy.js";
 export {placeName} from "./dispatch.js";
@@ -150,12 +150,48 @@ function bayState(holder,drones){
   return drones[holder]==="charged"?"full":"charging";
 }
 
-export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey",air=()=>null}) {
-  const root=new T.Group(),body=new T.Group(),ring=new T.Group();
+export function droneCore({site,random,count=6,yaw=site.start?.[2]??0,record,report,levels,ledger,timer,sliceMs,urge,air,bodies}){
   const packages=packagesFor(site,random);
+  const space=airspace(site,packages);
+  const homes=formation(space,space.home,count);
+  const poses=homes.map(p=>({...p,yaw}));
+  const before=poses.map(p=>({x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
+  const settle=()=>poses.forEach((p,i)=>Object.assign(before[i],{x:p.x,y:p.y,z:p.z,yaw:p.yaw}));
+  const energy=createEnergy(space,count,{levels});
+  const fleet=createFleet(space,poses,record,report,{energy,air,...(bodies?{bodies}:{}),ledger,timer,sliceMs});
+  const {express:stream,standard}=orderStreams(site);
+  function step(dt){
+    settle();
+    fleet.tick(dt);
+    if(fleet.stopped){stream.wait(dt);standard.wait(dt);return;}
+    const placed=stream.next(fleet.clock,fleet.openDeliveries);
+    if(placed)fleet.deliver(placed);
+    const slower=standard.next(fleet.clock,fleet.standardRoom,order=>fleet.ableFor(order));
+    if(slower)fleet.deliver(slower);
+  }
+  const ask=fn=>{urge?.();return fn();};
+  return {site,packages,space,homes,poses,before,energy,fleet,yaw,step,settle,ask};
+}
+
+const DRAWN_JUMP_M=3;
+
+export function drawnPose(from,to,alpha,out,reach=Infinity){
+  if(Math.hypot(to.x-from.x,(to.y??0)-(from.y??0),to.z-from.z)>reach)return Object.assign(out,{x:to.x,y:to.y,z:to.z,yaw:to.yaw});
+  const turn=Math.atan2(Math.sin(to.yaw-from.yaw),Math.cos(to.yaw-from.yaw));
+  return Object.assign(out,{x:from.x+(to.x-from.x)*alpha,y:(from.y??0)+((to.y??0)-(from.y??0))*alpha,z:from.z+(to.z-from.z)*alpha,yaw:from.yaw+turn*alpha});
+}
+
+export function createDrone({T,block,cyl,scene,site,pose,random,report,record,asset,chargerAsset,count=6,order="survey",core=null,air=()=>null,bodies=null}) {
+  let handle=null;
+  const ledger={record:event=>handle?.ledger?.record(event),enrol:vehicle=>handle?.ledger?.enrol(vehicle)};
+  const own=core??droneCore({site,random,count,yaw:pose.yaw,record,report,ledger,air,bodies});
+  const {packages,space,homes,poses,before,energy,fleet}=own;
+  const reach=DRAWN_JUMP_M*(site.scale??1);
+  const asked=command=>(...args)=>own.ask(()=>command(...args));
+  const drawn=poses.map((p,i)=>i===0?Object.assign(pose,{x:p.x,y:p.y,z:p.z,yaw:p.yaw}):{x:p.x,y:p.y,z:p.z,yaw:p.yaw});
+  const root=new T.Group(),body=new T.Group(),ring=new T.Group();
   for(const parcel of packages)addParcel(T,root,block,parcel);
   root.add(body,ring);scene.add(root);
-  const space=airspace(site,packages);
   const currentLines=[];
   const streamLength=site.biome?.depth;
   if(site.kind==="valley"||site.kind==="camp"){
@@ -167,20 +203,13 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
     }
   }
   const inventory=parcels.slice(0,packages.length).map(([c])=>c+" parcel");
-  const homes=formation(space,space.home,count);
-  const agents=homes.map((p,index)=>{
+  const agents=poses.map((state,index)=>{
     const actor=aircraft(T,block,cyl,asset,index);
     body.add(actor.body);
     const halo=new T.Mesh(new T.RingGeometry(.53,.57,48),new T.MeshBasicMaterial({color:0x6dffdf,side:T.DoubleSide}));
     halo.rotation.x=-Math.PI/2;halo.visible=false;ring.add(halo);
-    const state=Object.assign(index===0?pose:{},p,{yaw:pose.yaw});
     return {...actor,pose:state,index,halo};
   });
-  const poses=agents.map(a=>a.pose);
-  const energy=createEnergy(space,count);
-  let handle=null;
-  const fleet=createFleet(space,poses,record,report,{energy,air,ledger:{record:event=>handle?.ledger?.record(event),enrol:vehicle=>handle?.ledger?.enrol(vehicle)}});
-  const stream=createOrderStream(site,{seed:Number.isFinite(site.seed)?site.seed:1}),standard=createStandardStream(site,{seed:Number.isFinite(site.seed)?site.seed:1});
   const carriage=createParcels(T,root,chargerAsset,count);
   const lamps=chargerLamps(T,root,site,chargerAsset);
   const markers=homes.map((_,i)=>errandMarker(T,root,i));
@@ -216,20 +245,16 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
     const free=bays.filter(holder=>holder<0).length;
     return [chargerNames[charger.model]??"Charger",bays.length+(bays.length===1?" bay":" bays"),...taken,free+" free"].join(" · ");
   }
-  function drawOrders(dt){
-    if(fleet.stopped){stream.wait(dt);standard.wait(dt);return;}
-    const placed=stream.next(fleet.clock,fleet.openDeliveries);
-    if(placed)fleet.deliver(placed);
-    const slower=standard.next(fleet.clock,fleet.standardRoom,order=>fleet.ableFor(order));
-    if(slower)fleet.deliver(slower);
-  }
   function tick(dt){
-    fleet.tick(dt);
-    drawOrders(dt);
+    if(dt>0)own.step(dt);
+    draw(1,dt);
+  }
+  function draw(alpha,dt){
+    poses.forEach((p,i)=>drawnPose(before[i],p,alpha,drawn[i],reach));
     showLamps(dt);
     showErrands();
     const jobs=new Map(fleet.errands.map(errand=>[errand.index,errand]));
-    poses.forEach((pose,i)=>carriage.hang(i,pose,jobs.get(i)));
+    drawn.forEach((pose,i)=>carriage.hang(i,pose,jobs.get(i)));
     carriage.settle([...fleet.dropped,...fleet.standing],fleet.clock);
     for(const current of currentLines){
       current.phase=(current.phase+dt*current.rate)%streamLength;
@@ -239,18 +264,19 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
     }
     for(const a of agents){
       for(const [blade,direction] of a.rotors)blade.rotation.y+=dt*direction*51;
-      const p=a.pose;
+      const p=drawn[a.index];
       a.body.position.set(p.x,p.y,p.z);a.body.rotation.y=-p.yaw;
       a.halo.visible=fleet.highlighted(a.index);a.halo.position.set(p.x,p.y-.33,p.z);
     }
   }
-  function camera(cam,p=fleet.focus){
+  function camera(cam,focus=fleet.focus){
+    const p=drawn[poses.indexOf(focus)]??focus;
     cam.position.set(p.x,p.y-.12,p.z);
     cam.up.set(0,0,-1);cam.lookAt(p.x,0,p.z);cam.updateMatrixWorld();
   }
   function reset(){
     agents.forEach((a,i)=>Object.assign(a.pose,homes[i],{yaw:site.start[2]??0}));
-    fleet.reset(order);tick(0);
+    fleet.reset(order);own.settle();tick(0);
   }
   function dispose(){
     for(const lamp of lamps.flat())lamp?.dispose();
@@ -263,16 +289,21 @@ export function createDrone({T,block,cyl,scene,site,pose,random,report,record,as
       }
     });
   }
-  tick(0);fleet.send(order);fleet.status();
+  tick(0);
+  if(!core)fleet.send(order);
+  fleet.status();
   handle={
-    body,ring,inventory,space,tick,reset,dispose,camera,poses,
-    send:fleet.send,go:fleet.errand,sendTo:fleet.sendTo,stop:fleet.stop,status:fleet.status,observe:fleet.observe,follow:fleet.follow,
+    body,ring,inventory,space,tick,draw,drawn,core:own,reset,dispose,camera,poses,
+    send:asked(fleet.send),go:asked(fleet.errand),sendTo:asked(fleet.sendTo),stop:fleet.stop,status:fleet.status,observe:fleet.observe,read:readLabel,follow:fleet.follow,
+    get flightIntent(){return fleet.flightIntent;},
+    get watchSeconds(){return fleet.watchSeconds;},
+    get clock(){return fleet.clock;},get velocities(){return fleet.velocities;},charge:i=>energy.charge(i),
     get focus(){return fleet.focus;},get targets(){return fleet.targets;},
     get stopped(){return fleet.stopped;},
     get scanning(){return fleet.scanning;},get cameraIndex(){return fleet.cameraIndex;},
     get energy(){return energy.snapshot(poses);},describeCharger,
     get errands(){return fleet.errands;},
-    deliver:fleet.deliver,get dropped(){return fleet.dropped;},get vehicles(){return fleet.vehicles;},join:fleet.join,onTrip:fleet.onTrip,get tripFailures(){return fleet.tripFailures;}
+    deliver:asked(fleet.deliver),get dropped(){return fleet.dropped;},get vehicles(){return fleet.vehicles;},join:fleet.join,onTrip:fleet.onTrip,get tripFailures(){return fleet.tripFailures;}
   };
   return handle;
 }

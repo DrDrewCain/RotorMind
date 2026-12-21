@@ -118,7 +118,7 @@ function shortOf(vehicle,legs){
   if(windy)return {cause:"wind",reason:vehicle.id+" is nearer but "+windy.reason};
   if(!Number.isFinite(priced(legs)))return {cause:"wind",reason:vehicle.id+" is nearer but cannot make it there in this wind"};
   if(spareAfter(legs)>=0)return null;
-  return {cause:"charge",reason:Number.isFinite(vehicle.charge)?vehicle.id+" is nearer but at "+percent(vehicle.charge):vehicle.id+" is nearer but lacks the charge"};
+  return {cause:"charge",reason:vehicle.id+" is nearer but the way is too long for its charge"};
 }
 
 export const QUOTE_VERSION=2;

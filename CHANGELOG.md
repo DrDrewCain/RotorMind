@@ -1,51 +1,27 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+## RotorMind v1 · Unreleased
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+- Allow noncommercial research and require written permission for commercial
+  AI use under the [RotorMind license](LICENSE). Preserve earlier MIT grants.
+- Run the local sparse model with reusable expert slots using `?edge=1`.
+  The full-resident mode remains available for throughput comparisons.
+- Learn trip estimates from completed deliveries and compare visual and
+  nonvisual forecasts on the same orders. Add held-out motion, retrieval,
+  delivery and weather evaluations.
+- Add a locally trained audio encoder for ten simulator intents. Voice
+  starts off, requires a tap and produces a draft for explicit confirmation.
+  Device mute revokes capture. The local host also supports `--no-voice`.
+- Allow self-hosted classification tuning with a low-rank task adapter and
+  independent train, validation and test splits.
+- Consolidate Python package metadata and include nested source packages.
+  Keep existing checkpoint paths and Python imports compatible.
+- Validate prompts, sampling arguments and context lengths in the original
+  text example.
 
-## [Unreleased]
+## Earlier text experiments
 
-### Added
-- Complete continual learning LLM implementation
-- LoRA (Low-Rank Adaptation) for efficient fine-tuning
-- Experience Replay Buffer for anti-forgetting
-- Elastic Weight Consolidation (EWC) for weight protection
-- BPE tokenizer from scratch
-- Pre-training, continual learning, and generation scripts
-- Comprehensive test suite (122 tests, 100% passing)
-- Model configurations (tiny, small, medium, large)
-- Evaluation metrics framework
-- Data loading and preprocessing utilities
-
-### Architecture
-- Modern transformer with GQA (Grouped Query Attention)
-- RoPE (Rotary Position Embeddings)
-- SwiGLU activation functions
-- RMSNorm for normalization
-- Apple Silicon (MPS) optimization
-
-### Documentation
-- Architecture documentation
-- Quick start guide
-- API reference
-- Research notes and requirements
-
-## [0.1.0] - 2025-01-XX
-
-### Initial Release
-- First working version of continual learning LLM
-- Core features implemented and tested
-- Ready for research and experimentation
-
----
-
-## Version History
-
-- **v0.1.0**: Initial release with core continual learning features
-- **Unreleased**: Active development
-
-## Future Roadmap
-
-See [Project Status](docs/project-status.md) for planned features.
+The original implementation introduced the dense transformer, BPE tokenizer,
+LoRA adapters, experience replay, elastic weight consolidation and training
+utilities. Its results belong to those checkpoints. See the
+[model card](MODEL_CARD.md) for the current simulator evaluation.

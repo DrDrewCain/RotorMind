@@ -1,14 +1,16 @@
 // @ts-check
-export const LEARNER_FORMAT="minimac-live-learner",LEARNER_VERSION=2;
+import {blendOf,createGates,gateStep,remember as keepCompared,latelyOf,opensWith,plannerNumber,statedAt,readIn,settledWith,GATE,TARGETS as TARGET_NAMES} from "./stated_number.js";
+export const LEARNER_FORMAT="minimac-live-learner",LEARNER_VERSION=3;
 export const KIND_CAP=300,SCORED_WINDOW=40;
-export const USUAL_QUOTE="quote with its usual miss";
+export const USUAL_QUOTE="quote with its usual miss",JOINED="joined",STATED="stated";
 export const WINDOWS=Object.freeze([300,100,30]);
+export const USUAL_LIMIT=Object.freeze({seconds:3600,energy:100});
 export const HEAD_RATIOS=Object.freeze([.01,1,100]);
 export const MACHINE_RATIOS=Object.freeze([1,10,100]);
 
 /** @typedef {{seconds:number,energy:number}} Estimate */
 /** @typedef {{mean:Float64Array,scale:Float64Array,level:Float64Array,rows:Float64Array[],alpha:Float64Array,chosen:number[],held:number[][]}} Fit */
-/** @typedef {{inputs:Float64Array[],targets:Float64Array[],seqs:number[],fits:(Fit|null)[],misses:Float64Array[][]}} Bank */
+/** @typedef {{bounded:boolean,inputs:Float64Array[],targets:Float64Array[],seqs:number[],fits:(Fit|null)[],misses:Float64Array[][]}} Bank */
 /** @typedef {{residuals:Float64Array[],seqs:number[],misses:Float64Array[][]}} Shift */
 /** @typedef {{t:number,error:Record<string,Estimate|null>}} Scored */
 /** @typedef {{lessons:number,scored:Scored[],seqs:number[]}} Tally */
@@ -16,7 +18,12 @@ export const MACHINE_RATIOS=Object.freeze([1,10,100]);
 /** @typedef {{seq:number,kind:string,machine:string,t:number,y:number[],scored:Scored,heads:Record<string,LessonHead>}} Lesson */
 /** @typedef {Readonly<Record<string,string|number>>} Identity */
 /** @typedef {{seconds:number,energy:number,count:number}} Usual */
-/** @typedef {{kind:string,machine:string,t:number,quote:Estimate,inputs:Map<string,Float64Array>,bases:Map<string,Float64Array>,predictions:Map<string,Estimate>}} Offer */
+/** @typedef {import("./stated_number.js").Stated} Stated */
+/** @typedef {import("./stated_number.js").Gates} Gates */
+/** @typedef {{hidden:string,raw:string}} Blend */
+/** @typedef {{seqs:number[],seconds:number[],energy:number[]}} Errors */
+/** @typedef {{hidden:Errors,raw:Errors}} Windows */
+/** @typedef {{kind:string,machine:string,t:number,quote:Estimate,inputs:Map<string,Float64Array>,bases:Map<string,Float64Array>,predictions:Map<string,Estimate>,stated:Stated|null,share:Estimate}} Offer */
 
 const TARGETS=2;
 /** @param {unknown} v @returns {v is number} */
@@ -41,7 +48,8 @@ const isLessonHead=v=>isRecord(v)&&(v.x===undefined||isVector(v.x))&&Array.isArr
 /** @param {unknown} v @returns {v is Lesson} */
 const isLesson=v=>isRecord(v)&&Number.isInteger(v.seq)&&typeof v.kind==="string"&&typeof v.machine==="string"&&finite(v.t)&&isPair(v.y)&&isScored(v.scored)&&isRecord(v.heads)&&Object.values(v.heads).every(isLessonHead);
 /** @param {unknown} v @returns {v is Usual} */
-const isUsual=v=>isRecord(v)&&finite(v.seconds)&&finite(v.energy)&&Number.isInteger(v.count)&&typeof v.count==="number"&&v.count>=0;
+const isUsual=v=>isRecord(v)&&finite(v.seconds)&&finite(v.energy)&&typeof v.count==="number"&&Number.isInteger(v.count)&&v.count>=1
+  &&Math.abs(v.seconds/v.count)<=USUAL_LIMIT.seconds&&Math.abs(v.energy/v.count)<=USUAL_LIMIT.energy;
 
 /**
  * @param {Estimate} miss
@@ -130,9 +138,16 @@ function standard(x,mean,scale){
   return out;
 }
 
-/** @param {Fit} fit @param {Float64Array} x @returns {Float64Array} */
-function predictFit(fit,x){
+/** @param {Fit} fit @param {Float64Array} x @param {boolean} bounded @returns {Float64Array} */
+function predictFit(fit,x,bounded){
   const z=standard(x,fit.mean,fit.scale),out=Float64Array.from(fit.level);
+  if(bounded){
+    // Near-constant features can have enormous leverage after two lessons.
+    // Every fitted population z-score is <= sqrt(n-1) in magnitude. Leave
+    // those values intact and allow at least three sigmas on a cold start.
+    const limit=Math.sqrt(Math.max(9,fit.rows.length-1));
+    for(let f=0;f<z.length;f++)z[f]=Math.max(-limit,Math.min(limit,z[f]));
+  }
   fit.rows.forEach((row,i)=>{
     let k=0;
     for(let f=0;f<z.length;f++)k+=z[f]*row[f];
@@ -142,8 +157,8 @@ function predictFit(fit,x){
 }
 
 /** @returns {Bank} */
-export function createBank(){
-  return {inputs:[],targets:[],seqs:[],fits:WINDOWS.map(()=>null),misses:WINDOWS.map(()=>[])};
+export function createBank(bounded=false){
+  return {bounded,inputs:[],targets:[],seqs:[],fits:WINDOWS.map(()=>null),misses:WINDOWS.map(()=>[])};
 }
 
 /** @param {Bank} bank */
@@ -171,7 +186,7 @@ function combine(misses,each){
 /** @param {Bank} bank @param {Float64Array} x @returns {Float64Array|null} */
 export function predictBank(bank,x){
   if(!bank.inputs.length)return null;
-  return combine(bank.misses,bank.fits.map(fit=>fit?predictFit(fit,x):null));
+  return combine(bank.misses,bank.fits.map(fit=>fit?predictFit(fit,x,bank.bounded):null));
 }
 
 /** @param {Float64Array[][]} misses @param {(Float64Array|null)[]} each @param {Float64Array} y */
@@ -195,7 +210,7 @@ function addBank(bank,x,y,each,seq){
 
 /** @param {Bank} bank @param {Float64Array} x @param {Float64Array} y @returns {(Float64Array|null)[]} */
 export function learnBank(bank,x,y,seq=0){
-  const each=bank.fits.map(fit=>fit?predictFit(fit,x):null);
+  const each=bank.fits.map(fit=>fit?predictFit(fit,x,bank.bounded):null);
   addBank(bank,x,y,each,seq);
   refit(bank);
   return each;
@@ -228,21 +243,109 @@ function learnShift(shift,residual,seq){
 }
 
 
-/** @param {unknown} told @param {Identity} identity @returns {number|null} */
+/** @param {unknown} told @param {unknown} identity @returns {number|null} */
 const keptSince=(told,identity)=>isRecord(told)&&JSON.stringify(told.identity)===JSON.stringify(identity)&&finite(told.since)?told.since:null;
 
-/** @param {{heads:Readonly<Record<string,Identity>>,quote:Identity}} shape */
-export function createLiveLearner({heads,quote}){
+/** @returns {Errors} */
+const createErrors=()=>({seqs:[],seconds:[],energy:[]});
+/** @param {Errors} errors @param {number} seq @param {Estimate} error */
+function pushErrors(errors,seq,error){
+  errors.seqs.push(seq);errors.seconds.push(Math.abs(error.seconds));errors.energy.push(Math.abs(error.energy));
+  if(errors.seqs.length>SCORED_WINDOW){errors.seqs.shift();errors.seconds.shift();errors.energy.shift();}
+}
+/** @param {unknown} v @returns {v is {open:boolean,first:number|null,seen:number}} */
+const isGateFlags=v=>isRecord(v)&&typeof v.open==="boolean"&&(v.first===null||Number.isInteger(v.first))&&Number.isInteger(v.seen);
+
+/** @param {{heads:Readonly<Record<string,Identity>>,quote:Identity,blend?:Blend|null}} shape */
+export function createLiveLearner({heads,quote,blend=null}){
   const names=Object.keys(heads);
+  // Part of the persisted head identity. Switching targets invalidates only
+  // that head's regression, including its machine-specific residuals.
+  const corrections=new Set(names.filter(name=>heads[name].target==="quoteResidual"));
   /** @type {Map<string,{width:number|null,since:number,kinds:Map<string,Bank>,machines:Map<string,Shift>,taught:Map<string,number>}>} */
   const state=new Map(names.map(name=>[name,{width:null,since:0,kinds:new Map(),machines:new Map(),taught:new Map()}]));
   let quoteSince=0;
+  const blendIdentity=blend?{hidden:heads[blend.hidden],raw:heads[blend.raw],quote}:null;
+  let blendSince=0;
+  /** @type {Map<string,Windows>} */
+  const windows=new Map();
+  /** @type {Map<string,Gates>} */
+  const gates=new Map();
+  /** @param {string} kind */
+  function windowsOf(kind){
+    const known=windows.get(kind);
+    if(known)return known;
+    const made={hidden:createErrors(),raw:createErrors()};
+    windows.set(kind,made);
+    return made;
+  }
+  /** @param {string} kind */
+  function gatesOf(kind){
+    const known=gates.get(kind);
+    if(known)return known;
+    const made=createGates();
+    gates.set(kind,made);
+    return made;
+  }
   /** @type {Map<string,Offer>} */
   const offers=new Map();
   /** @type {Map<string,Tally>} */
   const tallies=new Map();
   /** @type {Map<string,Usual>} */
   const usuals=new Map();
+  // A short ratio history handles different route lengths without letting a
+  // single long recharge dominate every subsequent camera prediction.
+  /** @type {Map<string,Estimate[]>} */
+  const ratios=new Map();
+  /** @param {string} kind @param {Estimate} miss @param {ArrayLike<number>} y */
+  function rememberRatio(kind,miss,y){
+    const seconds=y[0]+miss.seconds,energy=y[1]+miss.energy;
+    const rows=ratios.get(kind)??[];
+    rows.push({seconds:seconds>0?y[0]/seconds:1,energy:energy>0?y[1]/energy:1});
+    if(rows.length>8)rows.shift();
+    ratios.set(kind,rows);
+  }
+  /** @param {Estimate[]} rows @param {Estimate} estimate @param {Estimate} raw */
+  function calibrate(rows,estimate,raw){
+    if(rows.length<3)return;
+    const middle=Math.floor(rows.length/2);
+    for(const key of TARGET_NAMES){
+      const values=rows.map(row=>row[key]).sort((a,b)=>a-b);
+      const ratio=(values[middle]+values[Math.floor((rows.length-1)/2)])/2;
+      if(raw[key]>0&&finite(ratio))estimate[key]=.25*estimate[key]+.75*raw[key]*Math.max(.6,Math.min(1.5,ratio));
+    }
+  }
+  // The planner adds climb and cruise time. In flight these overlap. The
+  // training trips gave roughly 70% of the long-route quote plus 18 seconds
+  // for handling, and a median pack cost of 1.09 times the energy quote.
+  // Shrink a noisy local median toward that prior. Keep the contribution of
+  // a large residual bounded even immediately after an exceptional delay.
+  /** @param {Estimate[]} rows @param {Estimate} estimate @param {Estimate} raw @param {boolean} adaptive */
+  function routeCalibration(rows,estimate,raw,adaptive){
+    const baseline={...estimate};
+    if(adaptive)calibrate(rows,baseline,raw);
+    const duration=Math.max(1,raw.seconds);
+    const prior={seconds:Math.min(1.15,.70+18/duration),energy:1.09};
+    const share=rows.length/(rows.length+16);
+    for(const key of TARGET_NAMES){
+      if(raw[key]<=0)continue;
+      const ratios=rows.map(row=>row[key]).filter(finite).sort((a,b)=>a-b);
+      const m=ratios.length;
+      const centre=m?(ratios[m>>1]+ratios[(m-1)>>1])/2:prior[key];
+      const local=Math.max(-.15,Math.min(.15,centre-prior[key]));
+      const correction=Math.max(-.25,Math.min(.25,estimate[key]/raw[key]-prior[key]));
+      estimate[key]=raw[key]*(prior[key]+.85*share*local+.15*correction);
+      // Arrival delays vary by city. Use its observed pace once available,
+      // while limiting the effect of any one extreme ridge extrapolation.
+      if(adaptive&&key==="seconds"&&m>=3){
+        const pace=Math.max(.6,Math.min(1.5,centre))*raw.seconds;
+        const robustPace=Math.max(.85*pace,Math.min(1.15*pace,baseline.seconds));
+        const spread=ratios[Math.floor(m*.75)]-ratios[Math.floor(m*.25)];
+        const trust=Math.min(1,.1/Math.max(.01,spread));
+        estimate.seconds+=trust*(robustPace-estimate.seconds);
+      }
+    }
+  }
   let lastSeq=0;
   /** @param {string} head */
   function stateOf(head){
@@ -254,7 +357,7 @@ export function createLiveLearner({heads,quote}){
   function bankOf(head,kind){
     const kinds=stateOf(head).kinds,known=kinds.get(kind);
     if(known)return known;
-    const made=createBank();
+    const made=createBank(heads[head].extrapolation==="bounded");
     kinds.set(kind,made);
     return made;
   }
@@ -281,25 +384,46 @@ export function createLiveLearner({heads,quote}){
     if(!base)return null;
     const shift=predictShift(shiftOf(head,offered.machine));
     offered.bases.set(head,base);
-    const estimate={seconds:base[0]+shift[0],energy:base[1]+shift[1]};
+    const offset=corrections.has(head)?offered.quote:null;
+    const estimate={seconds:base[0]+shift[0]+(offset?.seconds??0),energy:base[1]+shift[1]+(offset?.energy??0)};
+    if(offset){
+      estimate.seconds=Math.max(0,estimate.seconds);
+      estimate.energy=Math.max(0,estimate.energy);
+      const rule=heads[head].calibration;
+      if((rule==="route-v2"||rule==="route-v3")&&offered.kind==="drone"){
+        routeCalibration(ratios.get(offered.kind)??[],estimate,offset,rule==="route-v3");
+      }
+      if(heads[head].calibration==="median8")calibrate(ratios.get(offered.kind)??[],estimate,offset);
+    }
     offered.predictions.set(head,estimate);
     return estimate;
   }
   /** @param {Offer} offered @returns {Record<string,Estimate|null>} */
-  const predictionsOf=offered=>Object.fromEntries([["quote",offered.quote],...names.map(head=>[head,offered.predictions.get(head)??null])]);
+  const predictionsOf=offered=>Object.fromEntries([["quote",offered.quote],...names.map(head=>[head,offered.predictions.get(head)??null]),...(blend?[[JOINED,offered.predictions.get(JOINED)??null]]:[])]);
+  /** @param {Offer} offered */
+  function join(offered){
+    if(!blend)return;
+    const own=windowsOf(offered.kind);
+    const joined=blendOf(offered.predictions.get(blend.raw)??null,offered.predictions.get(blend.hidden)??null,{hidden:own.hidden,raw:own.raw});
+    if(!joined){offered.predictions.delete(JOINED);return;}
+    offered.predictions.set(JOINED,joined.estimate);
+    offered.share=joined.share;
+  }
   /**
-   * @param {{job:string,kind:string,machine:string,t:number,quote:Estimate,inputs:Record<string,ArrayLike<number>>}} offered
+   * @param {{job:string,kind:string,machine:string,t:number,quote:Estimate,inputs:Record<string,ArrayLike<number>>,reads?:boolean}} offered
    * @returns {Record<string,Estimate|null>|null}
    */
-  function offer({job,kind,machine,t,quote,inputs}){
+  function offer({job,kind,machine,t,quote,inputs,reads=true}){
     if(typeof job!=="string"||offers.has(job)||!isEstimate(quote))return null;
     /** @type {Offer} */
-    const made={kind,machine,t,quote:{seconds:quote.seconds,energy:quote.energy},inputs:new Map(),bases:new Map(),predictions:new Map()};
+    const made={kind,machine,t,quote:{seconds:quote.seconds,energy:quote.energy},inputs:new Map(),bases:new Map(),predictions:new Map(),stated:null,share:{seconds:0,energy:0}};
     offers.set(job,made);
     for(const [head,values] of Object.entries(inputs)){
       const x=accepted(head,values);
       if(x)predictHead(made,head,x);
     }
+    join(made);
+    if(blend)made.stated=statedAt(reads?gates.get(kind):null,plannerNumber(made.quote,usuals.get(kind)));
     return predictionsOf(made);
   }
   /** @param {string} job @param {string} head @param {ArrayLike<number>} values @returns {Estimate|null} */
@@ -308,8 +432,14 @@ export function createLiveLearner({heads,quote}){
     if(!known||known.inputs.has(head))return null;
     const x=accepted(head,values);
     if(!x)return null;
+    // A shadow reading must never refresh the production estimates with
+    // outcomes that arrived while its encoder was running.
+    if(blend&&head!==blend.hidden&&head!==blend.raw)return predictHead(known,head,x);
     for(const [other,input] of known.inputs)predictHead(known,other,input);
-    return predictHead(known,head,x);
+    const estimate=predictHead(known,head,x);
+    join(known);
+    if(known.stated&&head===blend?.hidden)known.stated=readIn(known.stated,known.predictions.get(JOINED)??null,known.share);
+    return estimate;
   }
   /** @param {string} key @param {Scored} scored @param {number} seq */
   function keep(key,scored,seq){
@@ -336,22 +466,51 @@ export function createLiveLearner({heads,quote}){
       error[USUAL_QUOTE]=step.corrected;
       usuals.set(known.kind,step.usual);
     }
+    const seq=++lastSeq;
+    if(blend&&known.stated){
+      const stated=settledWith(known.stated,known.predictions.get(JOINED)??null);
+      error[STATED]=miss({seconds:stated.seconds.value??stated.seconds.planner,energy:stated.energy.value??stated.energy.planner});
+      learnBlend(known.kind,seq,error,known.inputs.has(blend.hidden));
+    }
     const scored={t:known.t,error};
-    const y=Float64Array.of(outcome.seconds,outcome.energy),seq=++lastSeq;
+    const y=Float64Array.of(outcome.seconds,outcome.energy);
+    if(quoted)rememberRatio(known.kind,quoted,y);
     /** @type {Record<string,LessonHead>} */
     const parts={};
     for(const [head,x] of known.inputs){
       const taught=stateOf(head).taught;
       for(const key of ["kind:"+known.kind,"machine:"+known.machine])taught.set(key,(taught.get(key)??0)+1);
+      const target=corrections.has(head)?Float64Array.of(y[0]-known.quote.seconds,y[1]-known.quote.energy):y;
       const base=known.bases.get(head);
-      const residual=base?Float64Array.of(y[0]-base[0],y[1]-base[1]):null;
+      const residual=base?Float64Array.of(target[0]-base[0],target[1]-base[1]):null;
       const shift=residual?{residual:Array.from(residual),each:learnShift(shiftOf(head,known.machine),residual,seq).map(p=>Array.from(p))}:null;
-      const bank=learnBank(bankOf(head,known.kind),x,y,seq).map(p=>p?Array.from(p):null);
+      const bank=learnBank(bankOf(head,known.kind),x,target,seq).map(p=>p?Array.from(p):null);
       parts[head]={x:packed(x),bank,shift};
     }
     keep("kind:"+known.kind,scored,seq);
     keep("machine:"+known.machine,scored,seq);
     return {...scored,lesson:{seq,kind:known.kind,machine:known.machine,t:known.t,y:Array.from(y),scored,heads:parts}};
+  }
+  /** @param {string} kind @param {number} seq @param {Record<string,Estimate|null>} error @param {boolean} read */
+  function learnBlend(kind,seq,error,read){
+    if(!blend)return;
+    const own=gatesOf(kind),quoted=error.quote,base=error[USUAL_QUOTE]??quoted,learned=error[JOINED]??null;
+    if(base&&read)for(const target of TARGET_NAMES)gateStep(own[target],{seq,planner:Math.abs(base[target]),minimac:learned?Math.abs(learned[target]):null});
+    rememberErrors(kind,seq,error);
+  }
+  /** @param {string} kind @param {number} seq @param {Record<string,Estimate|null>} error */
+  function rememberErrors(kind,seq,error){
+    if(!blend)return;
+    const own=windowsOf(kind),hidden=error[blend.hidden],raw=error[blend.raw];
+    if(hidden)pushErrors(own.hidden,seq,hidden);
+    if(raw)pushErrors(own.raw,seq,raw);
+  }
+  /** @param {string} kind */
+  function gateStatus(kind){
+    const own=gates.get(kind);
+    /** @param {import("./stated_number.js").Gate|undefined} gate */
+    const one=gate=>gate?{open:gate.open,first:gate.first,seen:gate.seen,lately:latelyOf(gate)}:{open:false,first:null,seen:0,lately:null};
+    return {seconds:one(own?.seconds),energy:one(own?.energy)};
   }
   /** @param {string} key */
   function status(key){
@@ -365,7 +524,8 @@ export function createLiveLearner({heads,quote}){
     };
     return {lessons:tally.lessons,taught:Object.fromEntries(names.map(head=>[head,stateOf(head).taught.get(key)??0])),
       errors:Object.fromEntries(sources.map(source=>[source,{seconds:against(source,"seconds"),energy:against(source,"energy")}])),
-      recent:tally.scored.map(s=>({t:s.t,error:{...s.error}}))};
+      recent:tally.scored.map(s=>({t:s.t,error:{...s.error}})),
+      gates:blend&&key.startsWith("kind:")?gateStatus(key.slice(5)):null};
   }
   function save(){
     return {format:LEARNER_FORMAT,version:LEARNER_VERSION,
@@ -375,7 +535,8 @@ export function createLiveLearner({heads,quote}){
       })),
       quote:{identity:quote,since:quoteSince},
       tallies:Object.fromEntries([...tallies].map(([key,t])=>[key,{lessons:t.lessons}])),
-      usual:Object.fromEntries(usuals)};
+      usual:Object.fromEntries(usuals),
+      blend:blendIdentity?{identity:blendIdentity,since:blendSince,gates:Object.fromEntries([...gates].map(([kind,g])=>[kind,Object.fromEntries(TARGET_NAMES.map(target=>[target,{open:g[target].open,first:g[target].first,seen:g[target].seen}]))]))}:null};
   }
   function needed(){
     /** @type {Set<number>} */
@@ -385,6 +546,8 @@ export function createLiveLearner({heads,quote}){
       for(const shift of s.machines.values())for(const seq of shift.seqs)seqs.add(seq);
     }
     for(const tally of tallies.values())for(const seq of tally.seqs)seqs.add(seq);
+    for(const own of windows.values())for(const seq of [...own.hidden.seqs,...own.raw.seqs])seqs.add(seq);
+    for(const own of gates.values())for(const target of TARGET_NAMES)for(const row of own[target].rows)seqs.add(row.seq);
     return seqs;
   }
   function inputsNeeded(){
@@ -395,9 +558,17 @@ export function createLiveLearner({heads,quote}){
   }
   /** @param {string} head @param {Lesson} lesson @param {LessonHead} part */
   function replayHead(head,lesson,part){
-    const y=Float64Array.from(lesson.y);
+    // Use the original quote error, never today's planner or its rolling bias.
+    const miss=lesson.scored.error.quote;
+    const y=corrections.has(head)&&miss?Float64Array.of(-miss.seconds,-miss.energy):Float64Array.from(lesson.y);
     if(part.shift)addShift(shiftOf(head,lesson.machine),Float64Array.from(part.shift.residual),part.shift.each.map(p=>Float64Array.from(p)),lesson.seq);
     if(part.x)addBank(bankOf(head,lesson.kind),Float64Array.from(part.x),y,part.bank.map(p=>p?Float64Array.from(p):null),lesson.seq);
+  }
+  /** @param {string} kind @param {number} seq @param {Record<string,Estimate|null>} error @param {boolean} read */
+  function replayBlend(kind,seq,error,read){
+    const own=gatesOf(kind),base=error[USUAL_QUOTE]??error.quote,learned=error[JOINED]??null;
+    if(base&&learned&&read)for(const target of TARGET_NAMES)keepCompared(own[target],{seq,planner:Math.abs(base[target]),minimac:Math.abs(learned[target])});
+    rememberErrors(kind,seq,error);
   }
   /** @param {unknown} saved @param {unknown} [lessons] @returns {{loaded:string[],refused:string[]}} */
   function restore(saved,lessons=[]){
@@ -414,6 +585,7 @@ export function createLiveLearner({heads,quote}){
       const dumped=saved.heads[name];
       if(!isRecord(dumped)||JSON.stringify(dumped.identity)!==JSON.stringify(heads[name])){refused.push(name);continue;}
       const width=dumped.width,taught=dumped.taught,since=finite(dumped.since)?dumped.since:0;
+      if(corrections.has(name)&&ordered.some(lesson=>lesson.seq>=since&&lesson.heads[name]&&!lesson.scored.error.quote)){refused.push(name);continue;}
       if(!(width===null||finite(width))||!isRecord(taught)||!ordered.every(lesson=>{const x=lesson.heads[name]?.x;return lesson.seq<since||!x||x.length===width;})){refused.push(name);continue;}
       s.since=since;
       s.width=width;
@@ -422,11 +594,15 @@ export function createLiveLearner({heads,quote}){
     }
     const quoteKept=keptSince(saved.quote,quote);
     quoteSince=quoteKept??next;
+    const blendKept=blendIdentity&&blend&&loaded.includes(blend.hidden)&&loaded.includes(blend.raw)?keptSince(saved.blend,blendIdentity):null;
+    blendSince=blendKept??next;
     for(const lesson of ordered){
       for(const name of loaded){const part=lesson.heads[name];if(part&&lesson.seq>=stateOf(name).since)replayHead(name,lesson,part);}
       /** @param {string} source */
-      const stale=source=>source==="quote"||source===USUAL_QUOTE?lesson.seq<quoteSince:state.has(source)&&lesson.seq<stateOf(source).since;
+      const stale=source=>source==="quote"||source===USUAL_QUOTE?lesson.seq<quoteSince:source===JOINED||source===STATED?lesson.seq<blendSince:state.has(source)&&lesson.seq<stateOf(source).since;
       const scored={t:lesson.scored.t,error:Object.fromEntries(Object.entries(lesson.scored.error).map(([source,e])=>[source,stale(source)?null:e]))};
+      if(scored.error.quote)rememberRatio(lesson.kind,scored.error.quote,lesson.y);
+      if(blend&&lesson.seq>=blendSince)replayBlend(lesson.kind,lesson.seq,scored.error,Object.hasOwn(lesson.heads,blend.hidden));
       keep("kind:"+lesson.kind,scored,lesson.seq);
       keep("machine:"+lesson.machine,scored,lesson.seq);
       lastSeq=Math.max(lastSeq,lesson.seq);
@@ -438,12 +614,23 @@ export function createLiveLearner({heads,quote}){
       tallies.set(key,tally);
     }
     if(quoteKept!==null&&isRecord(saved.usual))for(const [kind,usual] of Object.entries(saved.usual))if(isUsual(usual))usuals.set(kind,{seconds:usual.seconds,energy:usual.energy,count:usual.count});
+    if(blendKept!==null&&isRecord(saved.blend)&&isRecord(saved.blend.gates))for(const [kind,flags] of Object.entries(saved.blend.gates)){
+      if(!isRecord(flags))continue;
+      const own=gatesOf(kind);
+      for(const target of TARGET_NAMES){
+        const kept=flags[target],rows=own[target].rows;
+        if(isGateFlags(kept)){own[target].open=kept.open&&rows.length>=GATE.least&&opensWith(rows,true);own[target].first=kept.first;own[target].seen=kept.seen;}
+      }
+    }
     for(const name of loaded)for(const bank of stateOf(name).kinds.values())refit(bank);
     return {loaded,refused};
   }
   /** @param {string} head @param {string} machine */
   const lessonsOf=(head,machine)=>state.get(head)?.machines.get(machine)?.residuals.length??0;
-  return {offer,hear,deliver,known:()=>[...tallies.keys()],drop:(/** @type {string} */job)=>offers.delete(job),pending:(/** @type {string} */job)=>offers.has(job),status,save,restore,needed,inputsNeeded,lessonsOf,
+  /** @param {string} job @returns {Stated|null} */
+  const statedOf=job=>{const stated=offers.get(job)?.stated;return stated?structuredClone(stated):null;};
+  const joinedOf=(/** @type {string} */job)=>{const joined=offers.get(job)?.predictions.get(JOINED);return joined?{...joined}:null;};
+  return {offer,hear,deliver,statedOf,joinedOf,known:()=>[...tallies.keys()],drop:(/** @type {string} */job)=>offers.delete(job),pending:(/** @type {string} */job)=>offers.has(job),status,save,restore,needed,inputsNeeded,lessonsOf,
     memory:(/** @type {string} */head,/** @type {string} */kind)=>state.get(head)?.kinds.get(kind)?.inputs.length??0,
     kind:(/** @type {string} */kind)=>status("kind:"+kind),machine:(/** @type {string} */machine)=>status("machine:"+machine),heads:names};
 }

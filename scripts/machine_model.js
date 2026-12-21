@@ -1,10 +1,11 @@
 // @ts-check
+import {capacityForExperts,manifestHash,originalManifest} from "./minimac_web.js";
 import {teaches} from "./policy.js";
 import {duration} from "./observatory.js";
-export const modelName="MiniMac-13";
-export const modelSize="1.01B MoE";
+export const modelName="RotorMind v1";
+export const modelSize=manifestHash===originalManifest?"1.01B core":"Sparse MoE";
 
-/** @typedef {{state:"loading"|"ready"|"restarting"|"failed"|"off",bytes:number,reason:string,readyMs:number|null,experts:number,expertTotal:number,restarts:number,retryMs:number|null}} ModelStatus */
+/** @typedef {{state:"loading"|"ready"|"restarting"|"failed"|"off",bytes:number,edge?:boolean,reason:string,readyMs:number|null,experts:number,expertTotal:number,restarts:number,retryMs:number|null}} ModelStatus */
 /** @typedef {{state:string,lines:string[]}} Card */
 /** @typedef {{vehicle:string,order:string,took:number,spent:number}} Trip */
 /** @typedef {{took:number,quoted:number}} Comparison */
@@ -32,6 +33,9 @@ export function statusOf(state,reason=""){
 /** @param {string} reason */
 export const offStatus=reason=>statusOf("off",reason);
 
+/** @param {{state:string}} status */
+export const isRunning=status=>status.state==="loading"||status.state==="ready"||status.state==="restarting";
+
 /** @param {number} bytes */
 const megabytes=bytes=>Math.round(bytes/1e6).toLocaleString("en-US")+" MB read";
 
@@ -50,12 +54,16 @@ function loadLine(status){
   if(status.state==="failed")return "Could not load · "+plainly(status.reason)+" · the simulator goes on without it";
   if(status.state==="restarting")return "Starting again "+(status.retryMs?"in "+duration(status.retryMs/1000):"now")+" · "+status.reason;
   if(status.state==="loading")return "Loading · "+megabytes(status.bytes);
+  if(status.edge)return "Ready · Edge · "+status.experts+" experts at peak per layer · "+Math.round(status.bytes/1e6)+" MB peak weights";
   return "Ready · "+status.experts+" of "+status.expertTotal+" experts · "+megabytes(status.bytes);
 }
 
 /** @param {ModelStatus} status @param {Comparison|null} [last] @param {string[]|null} [told] @returns {Card} */
 export function modelCard(status,last=null,told=null){
-  return {state:modelName+" · "+modelSize,lines:[
+  const total=status.expertTotal;
+  const params=total>=16?capacityForExperts(total).total:null;
+  const size=params===null?modelSize:(params/1e9).toFixed(2)+"B core";
+  return {state:modelName+" · "+size,lines:[
     loadLine(status),
     ...(told??[
       "The route planner decides its orders",
