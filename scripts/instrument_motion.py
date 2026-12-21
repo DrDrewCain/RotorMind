@@ -92,13 +92,13 @@ class Prediction(NamedTuple):
 
 
 class Forecast(nn.Module):
-    def __init__(self, arm: str) -> None:
+    def __init__(self, arm: str, motion_width: int = 50) -> None:
         super().__init__()
         if arm not in ARM:
             raise ValueError("Unknown arm")
         self.measured = arm != "motion"
         self.shared = nn.Sequential(
-            nn.Linear(114, 64),
+            nn.Linear(motion_width + 60 + 4, 64),
             nn.LayerNorm(64),
             nn.SiLU(),
             nn.Dropout(0.12),
@@ -143,16 +143,22 @@ def loss(p: Prediction, v: Tensor, rpm: Tensor, motor: bool) -> Tensor:
     return result
 
 
-def fit(arm: str, groups: list[tuple[Signals, Windows]], dev: tuple[Signals, Windows]) -> Forecast:
+def fit(
+    arm: str,
+    groups: list[tuple[Signals, Windows]],
+    dev: tuple[Signals, Windows],
+    *,
+    label: str | None = None,
+) -> Forecast:
     if len(groups) != 2:
         raise ValueError("Both training sources required")
     torch.manual_seed(SEED)
     g = torch.Generator().manual_seed(SEED)
-    model = Forecast(arm)
+    model = Forecast(arm, groups[0][0].motion.size(-1))
     opt = torch.optim.AdamW(model.parameters(), lr=0.002)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, EPOCHS * STEPS)
     report(
-        arm=arm,
+        arm=label or arm,
         epoch=0,
         train=sum(len(x.now) for x, _ in groups),
         validation=len(dev[0].now),
@@ -181,7 +187,7 @@ def fit(arm: str, groups: list[tuple[Signals, Windows]], dev: tuple[Signals, Win
             pred = model(inputs).logits[:, -1].argmax(1)
             m = summary(directions(window.series[:, -1, :3]), directions(inputs.now), pred)
             report(
-                arm=arm,
+                arm=label or arm,
                 epoch=epoch,
                 epochs=EPOCHS,
                 one_second=m["accuracy"],

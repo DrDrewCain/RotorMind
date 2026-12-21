@@ -41,13 +41,18 @@ test("redrawing offline scores cannot restore eligibility", async t => {
   await page.goto("http://127.0.0.1/");
   await waitFor("#ready","Eligible");
   const first = await page.innerText("#runStarted");
+  assert.equal(await page.innerText("#adapterLabel"),"Live adapter");
+  assert.match(await page.innerText("#lastUpdate"),/ago|now/);
   mode = "down";
   await waitFor("#status","Disconnected");
+  assert.equal(await page.innerText("#adapterLabel"),"Saved adapter");
   await page.click("#toggle");
   assert.equal(await page.innerText("#ready"),"On hold");
   assert.equal(await page.innerText("#status"),"Disconnected");
   mode = "stale";
   await waitFor("#status","Stale feed");
+  assert.equal(await page.innerText("#adapterLabel"),"Saved adapter");
+  assert.match(await page.innerText("#lastUpdate"),/8[0-9]s ago/);
   assert.equal(await page.innerText("#ready"),"On hold");
   mode = "oldMotion";
   await waitFor("#status","Live training");
@@ -56,6 +61,7 @@ test("redrawing offline scores cannot restore eligibility", async t => {
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true})));
   await waitFor("#step","12");
   assert.notEqual(await page.innerText("#runStarted"),first);
+  assert.equal(await page.innerText("#adapterLabel"),"Live adapter");
   assert.equal(await page.innerText("#ready"),"Eligible");
   assert.deepEqual(errors,[]);
 });

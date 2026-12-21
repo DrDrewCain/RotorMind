@@ -1,0 +1,9 @@
+{
+  "pool": "6ea7f0d949c49fd29241cd462800e9c554e58d569f388735f386252c883a2dc8",
+  "goal": "Does the horizontal orientation of the sensor frame help infer the next change in velocity? Retrospective replay only. No promotion.",
+  "reference": "4e182581da7746e6b05552ef87ad5499c611dc591907330d5795a85ce982b79d",
+  "inputs": "Use exactly the pinned inertial-transfer split, posture calibration, history and motor training targets. Add a body-attached axis projected onto the horizontal plane and its perpendicular. Local reference axis is sensor z on EuRoC and x on AI-IO. Project into the plane perpendicular to calibrated body up first. No assumption about camera heading. No location, route, time ID or pilot instructions.",
+  "training": "Two matched rotor models with 60 additional columns. Zero the columns in the control. Same final epoch, seed 7141, AdamW, sample schedule and auxiliary targets as inertial-transfer. No validation-based selection. Model inputs stop at issue. Use 250, 500 and 750 ms as diagnostics only.",
+  "evaluation": "444 delayed corrections on 448 EuRoC forecasts. Also all 1144 prior AI-IO forecasts, separated by manual and patterned groups. Lag-one gradient and forecast-pool adaptive weighting reset at each segment. No target access until scores issued, repeat with future and RPM erased. Compare paired by physical flight. Repeated data do not qualify as an independent test.",
+  "pass": "On both EuRoC and pooled AI-IO require >=90% one-second accuracy, macro recall, changed direction accuracy and climb recall in both fixed and pooled-adaptive modes, plus no loss to the matched control or previously locked rotor (and its pool)."
+}

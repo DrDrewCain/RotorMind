@@ -132,7 +132,8 @@ footer span{display:block}
 <div class="stamp">
 <span>Run started</span><time id="runStarted"></time>
 <span>Training step</span><span id="step"></span>
-<span>Live adapter</span><span id="digest"></span>
+<span>Last update</span><time id="lastUpdate"></time>
+<span id="adapterLabel">Saved adapter</span><span id="digest"></span>
 <span>Validated at <span id="validatedStep"></span></span><span id="validatedHash"></span>
 </div><p id="recipe"></p>
 </section>
@@ -256,9 +257,21 @@ function scope(c){
  }
  set("scopeText","The current checkpoint has "+fmt(c.experts)+" experts. Each token uses one expert per layer. "+(c.coreTrainable?fmt(c.coreTrainable)+" core parameters and "+fmt(c.adapters)+" adapter parameters are eligible to learn. The breakdown above covers the adapters. Text and voice-to-parcel feedback reach the core on alternating steps.":"This run uses cached core outputs. Only the adapters above can learn.")+" The motion learner runs separately.");
 }
+function showFreshness(active){
+ set("adapterLabel",active?"Live adapter":"Saved adapter");
+ const at=state?.at;
+ const age=Math.max(0,Math.floor(Date.now()/1000-at));
+ const valid=Number.isFinite(at)&&at>0&&at<8640000000000;
+ const stamp=valid?new Date(at*1000):null;
+ const t=$("lastUpdate");
+ t.textContent=!stamp?"Unavailable":!age?"Just now":age<120?age+"s ago":age<7200?Math.floor(age/60)+" min ago":Math.floor(age/3600)+" h ago";
+ t.dateTime=stamp?.toISOString()??"";
+ t.title=stamp?.toLocaleString()??"";
+}
 function draw(){
  const s=state,stale=!s.at||Date.now()/1000-s.at>15;
  const active=connected&&s.phase==="Learning"&&!stale;
+ showFreshness(active);
  set("status",!connected?"Disconnected":s.error?"Failed · "+s.error:s.phase==="Learning"?(stale?"Stale feed":"Live training"):s.phase);
  $("status").classList.toggle("warn",!active);
  if(!s.gate){$("board").hidden=true;$("wait").hidden=false;set("wait",$("status").textContent+"…");return}
@@ -342,6 +355,7 @@ async function update(){
   state=await response.json();connected=true;draw();
  }catch(error){
   connected=false;
+  showFreshness(false);
   set("status","Disconnected");$("status").classList.add("warn");set("ready","On hold");$("ready").className="low";set("headline","Last saved scores");
   if(!state?.gate)set("wait","Trainer unavailable. Retrying…");
  }finally{

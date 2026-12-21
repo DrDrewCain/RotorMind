@@ -39,7 +39,7 @@ def segments(ok: np.ndarray) -> Iterator[tuple[int, int]]:
 
 def windows(x: Tensor, rpm: Tensor, stride: int) -> Windows:
     if (
-        x.shape != (len(x), 12)
+        x.shape not in ((len(x), 12), (len(x), 15))
         or len(x) <= 2 * HZ
         or rpm.shape != (len(x), 2)
         or stride not in (10, HZ)
@@ -47,8 +47,11 @@ def windows(x: Tensor, rpm: Tensor, stride: int) -> Windows:
         raise ValueError("Expected complete 200 Hz windows")
     issue = torch.arange(HZ, len(x) - HZ, stride)
     series = x[issue[:, None] + torch.arange(-HZ, HZ + 1, 10), :6]
-    frames = x[issue[:, None] + torch.arange(1 - HZ, 1), 6:].reshape(-1, 20, 10, 6)
+    frames = x[issue[:, None] + torch.arange(1 - HZ, 1), 6:12].reshape(-1, 20, 10, 6)
     instrument = torch.cat([frames.mean(2), frames.std(2, unbiased=False)], 2)
+    if x.size(1) == 15:
+        ends = issue[:, None] + torch.arange(10 - HZ, 1, 10)
+        instrument = torch.cat([instrument, x[ends, 12:]], 2)
     motor = rpm[issue[:, None] + torch.arange(0, HZ + 1, 50)]
     return Windows(series, instrument, motor)
 
@@ -68,7 +71,24 @@ def physical(v: Tensor, r: Tensor, imu: Tensor, axis: Tensor) -> Tensor:
     return torch.cat([v, up, gyro, force], 1)
 
 
-def aligned(a: dict[str, np.ndarray]) -> tuple[Tensor, Tensor, np.ndarray]:
+def body_axis(r: Tensor, up: Tensor, index: int) -> Tensor:
+    """Use an orthogonal body reference without assuming it points along travel."""
+    if (
+        r.shape != (len(r), 3, 3)
+        or up.shape != (3,)
+        or not torch.isclose(up.norm(), up.new_tensor(1.0))
+        or index not in range(3)
+    ):
+        raise ValueError("Invalid attitude frame")
+    axis = torch.eye(3, dtype=up.dtype, device=up.device)[index] - up[index] * up
+    if axis.norm() < 0.1:
+        raise ValueError("Reference axis nearly parallel to up")
+    return rotate(r @ (axis / axis.norm()))
+
+
+def aligned(
+    a: dict[str, np.ndarray], *, attitude: bool = False
+) -> tuple[Tensor, Tensor, np.ndarray]:
     start, end = a["imu_clock"][0].min(), a["imu_clock"][0].max()
     grid = np.arange(start, end + 1, 5_000_000, dtype=np.int64)
     indices = {}
@@ -81,6 +101,8 @@ def aligned(a: dict[str, np.ndarray]) -> tuple[Tensor, Tensor, np.ndarray]:
     imu = torch.from_numpy(a["imu"][indices["imu"]])
     r = rotation_matrix(o[:, 3:])
     x = physical(rotate(o[:, :3]), r, imu, o.new_tensor([0.0, 0.0, 1.0]))
+    if attitude:
+        x = torch.cat([x, body_axis(r, o.new_tensor([0.0, 0.0, 1.0]), 0)], 1)
     rpm = torch.from_numpy(a["rpm"][indices["rpm"]])
     effort = (rpm / 15000).square().mean(1)
     valid = torch.from_numpy(flags["rpm"])
@@ -101,7 +123,7 @@ def join(parts: dict[str, Windows]) -> Stream:
     )
 
 
-def collect(root: Path) -> tuple[dict[str, Stream], dict]:
+def collect(root: Path, *, attitude: bool = False) -> tuple[dict[str, Stream], dict]:
     folder = root / "external/aiio11/raw"
     if digest(folder / "catalog.json") != CATALOG:
         raise ValueError("Unrecognized AI-IO catalog")
@@ -149,6 +171,8 @@ def collect(root: Path) -> tuple[dict[str, Stream], dict]:
         raw = np.loadtxt(path, delimiter=",", skiprows=1, usecols=range(1, 7), dtype=np.float32)
         signals = torch.from_numpy(raw[align(t, stamps)])
         x = physical(track.velocity, track.attitude, signals, axis)
+        if attitude:
+            x = torch.cat([x, body_axis(track.attitude, axis, 2)], 1)
         role = "train" if name in TRAIN else "dev" if name in VALIDATION else "euroc"
         part = windows(x, torch.zeros(len(x), 2), 10 if role == "train" else HZ)
         register(name, role, {name: part}, len(x), len(x))
@@ -161,7 +185,7 @@ def collect(root: Path) -> tuple[dict[str, Stream], dict]:
         if digest(f) != record["sha256"]:
             raise ValueError("Changed AI-IO flight")
         with np.load(f, allow_pickle=False) as d:
-            x, motor, ok = aligned({k: d[k] for k in d.files})
+            x, motor, ok = aligned({k: d[k] for k in d.files}, attitude=attitude)
         parts = {
             f"{name}/{start}": windows(
                 x[start:end], motor[start:end], 10 if role == "train" else HZ
