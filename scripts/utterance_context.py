@@ -134,7 +134,7 @@ def evaluate(base: Projection, word: Projection, context: Context, keys: Tensor,
     }
 
 
-def run(root: Path, out: Path) -> None:
+def run(root: Path, out: Path, *, paired: bool = False) -> None:
     torch.set_num_threads(2)
     out.mkdir(exist_ok=False)
     original = root / "endpoint-run/projection.pt"
@@ -151,6 +151,16 @@ def run(root: Path, out: Path) -> None:
     y = torch.cat([b.y for b in train])
     extra = root / "media-input.pt"
     requests, _ = training_data(extra)
+    details = None
+    if paired:
+        from .paired_speech import prepare
+
+        pairs = prepare(root, "mps" if torch.backends.mps.is_available() else "cpu")
+        details = pairs["details"]
+        print(json.dumps(dict(pairs=details)), flush=True)
+        x = torch.cat([x, pairs["singles"]])
+        y = torch.cat([y, pairs["y"]])
+        requests = torch.cat([requests, pairs["context"]])
     print(json.dumps(dict(epoch=0, train=len(x) + len(requests), validation=sum(len(b.y) for b in dev))), flush=True)
     context = fit_context(x, requests, [dev[0], read(folder, "robot-dev")])
     word, epoch = fit_words(x, y, dev, keys)
@@ -161,7 +171,7 @@ def run(root: Path, out: Path) -> None:
     for name in ("words-test", "google-test", "assistant-guided", "assistant-live", "robot-test", "home-exam", "factory"):
         scores[name] = evaluate(base, word, context, keys, read(folder, name))
     result = dict(scores=scores, selected=epoch, model=digest(path), parent=digest(original),
-                  media=digest(extra), deployed=False, full_commands_verified=False)
+                  media=digest(extra), pairs=details, deployed=False, full_commands_verified=False)
     (out / "results.json").write_text(json.dumps(result, allow_nan=False, indent=2))
 
 
@@ -169,5 +179,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--paired", action="store_true")
     args = parser.parse_args()
-    run(args.root, args.output)
+    run(args.root, args.output, paired=args.paired)
