@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MiniMac · Drone simulator</title>
+<title>RotorMind v1 · Drone simulator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101820'/%3E%3Cg fill='none' stroke='%2351ceff' stroke-width='2.5'%3E%3Ccircle cx='9' cy='9' r='4.5'/%3E%3Ccircle cx='23' cy='9' r='4.5'/%3E%3Ccircle cx='9' cy='23' r='4.5'/%3E%3Ccircle cx='23' cy='23' r='4.5'/%3E%3Cpath d='M12 12l8 8M20 12l-8 8'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0a1015;color:#e6eff3;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
@@ -37,7 +38,7 @@ button[aria-pressed=true]{color:#68f2ca;background:#11332f;border-color:#377a68}
 #app{position:relative;height:100dvh;isolation:isolate;--margin:18px;--glass:rgba(12,28,34,.91)}
 #stage{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#334650 0%,#17242d 58%,#111b22 87%)}
 #bar,#command,#fleetView,#notice{background:var(--glass);border:1px solid #ffffff26;box-shadow:0 4px 20px #06172122;backdrop-filter:blur(16px);position:absolute;display:flex;align-items:center;gap:12px;z-index:1;border-radius:24px}
-#bar{top:var(--margin);left:var(--margin);padding:5px 6px 5px 16px;min-height:46px;max-width:min(500px,calc(100% - 3 * var(--margin) - 390px))}
+#bar{top:var(--margin);left:var(--margin);padding:5px 6px 5px 16px;min-height:46px;max-width:min(500px,calc(100% - 3 * var(--margin) - 500px))}
 #bar::before{content:"";width:7px;height:7px;border-radius:50%;background:#68f2ca;box-shadow:0 0 0 4px #68f2ca1e;flex-shrink:0}
 #bar.held::before{background:#ffca74;box-shadow:none}
 #count{font-weight:600;white-space:nowrap}
@@ -55,6 +56,13 @@ button[aria-pressed=true]{color:#68f2ca;background:#11332f;border-color:#377a68}
 #command{left:50%;bottom:max(var(--margin),env(safe-area-inset-bottom));transform:translateX(-50%);width:min(405px,calc(100% - 2 * var(--margin)));gap:6px;padding:6px 7px 6px 16px;border-radius:28px}
 #command:focus-within{border-color:#74edcf}
 #command>svg{color:#8feaca;flex-shrink:0}
+#command:has(#speak:not([hidden])){padding-left:7px}
+#command:has(#speak:not([hidden]))>svg{display:none}
+#speak{width:38px;height:38px;flex-shrink:0;padding:0;border-radius:50%;background:transparent;color:#8feaca;border:1px solid #8feaca45}
+#speak svg{display:block;margin:auto}
+#speak[aria-pressed=true]{background:#a64536;color:white}
+#voiceToggle[aria-checked=true]{color:var(--accent);background:#11332f;border-color:#377a68}
+#voiceToggle:focus-visible,#speak:focus-visible{outline:2px solid #8feaca}
 #instruction{color:white;flex:1;min-width:0;padding:8px 4px;font-size:15px;outline:none;background:transparent;border:0}
 #instruction::placeholder{color:#c6d4d8}
 #send{display:flex;align-items:center;border-radius:50%;width:38px;height:38px}
@@ -71,6 +79,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 #views svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 #views button:hover{background:#ffffff16;color:#fff}
 #views button[aria-pressed=true]{background:#8ff4d521;color:var(--accent);box-shadow:inset 0 0 0 1px #99ffe536}
+@media(min-width:941px) and (max-width:1059px){#views button{padding:0 8px}#bar{max-width:calc(100% - 3 * var(--margin) - 450px)}}
+#visionTitle{text-transform:none;letter-spacing:0;font-size:14px;color:var(--accent)}
 #fleetView{left:var(--margin);top:calc(55px + var(--margin));padding:0 15px;height:36px}
 #fleetView:hover,#halt:hover{background:#28424c}
 .sheet{top:calc(56px + var(--margin));right:var(--margin);border-radius:19px;width:min(365px,calc(100% - 2 * var(--margin)));padding:18px;max-height:calc(100% - 2 * var(--margin) - 132px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#5f787e transparent}
@@ -184,6 +194,13 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 <section id="diagnostics" class="sheet" aria-label="Diagnostics" hidden>
 <h1>Diagnostics</h1>
 <div id="hud"><b id="title">Preparing site</b><span id="pose"></span></div>
+<div id="voicePanel" hidden>
+<button id="voiceToggle" type="button" role="switch" aria-checked="false" aria-label="Voice commands" aria-describedby="voiceHelp">Voice commands · Off</button>
+<div class="muted" id="voiceHelp">For this tab only. Tap the mic to speak, then review and send. Anyone nearby can be heard.</div>
+</div>
+<div id="flightPanel" hidden><h2>Flight forecast · 1 s ahead</h2><div class="mono" id="flightStats"></div>
+<div class="muted">Last 600 predictions · Flight planner in control</div></div>
+<div id="visionPanel" hidden><h2 id="visionTitle"></h2><div class="mono" id="visionStats"></div></div>
 <div id="inset"><canvas id="camera" width="480" height="288"></canvas><span id="cameraStatus"></span></div>
 <canvas id="map" width="520" height="390" aria-label="Site map"></canvas>
 <h2>Weather reading</h2><div class="mono" id="weatherReads"></div>
@@ -216,6 +233,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 </div>
 <form id="command">
 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 18-9-4-9 4z"/></svg>
+<button id="speak" type="button" title="Speak a command" aria-label="Speak a command" aria-pressed="false" hidden>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>
+</button>
 <input id="instruction" aria-label="Flight command" placeholder="Give a task or describe a world…" maxlength="120" autocomplete="off" required disabled>
 <button class="primary" id="send" title="Send task" aria-label="Send task" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
 </form>
@@ -235,12 +255,13 @@ import {packagesFor} from "/flight.js";
 import {createPov} from "/pov.js";
 import {cityGround,GROUND_MODELS} from "/ground.js";
 import {senseGround} from "/fleet_sense.js";
-import {kerbFinder} from "/kerb.js";
+import {groundBodies,cityBodies} from "/ground_bodies.js";
 import {PEOPLE_KINDS,PEOPLE_PARTS} from "/people.js";
 import {createObservatory} from "/observatory.js";
 import {startDecisions} from "/decision_keeper.js";
+import {createPanorama,FACE_SIZE} from "/panorama.js";
 import {createDecisionSheet,createDecisionRecord,recordLine} from "/decision_view.js";
-import {modelWanted,offStatus,statusOf,createMachines} from "/machine_model.js";
+import {modelName,modelWanted,offStatus,statusOf,createMachines,isRunning} from "/machine_model.js";
 import {createLedger,browserStore} from "/ledger.js";
 import {SITE_WATER,exposureFor,createSkyEnvironment,installSpecularSky,placeFor,createSkyDome,createPrecipitation,FALL_ALPHA,labelSight,veilLabel,writeSkyUniforms,advanceSkyDrift,installHeightFog,edgeColours,SKY_COLOURS,TICK_SECONDS,SKY_RATE,AIR_SCALE,nextLive,liveWeatherWanted,weatherCredit} from "/sky.js";
 installHeightFog(T);
@@ -252,7 +273,7 @@ async function withMappedCities(places){
   const [cities,city]=await Promise.all([cityIndex,cityScene]);
   if(!city)return places;
   return text=>{
-    const named=places(text),mapped=city.cityRequest(cities,text,named);
+    const named=places(text),mapped=city.cityRequest(cities,text,named,places.population);
     return mapped?{...mapped,fallback:named?.kind?named:null}:named;
   };
 }
@@ -338,7 +359,7 @@ scene.add(precipitation.mesh);
 const skyLayers = [skyDome.mesh, precipitation.mesh];
 const skyFog = new T.FogExp2(0xb4b8bd, 0);
 let skyPlace = null, skylightBase = 1.54;
-const liveWanted = liveWeatherWanted(params, navigator.webdriver === true);
+const liveWanted = !staticFleet && liveWeatherWanted(params, navigator.webdriver === true);
 const weatherFollow = {place: null, timer: 0};
 const unit = new T.BoxGeometry(1, 1, 1);
 const plainCache = new Map();
@@ -358,13 +379,21 @@ const library = {manifest: null, digest: "", data: new Map(), geometry: new Map(
 let site = null, siteRoot = null, chunks = [], obstacleCount = 0, robotState = null, goal = [0, 0], useModels = params.get("models") !== "0";
 let camMode = params.get("cam") ?? "follow", patrol = params.get("patrol") === "1", wipe = params.get("wipe") === "1";
 let driveModule, selector, track=null, planning=false, requestId=0, placing=false, showMask=false;
-let droneModule, drone=null, ground=null, senses=null;
-const decisions=startDecisions({factory:globalThis.indexedDB,origin:location.origin,minimac:()=>live,lessons:()=>live?.summary().lessons??0,onKept:()=>{if(!$("record").hidden)void decisionRecord.refreshIfIdle();}});
-const decisionRecord=createDecisionRecord($("decisionRecord"),{history:piece=>decisions.store.history(piece),failure:decisions.failure,waiting:id=>decisions.keeper.waiting(id),answer:decision=>decisions.keeper.answer(decision.id),live:id=>decisions.keeper.entry(id),piece:10,onReading:reading=>$("record").classList.toggle("reading",reading)});
+let droneModule, worldModule, fleetWorld=null, drone=null, ground=null, senses=null;
+let monitorFlight=null;
+function forecastError(){
+  monitorFlight=null;
+  $("flightPanel").hidden=false;
+  put("flightStats","Forecast unavailable");
+}
+const decisions=startDecisions({factory:globalThis.indexedDB,origin:!staticFleet&&document.documentElement.dataset.keepDecisions==="1"?location.origin:"",minimac:()=>live,lessons:()=>live?.summary().lessons??0,onKept:()=>{if(!$("record").hidden)void decisionRecord.refreshIfIdle();}});
+let modelRunning=()=>true;
+const decisionRecord=createDecisionRecord($("decisionRecord"),{running:()=>modelRunning(),history:piece=>decisions.store.history(piece),failure:decisions.failure,waiting:id=>decisions.keeper.waiting(id),answer:decision=>decisions.keeper.answer(decision.id),live:id=>decisions.keeper.entry(id),piece:10,onReading:reading=>$("record").classList.toggle("reading",reading)});
 document.querySelector('[data-view="record"]')?.addEventListener("click",()=>{void decisionRecord.refresh();});
 const flightRate=[1,2,4].includes(Number(params.get("rate")))?Number(params.get("rate")):1;
 const agentCount=[1,3,6].includes(Number(params.get("fleet")))?Number(params.get("fleet")):6;
 const flightLog=[];
+let acceptedCommand=false;
 
 let fitted=0;
 let orbit = {azimuth: 0.42, elevation: 0.82, distance: 18, target: new T.Vector3()};
@@ -965,7 +994,7 @@ async function loadCity(seed, request) {
     const city = await cityScene;
     if (!city) throw Error("Mapped cities unavailable");
     const manifest = library.manifest ?? await (await fetch("/models/manifest.json")).json();
-    const layout = droneModule.placeDeliveryPoints(droneModule.placeChargers(await city.loadCitySite({...request, seed}, manifest)));
+    const layout = worldModule.prepareSite(await city.loadCitySite({...request, seed}, manifest));
     skyPlace = await skyFor("city", seed, request);
     await loadSiteData(layout);
   } catch (error) {
@@ -987,6 +1016,7 @@ async function loadSite(kind, seed, size, request={}) {
     const manifest=library.manifest??await (await fetch("/models/manifest.json")).json();
     const layout=request.layout??droneModule.placeDeliveryPoints(droneModule.placeChargers(droneModule.expedition(kind,seed,size,LW.rng(seed),manifest,request.profile)));
     if(request.label)layout.place=request.label;
+    layout.population=request.population??null;
     skyPlace=await skyFor(kind,seed,request);
     await loadSiteData(layout);
     put("status","");return true;
@@ -1137,8 +1167,18 @@ document.addEventListener("keyup", e => keys.delete(e.key));
 window.addEventListener("blur",()=>keys.clear());
 function stepRobot(dt) {
   const r = robotState;
-  ground?.tick(dt*flightRate);
-  if(drone){drone.tick(dt*flightRate);return;}
+  if(fleetWorld){
+    const {steps,alpha}=fleetWorld.advance(dt,flightRate);
+    drone.draw(alpha,dt);
+    if(!steps)ground?.tick(0);
+    if(monitorFlight){
+      try{
+        const stats=monitorFlight(drone);
+        if(stats)put("flightStats",stats);
+      }catch{forecastError();}
+    }
+    return;
+  }
   if (track) {
     let remaining = dt*flightRate;
     while (track && remaining>0) {
@@ -1175,7 +1215,7 @@ function frameFleet(dt){
   const azimuth=view?view.azimuth:portrait?-1.50:.14, elevation=view?view.elevation:portrait?1.20:.91;
   const sa=Math.sin(azimuth),ca=Math.cos(azimuth),se=Math.sin(elevation),ce=Math.cos(elevation);
   fleetBounds.makeEmpty();
-  for(const p of drone.poses)fleetBounds.expandByPoint(p);
+  for(const p of drone.drawn)fleetBounds.expandByPoint(p);
   fleetBounds.getCenter(fleetCenter);
   fleetCenter.y*=.65;
   const easing=fleetDistance?1-Math.exp(-3.8*dt):1;
@@ -1184,7 +1224,7 @@ function frameFleet(dt){
   const halfWidth=halfHeight*camera.aspect;
   const vertical=halfHeight*Math.max(.5,1-196/host.clientHeight);
   let required=view?view.distance:site.district?(portrait?126:106):portrait?28:site.biome?37:21;
-  for(const p of drone.poses){
+  for(const p of drone.drawn){
     const x=p.x-camTarget.x,y=p.y-camTarget.y,z=p.z-camTarget.z;
     const ahead=x*sa+z*ca,depth=ahead*ce+y*se;
     const across=Math.abs(x*ca-z*sa),up=Math.abs(y*ce-ahead*se);
@@ -1227,7 +1267,7 @@ function placeCamera(dt=0) {
     camera.position.set(target.x + distance * Math.cos(elevation) * Math.sin(azimuth), target.y + distance * Math.sin(elevation), target.z + distance * Math.cos(elevation) * Math.cos(azimuth));
     camTarget.copy(target);
   }
-  camera.near = viewNear(site.city?site.city.clearance(camera.position,drone?.poses??[]):viewBounds.distanceToPoint(camera.position),camera.fov,camera.aspect);
+  camera.near = viewNear(site.city?site.city.clearance(camera.position,drone?.drawn??[]):viewBounds.distanceToPoint(camera.position),camera.fov,camera.aspect);
   camera.far = Math.max(60, camera.position.distanceTo(camTarget)+Math.hypot(x1 - x0, z1 - z0)+12);
   camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
@@ -1253,7 +1293,7 @@ function flightStatus(activity,detail=""){
   put("halt",drone?.stopped?"Resume":"Stop");
 }
 function initVehicle(){
-  drone?.dispose();drone=null;ground?.dispose();ground=null;senses=null;
+  drone?.dispose();drone=null;fleetWorld?.dispose();fleetWorld=null;ground=null;senses=null;
   fleetDistance=0;
   $("flightLabels").replaceChildren();
   $("flightLabels").classList.toggle("district",Boolean(site.district));
@@ -1271,6 +1311,8 @@ function initVehicle(){
   put("cameraStatus",fly?"Downward camera":"Robot camera");
   if(!fly)return;
   const record=row=>{
+    if(row.event==="command")acceptedCommand=true;
+    if(row.event==="rejected")acceptedCommand=false;
     if(row.event==="dispatch"){try{decisions.keeper.dispatched(row);}catch{}try{live?.dispatched(row);}catch{}}
     if(row.event==="scan"||row.event==="confirmed"){
       const support=inventory.find(({box:[x,z]})=>Math.hypot(x-row.xyz[0],z-row.xyz[2])<.001);
@@ -1282,10 +1324,23 @@ function initVehicle(){
   };
   record({event:"ready",fleet:agentCount,place:site.place??droneModule.regions[site.kind]??site.kind,tagged:inventory.filter(v=>v.materials.length).length});
   const chargerAsset=name=>library.geometry.has(name)?{...library.geometry.get(name),parts:library.data.get(name)?.parts}:null;
+  const books=createLedger({place:site.kind+":"+(site.place??site.seed),vehicles:Array.from({length:agentCount},(_,i)=>({id:"D"+(i+1),kind:"drone",air:true,speed:null,payload:null,range:null})),store:browserStore(globalThis.localStorage),now:Date.now});
+  const ledger={...books,record:event=>{const result=books.record(event);try{decisions.keeper.booked(event);}catch{}try{live?.booked(event);}catch{}return result;},quiet:hasPickupPoint(site)?null:"Nothing is picked up here, so no orders come"};
+  // Each sensor tick needs its own capture even at accelerated playback.
+  const eyes=()=>{
+    try{return captureDroneFrame();}
+    catch{
+      drone.stop();
+      put("cameraStatus","Camera unavailable · holding");
+      return null;
+    }
+  };
+  fleetWorld=worldModule.createWorld({T,site,assets:library.geometry,parent:scene,host,camera,view:{labelHost:$("flightLabels"),onFollow:()=>setCam("follow")},
+    hidden:()=>camMode==="robot",drones:agentCount,start:Date.now(),weather:world.weather,air:()=>world.weather?.air??null,
+    bodies:groundBodies(()=>[siteRoot?.userData.motion?.bodies,ground?cityBodies(ground):null]),record,report:flightStatus,ledger,eyes,yaw:robotState.yaw});
   drone=droneModule.createDrone({T,block,cyl,scene,site,pose:robotState,asset:library.geometry.get("delivery_quad"),chargerAsset,count:agentCount,
-    random:LW.rng(LW.hash(site.seed,"parcels")),record,report:flightStatus,air:()=>world.weather?.air??null});
-  const books=createLedger({place:site.kind+":"+(site.place??site.seed),vehicles:drone.poses.map((_,i)=>({id:"D"+(i+1),kind:"drone",air:true,speed:null,payload:null,range:null})),store:browserStore(globalThis.localStorage),now:Date.now});
-  drone.ledger={...books,record:event=>{const result=books.record(event);try{decisions.keeper.booked(event);}catch{}try{live?.booked(event);}catch{}return result;},quiet:hasPickupPoint(site)?null:"Nothing is picked up here, so no orders come"};
+    random:LW.rng(LW.hash(site.seed,"current")),record,report:flightStatus,core:fleetWorld.core});
+  drone.ledger=ledger;
   machines.follow(drone);
   $("instruction").value="";
 
@@ -1295,10 +1350,10 @@ function initVehicle(){
     button.onclick=()=>{if(!drone)return;ground?.follow(-1);drone.follow(i);setCam("follow");};
     $("flightLabels").append(button);
   });
-  if(site.city)ground=cityGround(T,{site,parent:scene,assets:library.geometry,host,labelHost:$("flightLabels"),camera,motion:true,
-    onFollow:()=>setCam("follow"),hidden:()=>camMode==="robot",watch:()=>drone?.focus});
-  senses=ground&&modelChoice.on?senseGround(ground):null;
-  const joined=ground?ground.join({join:vehicle=>drone.join(vehicle,kerbFinder(vehicle.net,vehicle))}).filter(entry=>entry.accepted):[];
+  ground=fleetWorld.ground;
+  senses=ground&&modelChoice.on?senseGround(ground,{clock:fleetWorld.time}):null;
+  if(senses)fleetWorld.onSecond(()=>senses?.tick());
+  const joined=fleetWorld.joined.filter(entry=>entry.accepted);
   if(joined.length)put("count",agentCount+(agentCount===1?" drone":" drones")+" · "+ground.tally(joined));
   joinDecisions();
   joinLive();
@@ -1321,7 +1376,7 @@ const projected=new T.Vector3();
 function updateLabels(){
   if(!drone)return;
   const width=host.clientWidth,height=host.clientHeight;
-  const positions=drone.poses.map(p=>{
+  const positions=drone.drawn.map(p=>{
     projected.set(p.x,p.y+.2,p.z).project(camera);
     return {x:Math.round((1+projected.x)*width/2),y:Math.round((1-projected.y)*height/2),visible:Math.abs(projected.z)<=1};
   });
@@ -1337,9 +1392,11 @@ function updateLabels(){
 }
 function showCharge(){
   const {charge,drones}=drone.energy;
+  let stateChanged=false;
   [...$("flightLabels").children].forEach((label,i)=>{
     const percent=Math.round(charge[i]);
     if(label.dataset.charge===String(percent)&&label.dataset.state===drones[i])return;
+    if(label.dataset.state!==drones[i])stateChanged=true;
     label.dataset.charge=String(percent);label.dataset.state=drones[i];
     label.textContent="D"+(i+1)+" "+percent+"%";
     label.style.setProperty("--charge",percent+"%");
@@ -1348,6 +1405,7 @@ function showCharge(){
   });
   const going=new Set(drone.errands.filter(e=>!e.arrived).map(e=>e.index));
   [...$("flightLabels").children].forEach((label,i)=>label.classList.toggle("errand",going.has(i)));
+  if(stateChanged)lab.observatory.refresh();
 }
 let energyShownAt=0;
 function showEnergy(){
@@ -1360,10 +1418,11 @@ function showEnergy(){
 function sendCommand(text){
   if(!drone||state.busy)return;
   trackRobot=true;
+  acceptedCommand=false;
   const error=drone.send(text);
   drone.status();
   if(error){put("notice",site.city&&/couldn.t match/i.test(error)?site.city.hint(drone.focus)+" Or address a drone: “D3 go recharge”, “D5 come home”.":error);$("notice").hidden=false;}
-  return !error;
+  return !error||acceptedCommand;
 }
 let changing=false;
 async function switchWorld(request){
@@ -1617,6 +1676,49 @@ const hiddenInCamera = () => {
   return hidden;
 };
 
+// Fixed world axes so features at the same location use the same longitude.
+// Submit all six draws in this tick, then read the pixels asynchronously.
+function cubeCamera(){
+  const side=FACE_SIZE, bytes=side*side*4;
+  const target=new T.WebGLRenderTarget(side,side);
+  target.texture.colorSpace=T.SRGBColorSpace;
+  const eye=new T.PerspectiveCamera(90,1,.05,240);
+  const faces=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0],[0,1,0],[0,-1,0]];
+  return async pose=>{
+    const frame=new Uint8Array(bytes*6),reads=[];
+    const hidden=[...hiddenInCamera(),marker,precipitation.mesh],flags=hidden.map(o=>o.visible);
+    const previous=renderer.getRenderTarget(),shadow=renderer.shadowMap.needsUpdate;
+    eye.position.set(pose.x,pose.y,pose.z);
+    try{
+      hidden.forEach(o=>{o.visible=false;});
+      renderer.shadowMap.needsUpdate=false;
+      renderer.setRenderTarget(target);
+      for(const [i,[x,y,z]] of faces.entries()){
+        eye.up.set(0,y?0:1,y);
+        eye.lookAt(pose.x+x,pose.y+y,pose.z+z);
+        renderer.render(scene,eye);
+        reads.push(renderer.readRenderTargetPixelsAsync(target,0,0,side,side,frame.subarray(i*bytes,(i+1)*bytes)));
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+      }
+    }finally{
+      renderer.setRenderTarget(previous);
+      renderer.shadowMap.needsUpdate=shadow;
+      hidden.forEach((o,i)=>{o.visible=flags[i];});
+    }
+    await Promise.all(reads);
+    return frame;
+  };
+}
+
+function dronePanorama(digest){
+  const capture=cubeCamera();
+  return createPanorama(machine=>{
+    const pose=drone?.poses[Number(machine.slice(1))-1];
+    if(!pose||!/^D[1-9]\d*$/.test(machine))throw Error("Missing drone");
+    return capture(pose);
+  },digest);
+}
+
 function aimFront(pose) {
   const far = drone ? 240 : EYE.far;
   if (front.far !== far) { front.far = far; front.updateProjectionMatrix(); }
@@ -1708,14 +1810,14 @@ function paintInset(raw, reading) {
   insetCtx.fillStyle = "#1b2a35"; insetCtx.fillRect(0, 0, 480, 288); insetCtx.drawImage(thumb, 0, 0, 480, 288);
   if(drone){
     const index=drone.cameraIndex;
-    const seen=drone.observe(pixels,W,H);
+    const seen=drone.read(pixels,W,H);
     if(seen){
       const [x,y,w,h]=seen.rect;
       insetCtx.strokeStyle="#64ffd1";insetCtx.lineWidth=3;
       insetCtx.strokeRect(x*3-4,y*3-4,w*3+8,h*3+8);
     }
     put("cameraStatus","D"+(index+1)+" · RGB · "+(seen?"Label ID "+seen.id:"No label centered"));
-    return;
+    return {pixels,width:W,height:H,index};
   }
   if (showMask) driveModule?.gradeOverlay(insetCtx,reading?.segmentation);
   if (reading?.dock) {
@@ -1724,14 +1826,16 @@ function paintInset(raw, reading) {
     insetCtx.fillStyle = "#ffca66"; insetCtx.font = "bold 20px Arial"; insetCtx.fillText("DOCK", x, Math.max(20, y - 6));
   }
 }
+function captureDroneFrame(){
+  renderFront(drone.poses[drone.cameraIndex],liveRgb,null);
+  return paintInset(liveRgb,null);
+}
 async function liveVision() {
   visionBusy = true;
   const pilot=robotState;
   try {
     if(drone){
-      // Capture synchronously at each scan so a frame cannot be credited to a later command.
-      renderFront(drone.poses[drone.cameraIndex],liveRgb,null);
-      paintInset(liveRgb,null);
+      if(!drone.scanning)captureDroneFrame();
       return;
     }
     const raw = new Uint8Array(W * H * 8);
@@ -1796,7 +1900,6 @@ function frame(now) {
   if (lastFrame) { frameTimes.push(now - lastFrame); if (frameTimes.length > 300) frameTimes.shift(); adapt(now, now - lastFrame); }
   lastFrame = now;
   stepRobot(dt);
-  senses?.tick();
   if(siteRoot.userData.motion&&world.motionRate>0&&dt)siteRoot.userData.motion.tick(dt*world.motionRate);
   updateSky(now, dt);
   if(panKeys.size)pan(620*dt*(Number(panKeys.has("a"))-Number(panKeys.has("d"))),
@@ -1961,10 +2064,21 @@ function showState() {
   if (track) put("mission",(track.length-track.distance).toFixed(2)+" m left · "+track.decisions+" sonar scores\nMiniMac rev "+track.revision+" + map planner");
   const zi = world.zoneAt(r.x, r.z), zone = world.zones[zi], zs = world.zoneStates[zi];
   const hh = Math.floor(s.day * 24), mm = Math.floor((s.day * 24 - hh) * 60);
-  const craft=drone?"D"+(drone.poses.indexOf(r)+1)+" · ":"";
+  const craft=drone?"D"+((drone.poses.includes(r)?drone.poses.indexOf(r):drone.drawn.indexOf(r))+1)+" · ":"";
   const metres = v => (v / (site.city?.scale ?? 1)).toFixed(site.city ? 1 : 2);
   put("pose", craft+"X " + metres(r.x) + "  Z " + metres(r.z) + (drone?"  Alt "+metres(r.y)+" m":"") + "  " + Math.round(((r.yaw * 180 / Math.PI) % 360 + 360) % 360) + "° · " + zone.name);
   if(!inspecting)return;
+  const vision=live?.vision();
+  $("visionPanel").hidden=!vision;
+  if(vision){
+    const pair=vision.paired?"Mean absolute ETA error · "+vision.paired+" paired "+(vision.paired===1?"trip":"trips")+"\nWith vision "+vision.vision.toFixed(1)+" s · Without "+vision.baseline.toFixed(1)+" s":"Waiting for paired forecasts";
+    const active=vision.active.map(({machine,job,quote,visual})=>
+      machine+" · "+job+" · "+quote.seconds.toFixed(1)+" s → "+visual.seconds.toFixed(1)+" s");
+    put("visionStats",vision.frames+" views · "+vision.lessons+" lessons · "+vision.lastMs+" ms last view\n"+
+      vision.skipped+" busy · "+vision.failed+" failed\n"+pair+
+      (active.length?"\n\nTrip duration · Route → MiniMac\n"+active.join("\n"):"")+
+      "\nEvaluation only · planner dispatches");
+  }
   put("state", "seed  " + s.seed + "  (base " + s.base + ")\ntick  " + s.tick + "  ·  " + s.mode + " · " + s.range + (s.paused ? " · paused" : "") + "\nepisode " + s.episode + "  ·  " + String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0") + "  daylight " + s.daylight.toFixed(2) + "\nsun " + Math.round(s.sunKelvin) + " K  haze " + s.haze.toFixed(3) +
     (zs ? "\nzone " + zone.kind + "  light " + zs.grade.level.toFixed(2) + "\n  fixtures " + zs.fixtures.intensity.toFixed(2) + "  wet " + zs.env.wet.toFixed(2) + "  dust " + zs.env.dust.toFixed(2) + "\n  puddles " + zs.floor.puddles.toFixed(2) + "  tyres " + zs.floor.tyres.toFixed(2) : "") +
     "\nboxes " + obstacleCount + "  chunks " + chunks.length);
@@ -2071,15 +2185,19 @@ const modelChoice=modelWanted(params,navigator.webdriver===true);
 let fleetModel=null,live=null;
 lab.decisions=(limit=6)=>({...decisions.keeper.state(),kept:decisions.store.state(),copy:decisions.copier.state(),failure:decisions.failure(),
   latest:decisions.keeper.latest(limit).map(({decision,outcome})=>({id:decision.id,order:decision.order,machine:decision.machine,ended:outcome!==null,why:outcome?.why??null}))});
-const machines=createMachines(()=>fleetModel?.status()??(modelChoice.on?statusOf("loading"):offStatus(modelChoice.reason)),{told:()=>live});
-lab.model=()=>fleetModel?.status()??null;
+put("visionTitle",modelName);
+const modelStatus=()=>fleetModel?.status()??(modelChoice.on?statusOf("loading"):offStatus(modelChoice.reason));
+modelRunning=()=>isRunning(modelStatus());
+const machines=createMachines(modelStatus,{told:()=>live});
+lab.model=()=>fleetModel?{...fleetModel.status(),name:modelName}:null;
 lab.live=()=>live?.summary()??null;
+lab.vision=()=>live?.vision()??null;
 lab.senses=()=>senses?.summary()??null;
 lab.lighting = lighting;
-lab.observatory = createObservatory($("observatory"), {ledger: () => drone?.ledger ?? null, models: id => machines.of(id).status(), decisions: decisions.keeper, decisionSheet: (root, back) => createDecisionSheet(root, {back, find: id => decisions.keeper.entry(id)}), lineOf: recordLine, allDecisions: () => { showView("record"); void decisionRecord.refresh(); }, follow: id => { const i = Number(/^D(\d+)$/.exec(String(id))?.[1] ?? 0) - 1; if (ground?.has(id)) { ground.follow(id); setCam("follow"); return true; } if (!drone || !(i >= 0 && i < drone.poses.length)) return false; ground?.follow(-1); drone.follow(i); setCam("follow"); return true; }});
+lab.observatory = createObservatory($("observatory"), {ledger: () => drone?.ledger ?? null, energyState: id => { const i = Number(/^D(\d+)$/.exec(String(id))?.[1] ?? 0) - 1; return drone && i >= 0 ? drone.energy.drones[i] ?? null : null; }, models: id => machines.of(id).status(), decisions: decisions.keeper, running: () => modelRunning(), decisionSheet: (root, back) => createDecisionSheet(root, {back, find: id => decisions.keeper.entry(id)}), lineOf: recordLine, allDecisions: () => { showView("record"); void decisionRecord.refresh(); }, follow: id => { const i = Number(/^D(\d+)$/.exec(String(id))?.[1] ?? 0) - 1; if (ground?.has(id)) { ground.follow(id); setCam("follow"); return true; } if (!drone || !(i >= 0 && i < drone.poses.length)) return false; ground?.follow(-1); drone.follow(i); setCam("follow"); return true; }});
 try { [driveModule,selector]=await Promise.all([import("/site_drive.js"),import("/model_select.js")]); }
 catch { put("mission","Viewer only"); }
-try{droneModule=await import("/drone.js");}
+try{[droneModule,worldModule]=await Promise.all([import("/drone.js"),import("/world_setup.js")]);}
 catch{put("mission","Fleet unavailable");}
 if(droneModule&&!startGround&&!params.has("cam"))setCam("fleet");
 resize();
@@ -2087,9 +2205,28 @@ await initialWorld();
 if (params.get("patrol")==="1") startPatrol();
 world.start();
 requestAnimationFrame(frame);
+if(modelChoice.on&&droneModule&&!startGround&&document.documentElement.dataset.flight){
+  import("/flight_forecast.js").then(async m=>{
+    const motionOnly=document.documentElement.dataset.motionOnly==="1";
+    const predict=await m.loadFlight(document.documentElement.dataset.flight,motionOnly);
+    monitorFlight=m.flightMonitor(predict,motionOnly);
+    if(motionOnly)$("flightPanel").querySelector("h2").textContent="Motion only · 1 s ahead";
+    $("flightPanel").hidden=false;
+  }).catch(forecastError);
+}
 if(modelChoice.on&&droneModule&&!startGround)Promise.all([import("/fleet_inference.js"),import("/live_model.js")]).then(([m,l])=>{
-  fleetModel=m.startModel({hidden:()=>document.hidden,onChange:()=>{live?.pump();lab.observatory.refresh();}});
-  live=l.createLiveModel({model:fleetModel,learner:l.startLearner({onChange:()=>lab.observatory.refresh()}),rate:flightRate,onChange:()=>lab.observatory.refresh()});
+  const pin=document.documentElement.dataset.corePin;
+  const edge=!!pin||params.get("edge")==="1";
+  const worker=pin?()=>new Worker("/minimac_worker.js",{type:"module",name:"minimac-edge:"+pin}):undefined;
+  fleetModel=m.startModel({edge,worker,hidden:()=>document.hidden,onChange:()=>{live?.pump();lab.observatory.refresh();}});
+  const audio=document.documentElement.dataset.audio;
+  if(audio)import("/spoken_command.js").then(mod=>{
+    const cancel=mod.spokenCommand(fleetModel,audio,$("speak"),$("instruction"),$("notice"),$("voiceToggle"));
+    if(cancel)$("command").addEventListener("submit",cancel);
+  }).catch(()=>{$("speak").hidden=true;});
+  const digest=document.documentElement.dataset.vision;
+  const panorama=digest?dronePanorama(digest):undefined;
+  live=l.createLiveModel({model:fleetModel,panorama,learner:l.startLearner({vision:digest,onChange:()=>lab.observatory.refresh()}),rate:flightRate,onChange:()=>lab.observatory.refresh()});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)fleetModel?.wake();});
   joinLive();
 },()=>{fleetModel={status:()=>statusOf("failed","the model code did not load")};lab.observatory.refresh();});

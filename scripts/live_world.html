@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RotorMind · Training observatory</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0e15;--panel:#101620;--line:#24303f;--dim:#99aabd;--mint:#65e4ca;--purple:#b2a0ff;--gold:#ffc080;--blue:#7abaff;--num:ui-monospace,"SFMono-Regular",Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 66% 50% at 0 0,#11263166,transparent),var(--bg);color:#edf3fb;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;min-height:100vh}
+main{width:min(1400px,94%);margin:auto;padding-bottom:36px}
+header,.flex,.tools,.brand,.link,.label,.modes,.metric,.meta,.sub,.tab,.eyebrow,footer{display:flex;align-items:center}
+header,.flex,footer{justify-content:space-between}
+header{min-height:76px;gap:10px}
+.brand{gap:12px;font-size:19px;font-weight:650;letter-spacing:-.5px}
+.brand span{font-size:15px;font-weight:500;letter-spacing:-.15px;color:#bfcedf;border-left:1px solid #35414e;padding-left:16px;margin-left:4px}
+.brand svg{color:var(--mint)}
+.tools{gap:20px;color:var(--dim);font:12px var(--num)}
+.link,.tab{gap:7px;padding:8px 11px;border:1px solid #2b3544;color:#d7e2f2;text-decoration:none;border-radius:8px;background:#171e29;font:500 13px -apple-system,sans-serif}
+button{font:inherit;border:none;background:none;cursor:pointer;color:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.link:hover,.tab:hover{border-color:#586c81}
+.label{font:500 13px -apple-system,sans-serif;gap:9px;color:var(--mint)}
+.label:before{content:"";width:7px;height:7px;border-radius:8px;background:currentColor;box-shadow:0 0 0 4px #56dbc71b}
+.label.warn,.low{color:var(--gold)}
+.high{color:var(--mint)}
+.cards{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;margin-bottom:16px}
+section{border-radius:15px;background:linear-gradient(110deg,#141e2a55,transparent),var(--panel);border:1px solid var(--line);overflow:hidden}
+.spot{padding:18px 22px 12px}
+.eyebrow,.meta,.colhead,.unit{color:var(--dim);font-size:12px}
+.eyebrow{gap:7px;font-weight:500;letter-spacing:.2px}
+h1,h2,p{margin:0}
+h1,h2{font-weight:580;font-size:16px;letter-spacing:-.25px}
+h1{font-size:18px}
+.modes{padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--bg);gap:2px}
+.modes button{font-size:12px;padding:6px 12px;border-radius:6px;color:var(--dim)}
+.modes [aria-pressed=true]{background:#283646;color:#f6faff;box-shadow:0 1px 4px #0004}
+.metric{gap:12px;margin:5px 0;flex-wrap:wrap}
+#big{font-size:34px;letter-spacing:-1.5px;line-height:1.15;font-weight:550}
+#diff{font-size:13px}
+#denom{margin-left:auto;font:12px var(--num);color:#b3c3d5}
+#plot{height:108px;position:relative;margin-top:6px}
+#plot svg{width:100%;height:100%;overflow:visible}
+.meta{gap:15px;line-height:1.4;flex-wrap:wrap;margin-top:6px}
+.meta span:before{display:inline-block;content:"";width:12px;height:2px;background:var(--mint);margin-right:6px;vertical-align:middle}
+.meta span:nth-child(2):before{background:var(--purple)}
+.meta span:nth-child(3):before{border-top:1px dashed var(--gold);background:transparent}
+.meta small{font:11px var(--num);margin-left:auto}
+.gate{padding:20px 20px 15px;display:flex;flex-direction:column;justify-content:space-between}
+#ready{font-size:12px;border:1px solid #ebbb7033;background:#e9af5511;border-radius:6px;padding:4px 8px}
+.gatebody{display:flex;align-items:center;gap:19px;margin:14px 0}
+#ring{flex:none;width:98px;height:98px}
+.gate p,#description,footer,.summary{line-height:1.5;color:var(--dim);font-size:13px}
+.gate b{display:block;font-size:14px;margin-bottom:5px;font-weight:560}
+.stamp{font:12px var(--num);color:#c8d6e4;border-top:1px solid var(--line);padding-top:13px;display:grid;grid-template-columns:auto auto;gap:7px}
+.stamp span:nth-child(even){text-align:right}
+.stamp span:nth-child(odd){color:var(--dim)}
+#digest{color:var(--mint)}
+.strip{padding:13px 20px;gap:12px;border-bottom:1px solid var(--line)}
+.sub{gap:9px;color:var(--dim);font-size:12px}
+.tab{font-size:12px;padding:6px 10px}
+.tab[aria-pressed=true]{background:#29374a;border-color:#516075}
+.grid{display:grid;width:100%;grid-template-columns:minmax(190px,1.45fr) minmax(130px,1.1fr) .82fr .82fr .82fr .88fr .75fr .8fr;align-items:center;text-align:right;padding:0 20px;gap:12px}
+.grid>*{min-width:0}
+.colhead{height:33px;background:#0d131d;font-weight:500}
+.grid>span:first-child,.grid>span:nth-child(2){text-align:left}
+.data{height:42px;border-top:1px solid #202b38a8;position:relative;font:13px var(--num);transition:background .16s;color:#d5dfec}
+.data:hover{background:#1a2431}
+.data[aria-pressed=true]{background:linear-gradient(90deg,#153338,#13232c)}
+.data[aria-pressed=true]:before{content:"";height:100%;width:3px;position:absolute;left:0;background:var(--mint)}
+.data strong{font-weight:550}
+.domain{display:flex;align-items:center;gap:11px;font:500 14px -apple-system,sans-serif;color:#e9eff9}
+.domain svg{color:var(--blue);flex:none}
+.data[aria-pressed=true] .domain svg{color:var(--mint)}
+.spark svg{display:block;height:27px;width:100%;max-width:168px}
+.base{color:var(--purple)}
+.unit{margin-left:5px}
+.trailing{color:#adc0d5;font-size:12px}
+#description{padding:13px 20px;background:#0d141e;border-top:1px solid var(--line)}
+#description b{color:#dae9f6}
+footer{gap:14px;margin-top:12px;font-size:12px}
+[hidden]{display:none!important}
+#wait{margin:14vh auto;text-align:center;font-size:16px;color:#abbfd5}
+#wait:before{display:block;content:"";width:44px;height:44px;border:3px solid #293544;border-top-color:var(--mint);border-radius:100%;margin:0 auto 24px;animation:spin 1s infinite linear}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:1050px){.cards{grid-template-columns:minmax(0,1fr) 310px}.grid{grid-template-columns:1.7fr 1fr repeat(4,1fr) .8fr}.grid>*:last-child{display:none}.meta small{display:none}.tools{gap:12px}.brand span{font-size:13px}}
+@media(max-width:860px){.cards{grid-template-columns:1fr;gap:12px;margin-bottom:12px}.gate{display:grid;grid-template-columns:1.5fr 1fr;gap:8px 23px;align-items:center;padding:16px}.gate .flex{grid-column:1/-1}.gatebody{margin:0}#ring{height:72px;width:72px}.stamp{border:none;padding:0}.grid{grid-template-columns:1.8fr repeat(4,1fr) .75fr;gap:6px;padding:0 12px}.grid>*:nth-child(2){display:none}.brand span,#uptime,.sub span{display:none}.strip{padding:12px}.domain{font-size:13px;gap:6px}footer{display:block}}
+@media(max-width:610px){header{min-height:62px}.brand{font-size:16px;gap:6px}.brand svg{width:27px}.link{font-size:11px;padding:7px}.tools{gap:10px}.label{font-size:12px}.spot{padding:12px}.modes button{font-size:11px;padding:6px}.meta{font-size:11px;gap:9px}#big{font-size:27px}#diff{font-size:12px}#denom{font-size:10px}.gate{grid-template-columns:1fr}.stamp{display:flex;gap:5px;flex-wrap:wrap;font-size:11px}.stamp span:nth-child(2){margin-right:auto}.grid{grid-template-columns:1.85fr repeat(3,1fr);gap:4px;padding:0 8px;font-size:11px}.grid>*:nth-child(6),.grid>*:nth-child(7){display:none}.domain{font-size:12px;gap:4px}.domain svg{width:15px}.gatebody{gap:14px}.data{height:39px}h1,h2{font-size:15px}.metric{gap:7px}.summary{font-size:11px}#description{padding:12px}.grid>span:first-child{overflow-wrap:anywhere}}
+#coreLive{border-top:1px solid var(--line);display:flex;gap:7px 20px;align-items:center;justify-content:space-between;padding:10px 0;flex-wrap:wrap;font-size:12px;color:#b4c8dc}
+#coreLive strong{color:var(--mint);font-weight:550}
+#coreLive code{font-family:var(--num);color:#dce6fa;font-size:11px}
+footer span{display:block}
+#scope{padding:0 18px;margin-bottom:10px;border:1px solid var(--line);background:#111822;border-radius:12px}
+#scope summary{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:15px;align-items:center;cursor:pointer;padding:13px 0;color:#aabbd0;font-size:13px;list-style:none}
+#scope summary::-webkit-details-marker{display:none}
+#scope summary strong{color:#f1f6ff;letter-spacing:-.3px;font:550 15px var(--num);margin-right:9px}
+#scope summary span:nth-child(3) strong{color:var(--mint)}
+#scope summary span:last-child{color:var(--mint)}
+#scope summary span:last-child:after{content:" ＋"}
+#scope[open] summary span:last-child:after{content:" −"}
+#scope p{color:#b9c8d9;line-height:1.6;font-size:13px;max-width:940px;margin:4px 0 13px}
+#parts{display:grid;grid-template-columns:repeat(5,1fr);gap:10px 22px;padding:14px 0;border-top:1px solid var(--line)}
+#parts span{font-size:12px;color:#b9c8d9}
+#parts b{display:block;font:14px var(--num);color:#e3eefc;margin-top:4px}
+@media (min-width:1060px) and (max-height:1020px){header{min-height:65px}.data{height:38px}#plot{height:96px}.spot{padding-top:13px}.gate{padding-top:14px}.strip{padding:10px 20px}.cards{margin-bottom:12px}}
+@media(max-width:1200px){#scope summary strong{display:block;margin-bottom:2px}}
+@media(max-width:720px){#scope summary{grid-template-columns:1fr 1fr;gap:10px;font-size:12px}#scope summary strong{font-size:13px}#parts{grid-template-columns:1fr 1fr}}
+</style>
+<main>
+<header>
+<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="currentColor"><path id="blade" d="M17 16C10 16 4 13 4 8Q4 3 10 3C15 4 17 9 17 16Z"/><use href="#blade" transform="rotate(90 18 18)"/><use href="#blade" transform="rotate(180 18 18)"/><use href="#blade" transform="rotate(270 18 18)"/></svg>RotorMind<span>Training observatory</span></div>
+<div class="tools"><span class="label" id="status" role="status">Connecting</span><span id="uptime"></span><a class="link" href="/state.json" target="_blank" rel="noopener">JSON <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M4 3h9v9"/></svg></a></div>
+</header>
+<div id="wait">Connecting to local trainer…</div>
+<div id="board" hidden>
+<details id="scope" hidden>
+<summary><span><strong id="total"></strong>MoE core</span><span><strong id="active"></strong>Active per token</span><span><strong id="training"></strong>Trainable here</span><span>Breakdown</span></summary>
+<div id="parts"></div><p id="scopeText"></p></details>
+<div id="coreLive" hidden><strong id="coreSource"></strong><span id="routed"></span><span id="weightCount"></span><code id="coreDigest"></code></div>
+<div class="cards">
+<section class="spot">
+<div class="flex"><h1 id="title"></h1><div class="modes"><button id="recent" aria-pressed="true">Rolling</button><button id="fixed" aria-pressed="false">Validation</button></div></div>
+<div class="metric"><span id="big"></span><span id="diff"></span><span id="denom"></span></div>
+<div id="plot"></div>
+<div class="meta"><span id="legend">Candidate</span><span>Original</span><span>90% target</span><small id="range"></small></div>
+</section>
+<section class="gate">
+<div class="flex"><h2>End-to-end readiness</h2><span id="ready"></span></div>
+<div class="gatebody"><div id="ring"></div><div><b id="headline"></b><p id="why"></p></div></div>
+<div class="stamp"><span>Adapter step</span><span id="step"></span><span>Adapter hash</span><span id="digest"></span></div>
+</section>
+</div>
+<section>
+<div class="flex strip"><h2 id="tableTitle">Training domains</h2><div class="sub"><span id="checked"></span><button class="tab" id="toggle" aria-pressed="false">Guardrails</button></div></div>
+<div class="grid colhead"><span>Signal</span><span>Rolling trend</span><span>Rolling</span><span id="scoretitle">Validation</span><span>Original</span><span>Change</span><span>Updates</span><span>Weight Δ</span></div>
+<div id="rows"></div><div id="description"></div>
+</section>
+<footer><span id="info"></span><span>Local simulation · Shadow training · No hardware control</span></footer>
+</div>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), set=(id,text)=>{$(id).textContent=text};
+const names={
+ camera:["RGB-D camera","pixels","Five-class segmentation on simulated frames with noise and missing depth."],
+ marker:["Parcel tags","tags","Six parcel types from localized tag crops with lighting and sensor noise."],
+ panorama:["Panorama","queries","Recover a masked view from 64 candidates on unseen city maps. Ties count as misses."],
+ speech:["Voice commands","commands","Commands from held-out synthetic voices with added noise. Low confidence counts as a miss."],
+ language:["Text intent","phrases","Three intents from MoE embeddings. Validation uses 24 distinct unseen instructions."],
+ assignment:["Fleet dispatch","orders","Imitate the planner on delivered orders with competing feasible bids."],
+ time:["Arrival time","orders","Delivered orders with duration estimates within 10% of elapsed time."],
+ energy:["Energy use","orders","Delivered orders with energy estimates within 10% of consumption."],
+ action:["Voice → parcel","requests","Recognize a spoken request and locate the correct slot from an earlier tag observation."],
+ recorded:["Recorded flight","steps","EuRoC replay completed. Each one-second direction was scored before updating."],
+ simulation:["Simulated flight","steps","Fresh simulator directions scored before each update. No route hints."],
+ reject_unknown:["Unknown audio","clips","Fraction of noncommand clips correctly ignored."],
+ reject_corrupt:["Corrupt tags","tags","Complement check on damaged tags. This check uses a fixed rule."]};
+for(const key of ["background","floor","wall","crate","dock"])names["recall_"+key]=[key[0].toUpperCase()+key.slice(1)+" recall","pixels","Correctly classified pixels among all "+key+" pixels."];
+const paths={
+ camera:"M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+ marker:"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h8v8H8z",
+ panorama:"M2 5q10 4 20 0v14q-10-4-20 0z M2 15l6-4 6 6 5-5 3 3",
+ speech:"M3 10v4m4-9v14m5-17v20m5-16v12m4-8v4",
+ language:"M4 3h16v14H9l-5 4z M8 8h8m-8 4h5",
+ assignment:"M8 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0m14 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0m14 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 7l10 10m0-10L7 17",
+ time:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2",
+ energy:"M14 2 4 14h7l-1 8 10-12h-7z",
+ action:"M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5M12 12v10",
+ recorded:"M12 21S4 14 4 10a8 8 0 1 1 16 0c0 4-8 11-8 11M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+ simulation:"M12 2 2 22l10-5 10 5z",
+ guard:"M12 2 3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6"};
+const fmt=n=>n==null?"—":n.toLocaleString("en-US"), rate=c=>c?.[1]?c[0]/c[1]:null;
+const pct=v=>v==null?"—":(100*v).toFixed(2)+"%";
+const diff=(a,b)=>a==null||b==null?"—":(a>b?"+":"")+(100*(a-b)).toFixed(2)+" pp";
+const tone=(a,b=.9)=>a==null?"":a>=b?"high":"low";
+let state,focusKey="action",fixed=false,guards=false;
+function graph(values,base,mini){
+ const w=mini?150:Math.max(220,$("plot").clientWidth),h=mini?27:108,l=mini?2:39,r=w-7,t=mini?4:9,b=h-t;
+ const floor=mini?0:Math.max(0,Math.min(.8,Math.floor(10*Math.min(...values,base??1)-.4)/10));
+ const y=v=>b-(b-t)*(v-floor)/(1-floor);
+ const x=i=>l+i*(r-l)/Math.max(1,values.length-1);
+ let content="";
+ if(!mini){
+  content='<defs><linearGradient id="glow" x2="0" y2="1"><stop stop-color="#48d4bf" stop-opacity=".24"/><stop offset="1" stop-color="#48d4bf" stop-opacity="0"/></linearGradient></defs>';
+  for(const v of [1,.9,floor,...(floor<.6?[(floor+.8)/2]:[])]){
+   content+='<path d="M'+l+' '+y(v)+'H'+r+'" stroke="'+(v===.9?"#c79461":"#283442")+'" stroke-dasharray="'+(v===.9?"4 4":"none")+'"/><text y="'+(y(v)+3)+'" fill="#9aabbe" font-size="10" font-family="monospace">'+Math.round(v*100)+'%</text>';
+  }
+  if(base!=null)content+='<path d="M'+l+' '+y(base)+'H'+r+'" stroke="#b2a0ff" stroke-width="1.5"/>';
+ }
+ if(values.length){
+  const line=values.map((v,i)=>(i?"L":"M")+x(i)+" "+y(v)).join("");
+  if(!mini)content+='<path fill="url(#glow)" d="'+line+'V'+b+'H'+l+'Z"/>';
+  content+='<path fill="none" d="'+line+'" stroke="#65e4ca" stroke-linejoin="round" stroke-width="'+(mini?1.4:2.2)+'"/><circle cx="'+x(values.length-1)+'" cy="'+y(values.at(-1))+'" r="'+(mini?2:3.7)+'" fill="#65e4ca"/>';
+ }
+ return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true">'+content+'</svg>';
+}
+function ring(p,n){
+ let html='<svg viewBox="0 0 100 100" aria-hidden="true">';
+ for(let i=0;i<n;i++)html+='<path d="M50 3v8" stroke-width="7" stroke="'+(i<p?"#65e4ca":"#344252")+'" transform="rotate('+360*i/n+' 50 50)"/>';
+ return html+'<text x="50" y="53" font-size="22" fill="#ecf4ff" text-anchor="middle">'+p+'/'+n+'</text><text x="50" y="68" fill="#9caec3" font-size="10" text-anchor="middle">passed</text></svg>';
+}
+function row(k){
+ const motion=state.motion[k],score=motion?.score??state.validation[k],base=motion?.base??state.baseline[k];
+ const live=motion?.window??state.window[k],trail=motion?.history??state.history.map(o=>o[k]).filter(Number.isFinite);
+ return {motion,score,base,live,trail,a:rate(score),b:rate(base)};
+}
+function detail(){
+ const k=focusKey,{motion,score,base,live,trail,a,b}=row(k),[name,unit,explain]=names[k];
+ const data=fixed?score:live,original=fixed?b:motion?rate(motion.originalWindow):rate(state.control[k]);
+ const v=rate(data),series=fixed?(motion?motion.cumulative:state.checks.map(o=>rate(o.score[k])).filter(Number.isFinite)):trail;
+ set("title",name);set("fixed",["recorded","simulation"].includes(k)?"All steps":"Validation");
+ set("big",pct(v));set("diff",diff(v,original));$("diff").className=tone(v,original);
+ set("denom",data?fmt(data[0])+" / "+fmt(data[1])+" "+unit:"Awaiting samples");
+ $("plot").innerHTML=graph(series??[],original,false);
+ set("legend",fixed?(motion?"Cumulative":"Validation"):"Rolling");
+ set("range",fixed?(motion?"Last "+fmt(series?.length)+" readings":fmt(series?.length)+" checkpoints"):(motion?"Last 120 steps":"Last "+state.size+" batches"));
+ const [tag,body]=[document.createElement("b"),document.createElement("span")];
+ tag.textContent=name+"  ·  ";
+ body.textContent=explain+" "+(motion?fmt(motion.helped)+" improved and "+fmt(motion.hurt)+" worsened vs original.":fmt(state.totals[k]?.[1])+" training "+unit+" scored. ")+(score?" "+fmt(score[0])+" of "+fmt(score[1])+" correct on "+(motion?"the full stream.":"validation."):"");
+ const start=state.checks[0];
+ if(!motion&&start.step===0&&start.score[k])body.textContent+=" At the start of this run, "+pct(rate(start.score[k]))+" passed.";
+ $("description").replaceChildren(tag,body);
+ for(const id of ["recent","fixed"])$(id).setAttribute("aria-pressed",String((id==="fixed")===fixed));
+}
+const parts={sound:"Audio encoder",language:"Text adapter",keys:"Command vectors",charge:"Charge vector",camera:"Camera",visual:"Tag decoder",panorama:"Panorama",assignment:"Dispatch",calibration:"Time and energy",log_temperature:"Voice matching"};
+let scopeKey="";
+function scope(c){
+ if(!c)return;
+ const key=JSON.stringify(c);
+ if(key===scopeKey)return;
+ scopeKey=key;
+ $("scope").hidden=false;
+ set("total",fmt(c.core));set("active",fmt(c.perToken));set("training",fmt(c.trainable));
+ $("parts").replaceChildren();
+ for(const [k,n] of Object.entries(c.branches).sort((a,b)=>b[1]-a[1])){
+  const item=document.createElement("span"),count=document.createElement("b");
+  item.textContent=parts[k]??k;count.textContent=fmt(n);item.append(count);$("parts").append(item);
+ }
+ set("scopeText","The current checkpoint has "+fmt(c.experts)+" experts. Each token uses one expert per layer. "+(c.coreTrainable?fmt(c.coreTrainable)+" core parameters and "+fmt(c.adapters)+" adapter parameters are eligible to learn. The breakdown above covers the adapters. Text and voice-to-parcel feedback reach the core on alternating steps.":"This run uses cached core outputs. Only the adapters above can learn.")+" The motion learner runs separately.");
+}
+function draw(){
+ const s=state,stale=!s.at||Date.now()/1000-s.at>15;
+ const active=s.phase==="Learning"&&!stale;
+ set("status",s.error?"Failed · "+s.error:s.phase==="Learning"?(stale?"Stale feed":"Live training"):s.phase);
+ $("status").classList.toggle("warn",!active);
+ if(!s.gate){set("wait",$("status").textContent+"…");return}
+ $("board").hidden=false;$("wait").hidden=true;
+ scope(s.capacity);
+ const core=s.coreUpdate;
+ $("coreLive").hidden=!core?.step;
+ if(core?.step){
+  set("coreSource","Core step "+fmt(core.step)+" · "+core.source);
+  set("routed",fmt(core.experts)+" experts updated · "+fmt(core.seen)+" reached so far");
+  set("weightCount",fmt(core.changed)+" core weights changed this step");
+  set("coreDigest","Verified at "+core.verifiedStep+" · "+core.initial.slice(0,7)+" → "+core.verified.slice(0,7));
+  $("coreDigest").title=core.initial+" → "+core.verified;
+ }
+ const age=Math.max(0,Math.floor(s.at-s.started));
+ set("uptime",[Math.floor(age/3600),Math.floor(age/60)%60,age%60].map(n=>String(n).padStart(2,"0")).join(":"));
+ const g=s.gate,ready=g.ready&&active&&s.at-s.motionAt<15;
+ $("ring").innerHTML=ring(g.passed,g.required);
+ set("ready",ready?"Eligible":"On hold");$("ready").className=ready?"high":"low";
+ set("headline",ready?"Ready for testing":g.blocked.length?g.blocked.length+" checks remaining":"Waiting for live data");
+ set("why","Every signal and guardrail must reach 90% before the full test.");
+ set("step",fmt(s.step));set("digest",s.digest.slice(0,14));$("digest").title=s.digest;
+ const keys=guards?s.guards:[...s.domains,"recorded","simulation"];
+ set("tableTitle",guards?"Validation guardrails":"Training domains");
+ set("toggle",guards?"Show domains":"Guardrails · "+s.guards.filter(k=>!g.blocked.includes(k)).length+"/"+s.guards.length);
+ $("toggle").setAttribute("aria-pressed",String(guards));
+ set("checked","Validated at step "+fmt(s.checked));
+ const rows=$("rows");
+ if(rows.firstChild?.dataset.key!==keys[0]){
+  rows.replaceChildren();
+  for(const k of keys){
+   const button=document.createElement("button");
+   button.dataset.key=k;button.className="grid data";button.type="button";
+   button.innerHTML='<span class="domain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="'+(paths[k]??paths.guard)+'"/></svg>'+names[k][0]+'</span><span class="spark"></span><span></span><strong></strong><span class="base"></span><span></span><span></span><span class="trailing"></span>';
+   button.onclick=()=>{focusKey=k;draw()};rows.append(button);
+  }
+ }
+ for(const button of rows.children){
+  const k=button.dataset.key,{motion,a,b,live,trail}=row(k),cells=button.children;
+  button.setAttribute("aria-pressed",String(k===focusKey));
+  cells[1].innerHTML=graph(trail,null,true);cells[2].textContent=pct(rate(live));
+  cells[3].textContent=pct(a);cells[3].className=tone(a);cells[4].textContent=pct(b);
+  cells[5].textContent=diff(a,b);cells[5].className=a===b?"":tone(a,b);
+  cells[6].textContent=fmt(motion?.updates??s.updates[k]);
+  const delta=motion?.delta??s.deltas[k];cells[7].textContent=delta==null?"—":delta.toExponential(2);
+ }
+ set("info",fmt(s.excluded)+" training orders excluded · "+fmt(s.excludedValidation)+" validation orders excluded · Flight rows use cumulative pre-update scores"+(!s.motionAt||s.at-s.motionAt>15?" · Motion feed stale":""));
+ detail();
+}
+$("recent").onclick=()=>{fixed=false;detail()};
+$("fixed").onclick=()=>{fixed=true;detail()};
+$("toggle").onclick=()=>{guards=!guards;focusKey=guards?"recall_crate":"action";draw()};
+window.addEventListener("resize",()=>{if(state?.gate)detail()});
+async function update(){
+ try{
+  const response=await fetch("/state.json",{cache:"no-store",signal:AbortSignal.timeout(4500)});
+  if(!response.ok)throw Error("Offline");
+  state=await response.json();draw();
+ }catch(error){
+  set("status","Disconnected");$("status").classList.add("warn");set("ready","On hold");$("ready").className="low";
+ }
+ setTimeout(update,1000);
+}
+update();
+</script>
+</html>

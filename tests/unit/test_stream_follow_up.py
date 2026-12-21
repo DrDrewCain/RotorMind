@@ -6,7 +6,6 @@ import pytest
 import torch
 
 import scripts.prepare_stream as prepare_stream
-from scripts.prepare_stream import LENGTH
 
 
 class Tokenizer:
@@ -17,13 +16,13 @@ class Tokenizer:
 
 def collect(path: Path, tokenizer: Tokenizer, count: int, start: int, stop: int, protected: set[bytes],
             seen: set[bytes], *, later: bool = False) -> tuple[torch.Tensor, dict[str, object]]:
-    return torch.randint(0, 50, (count, LENGTH + 1)), {"audit": {}, "rows": count}
+    return torch.randint(0, 50, (count, prepare_stream.LENGTH + 1)), {"audit": {}, "rows": count}
 
 
 @pytest.fixture
 def stream(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     shards = [tmp_path / "shard_a.txt", tmp_path / "shard_b.txt"]
-    validation = {"prose": torch.zeros(2, LENGTH + 1, dtype=torch.int32)}
+    validation = {"prose": torch.zeros(2, prepare_stream.LENGTH + 1, dtype=torch.int32)}
     monkeypatch.setattr(prepare_stream, "BPETokenizer", Tokenizer)
     monkeypatch.setattr(prepare_stream, "samples", lambda root, tokenizer: {"validation": validation})
     monkeypatch.setattr(prepare_stream, "prose_test", lambda root, tokenizer: {})
@@ -50,7 +49,7 @@ def test_only_a_follow_up_stream_names_the_stream_it_follows(stream: Path, monke
     assert "parent_stream" not in first
     second = prepare(stream, monkeypatch, "second", "--follow-up", str(stream / "first"))
     assert second["parent_stream"] == first["sha256"] != second["sha256"]
-    assert torch.load(stream / "second" / "batches.pt", weights_only=True)["stream"].shape == (32, 8, LENGTH + 1)
+    assert torch.load(stream / "second" / "batches.pt", weights_only=True)["stream"].shape == (32, 8, prepare_stream.LENGTH + 1)
     with pytest.raises(SystemExit) as refused:
         prepare(stream, monkeypatch, "third", "--follow-up", str(stream / "second"))
     assert refused.value.code == 2 and not (stream / "third").exists()

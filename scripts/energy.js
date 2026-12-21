@@ -14,7 +14,7 @@ export const chargerKinds={
 };
 export const skids=.19,groundGap=.05;
 const coverReach=150,clearOfStart=4,cabinetsPerSite=3,airGap=.5;
-export const policy={reserve:12,rotateAt:34,fullAt:90,maxAway:1,every:.25};
+export const policy={reserve:12,rotateAt:34,fullAt:90,maxAway:1,every:.25,parcelMargin:5};
 export const hoverAllowance=policy.reserve/10;
 export const ASSUMPTIONS=Object.freeze({
   swapSets:"ASSUMPTION: the cabinet model shows 15 battery slots (assets/MODELS.md) and the M350 flies on two TB65, so 7 sets; no published cabinet capacity.",
@@ -22,7 +22,8 @@ export const ASSUMPTIONS=Object.freeze({
   reserve:"ASSUMPTION: 12 percent of the pack is kept after the return to the nearest charger, carried from the old policy.",
   rotateAt:"ASSUMPTION: a drone at 34 percent or less with a free charger may rotate out to charge, carried from the old policy: to any free swap bay it reaches above the reserve, and onto mains one at a time, counting only the drones on mains.",
   windLimit:"ASSUMPTION: DJI rates the Matrice 350 RTK for a maximum wind speed of 12 m/s (https://enterprise.dji.com/matrice-350-rtk/specs) without saying over what time it is averaged; it is read as the mean wind at the height the drone flies, as the wind field's profile gives it, not as a gust, and a drone is not sent out on a route where that mean is higher.",
-  heldUntil:"ASSUMPTION: a drone sent to charge, at its reserve or rotating out, is offered no work until it has charged past the rotate level, so deliveries do not recall it on its way and keep it hovering just above the reserve."
+  heldUntil:"ASSUMPTION: a drone sent to charge, at its reserve or rotating out, is offered no work until it has charged past the rotate level, so deliveries do not recall it on its way and keep it hovering just above the reserve.",
+  parcelMargin:"ASSUMPTION: a drone charging with a parcel aboard leaves once its charge covers the cautious price of the way from its bay to the drop, the way from the drop to a charger and the reserve, plus 5 percentage points for waits no price counts, such as hovering over the drop; never past the 90 percent a charge stops at."
 });
 export const GUST_QUADRATURE=Object.freeze({nodes:Object.freeze([Object.freeze([0,2/3]),Object.freeze([Math.sqrt(3),1/6]),Object.freeze([-Math.sqrt(3),1/6])]),
   source:"Three-point Gauss-Hermite rule for a normal variable, nodes 0 and plus or minus the square root of 3 standard deviations with weights 2/3 and 1/6 (Abramowitz and Stegun, Handbook of Mathematical Functions, 25.4.46, in the probabilists' scaling): the expected power over the wind field's along-wind gusts, whose standard deviation the field takes from EN 1991-1-4 section 4.4."});
@@ -411,17 +412,19 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
     const bay=nearest(point,()=>true);
     return bay?toCharger(point,bay,options):Infinity;
   }
-  function serviceSeconds(bay,level){
+  function serviceSeconds(bay,level,until=policy.fullAt){
     if(bay.supply==="swap")return CHARGING.swapSeconds;
     const {fast,slow,knee}=CHARGING[bay.supply];
-    return Math.max(0,Math.min(knee,policy.fullAt)-level)/fast+Math.max(0,policy.fullAt-Math.max(level,knee))/slow;
+    return Math.max(0,Math.min(knee,until)-level)/fast+Math.max(0,until-Math.max(level,knee))/slow;
   }
+  const noNeed=()=>null;
+  const enough=(i,bay,need)=>need(i,bay)??policy.fullAt;
   const arriving=(i,pose,bay,way=toCharger)=>charge[i]-way(pose,bay,loadOf(i));
-  function soonestFree(i,pose,usable=()=>true){
+  function soonestFree(i,pose,usable=()=>true,need=noNeed){
     let best=null,soonest=Infinity;
     for(const bay of bays){
       if(bay.holder>=0||!usable(bay)||arriving(i,pose,bay)<=policy.reserve)continue;
-      const seconds=metres(gap(pose,bay))/limits.cruise+serviceSeconds(bay,charge[i]);
+      const seconds=metres(gap(pose,bay))/limits.cruise+serviceSeconds(bay,charge[i],enough(i,bay,need));
       if(seconds<soonest){soonest=seconds;best=bay;}
     }
     return best;
@@ -466,7 +469,7 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
     return best;
   }
   const asBay=bay=>bay&&{bay},asSpot=spot=>spot&&{spot};
-  const placeFor=(i,pose)=>asBay(soonestFree(i,pose))??asSpot(soonestQueue(i,pose))??asBay(cheapestFree(i,pose)??nearestFree(pose))??asSpot(queueSpot(pose));
+  const placeFor=(i,pose,need)=>asBay(soonestFree(i,pose,()=>true,need))??asSpot(soonestQueue(i,pose))??asBay(cheapestFree(i,pose)??nearestFree(pose))??asSpot(queueSpot(pose));
   function landingBay(i,spot,here){
     const way=wayFor(spot.charger),fits=bay=>arriving(i,here,bay,way)>policy.reserve,staying=queueLeft(i,here,spot);
     const fitting=nearest(here,bay=>bay.holder<0&&fits(bay));
@@ -529,10 +532,10 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
       from.x=at.x;from.y=at.y;from.z=at.z;
     });
   }
-  function finished(poses){
+  function finished(poses,need){
     const back=[];
     for(const [i,entry] of holding){
-      if(entry.done||charge[i]<policy.fullAt||entry.swapping!==undefined||!docked(i,poses[i]))continue;
+      if(entry.done||!docked(i,poses[i])||entry.swapping!==undefined||charge[i]<enough(i,entry.bay,need))continue;
       entry.done=true;
       back.push(i);
     }
@@ -541,14 +544,14 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
   const swapping=place=>chargers[place.charger].supply==="swap";
   const onMains=()=>[...holding.values()].filter(entry=>!entry.done&&!swapping(entry.bay??entry.spot)).length;
   const rotation=(i,pose)=>soonestFree(i,pose,swapping)??(onMains()<policy.maxAway?soonestFree(i,pose,bay=>!swapping(bay)):null);
-  function leaving(poses,keep){
+  function leaving(poses,keep,need){
     const leave=[];
     const order=poses.map((_,i)=>i).filter(i=>!holding.has(i)).sort((a,b)=>charge[a]-charge[b]||a-b);
     for(const i of order){
       const critical=charge[i]<=returnCost(poses[i],loadOf(i))+policy.reserve;
       const rotate=!critical&&!keep(i)&&charge[i]<=policy.rotateAt;
       if(!critical&&!rotate)continue;
-      const choice=critical?placeFor(i,poses[i]):asBay(rotation(i,poses[i]));
+      const choice=critical?placeFor(i,poses[i],need):asBay(rotation(i,poses[i]));
       if(!choice)continue;
       const place=choice.bay??choice.spot;
       place.holder=i;
@@ -571,12 +574,12 @@ export function createEnergy(space,count,{levels=startingLevels(count),air:start
     }
     return moves;
   }
-  function due(poses,dt,keep=()=>false){
+  function due(poses,dt,keep=()=>false,need=noNeed){
     since+=dt;
     if(since<policy.every||!bays.length)return {leave:[],back:[],moves:[],checked:false};
     since=0;
-    const back=finished(poses);
-    return {back,moves:landing(poses),leave:leaving(poses,keep),checked:true};
+    const back=finished(poses,need);
+    return {back,moves:landing(poses),leave:leaving(poses,keep,need),checked:true};
   }
   const held=i=>{
     const entry=holding.get(i);

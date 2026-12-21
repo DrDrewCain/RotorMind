@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import copy
 import json
-import time
 from hashlib import sha256
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from torch.nn import functional as F
 
 from scripts.language_runtime import BPETokenizer, load_base, tokenizer_hashes
 from scripts.robot_data import ROOT
+from src.model.normalization import RMSNorm
 from src.continual.camera_readout import CHANNELS, CLASSES, LATENT, features, pixels, predict, reference
 from src.continual.robot_vision import FRAME_BYTES
 
@@ -30,6 +30,8 @@ class CameraHead(nn.Module):
     def __init__(self, hidden: torch.Tensor, norm: nn.Module, rows: torch.Tensor):
         super().__init__()
         self.register_buffer("context",hidden.detach().clone())
+        if not isinstance(norm, RMSNorm):
+            raise ValueError('Camera readout requires RMSNorm')
         self.norm = copy.deepcopy(norm).requires_grad_(True)
         self.rows = nn.Parameter(rows.detach().clone())
         self.encoder = nn.Sequential(nn.Linear(CHANNELS,96),nn.ReLU(),nn.Linear(96,LATENT))
@@ -41,15 +43,18 @@ class CameraHead(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         head,prior,norm_sq = self.terms()
-        visual = self.encoder(x)+self.context[-LATENT:]
+        visual: torch.Tensor = self.encoder(x)+self.context[-LATENT:]
         scale = torch.sqrt((visual.square().sum(1,keepdim=True)+norm_sq)/len(self.context)+self.norm.eps)
         return (visual @ head + prior)/scale
 
     @torch.no_grad()
     def export(self) -> dict[str,np.ndarray]:
         head,prior,norm_sq = self.terms()
-        return dict(input=self.encoder[0].weight.T.numpy(),bias=self.encoder[0].bias.numpy(),
-                    projection=self.encoder[2].weight.T.numpy(),offset=(self.encoder[2].bias+self.context[-LATENT:]).numpy(),
+        first, last = self.encoder[0], self.encoder[2]
+        if not isinstance(first, nn.Linear) or not isinstance(last, nn.Linear):
+            raise ValueError("Expected two linear camera projections")
+        return dict(input=first.weight.T.numpy(),bias=first.bias.numpy(),
+                    projection=last.weight.T.numpy(),offset=(last.bias+self.context[-LATENT:]).numpy(),
                     head=head.numpy(),prior=prior.numpy(),norm_sq=norm_sq.numpy(),
                     width=np.array(len(self.context),np.float32),eps=np.array(self.norm.eps,np.float32))
 

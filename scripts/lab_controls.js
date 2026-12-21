@@ -56,6 +56,10 @@ export function describeEvent(row){
     case "route":return "Course set · "+row.command;
     case "charge":return d+" at "+row.charge+"%, heading to charge"+(row.queued?", waiting beside full charger "+row.charger:"")+(row.covering?"; D"+row.covering+" covering":"");
     case "bay":return d+" at "+row.charge+"%, a bay is free at "+row.charger+", landing";
+    case "setDown":return d+" at "+row.charge+"%, setting down to save charge while it waits for its way to the charger";
+    case "waitsOnGround":return d+" waits on the ground for its way to the charger · it asks again in "+row.again+" s";
+    case "staysDown":return d+" at "+row.charge+"% stays on the ground: not enough charge to reach a charger";
+    case "empty":return d+" ran out of charge and came down where it was";
     case "charged":return d+" charged to "+row.charge+"%"+(row.waiting?", waiting at the charger with "+row.waiting+" until the wind allows":", back to work");
     case "dispatch":return (row.vehicle??d)+" sent · "+row.command+(row.passed?.length?" · "+row.passed[0]:"");
     case "order":return "New order · "+(row.tier==="standard"?"standard · ":"")+row.command+" from "+row.from;

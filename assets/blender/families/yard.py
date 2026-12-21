@@ -6,9 +6,9 @@ import random
 from dataclasses import dataclass
 
 import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
-from minimac_kit import (BLACK, HAZARD_YELLOW, INK, RUBBER, ZINC, Model, Side, Spec, box_sides, corner_hi,
+from minimac_kit import (INK, RUBBER, ZINC, Model, Side, Spec, box_sides, corner_hi,
                          corner_lo, shade)
 
 OXIDE, SLATE_BLUE, CONTAINER_TEAL, CONTAINER_GREY = "#8c3b2e", "#3d5a73", "#2f6b6a", "#7d8589"

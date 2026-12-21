@@ -5,8 +5,9 @@ import math
 from dataclasses import dataclass
 from random import Random
 
+from src.continual import robot_world
 from src.continual.robot_scenarios import SCENARIOS, generate
-from src.continual.robot_world import (ARC, DEPTH, DOCK_RADIUS, LAYOUT, RADIUS, TURN, WIDTH, Box, Pose, advance, glide,
+from src.continual.robot_world import (ARC, DOCK_RADIUS, LAYOUT, RADIUS, TURN, Box, Pose, advance, glide,
                                        move, overlaps, scan)
 from src.continual.sensor_stream import SensorModel
 
@@ -140,7 +141,7 @@ def warehouse(seed: int) -> Layout:
         boxes: list[Box] = []
         for _, _, w, d, h in LAYOUT:
             for _ in range(256):
-                box = (rng.uniform(-WIDTH / 2 + w / 2, WIDTH / 2 - w / 2), rng.uniform(-DEPTH / 2 + d / 2, DEPTH / 2 - d / 2),
+                box = (rng.uniform(-robot_world.WIDTH / 2 + w / 2, robot_world.WIDTH / 2 - w / 2), rng.uniform(-robot_world.DEPTH / 2 + d / 2, robot_world.DEPTH / 2 - d / 2),
                        w, d, h)
                 if apart(box, boxes):
                     boxes.append(box)
@@ -148,7 +149,7 @@ def warehouse(seed: int) -> Layout:
         if len(boxes) < len(LAYOUT):
             continue
         for _ in range(256):
-            goal = (rng.uniform(-WIDTH / 2, WIDTH / 2), rng.uniform(-DEPTH / 2, DEPTH / 2))
+            goal = (rng.uniform(-robot_world.WIDTH / 2, robot_world.WIDTH / 2), rng.uniform(-robot_world.DEPTH / 2, robot_world.DEPTH / 2))
             if not overlaps(goal[0], goal[1], DOCK_RADIUS, boxes):
                 return free_pose(rng, boxes, goal), goal, boxes
     raise RuntimeError(f"Could not arrange warehouse {seed}")
@@ -207,8 +208,8 @@ def route(model: SensorModel, world: Layout) -> list[Pose]:
 
 def free_pose(rng: Random, boxes: list[Box], goal: tuple[float, float]) -> Pose:
     for _ in range(4000):
-        x = rng.uniform(-WIDTH / 2 + RADIUS, WIDTH / 2 - RADIUS)
-        z = rng.uniform(-DEPTH / 2 + RADIUS, DEPTH / 2 - RADIUS)
+        x = rng.uniform(-robot_world.WIDTH / 2 + RADIUS, robot_world.WIDTH / 2 - RADIUS)
+        z = rng.uniform(-robot_world.DEPTH / 2 + RADIUS, robot_world.DEPTH / 2 - RADIUS)
         if not overlaps(x, z, RADIUS, boxes) and math.dist((x, z), goal) > DOCK_RADIUS:
             return Pose(x, z, rng.uniform(-math.pi, math.pi))
     raise RuntimeError("No free floor found")
