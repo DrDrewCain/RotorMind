@@ -10,7 +10,7 @@ import numpy as np
 import torch
 from torch import Tensor
 
-from .axis_flight import AxisForecast, HZ
+from .axis_flight import HZ
 from .climb_transfer import assess
 from .diagnose_recorded import summary
 from .flight_recall import report

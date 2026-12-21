@@ -1,18 +1,18 @@
 import numpy as np
 import pytest
 import torch
-from scripts.sequence_flight import sweep_indices
+import scripts.sequence_flight as sf
 from scripts.turn_flight import TurnReadout, expanded_window, conditional
 
 
 def test_sweeps_cover_each_row_before_repeating():
-    a = sweep_indices(7, 4, 5, torch.Generator().manual_seed(5))
-    assert torch.equal(a, sweep_indices(7, 4, 5, torch.Generator().manual_seed(5)))
+    a = sf.sweep_indices(7, 4, 5, torch.Generator().manual_seed(5))
+    assert torch.equal(a, sf.sweep_indices(7, 4, 5, torch.Generator().manual_seed(5)))
     assert a.shape == (4, 5)
     for i in (0, 7):
         assert a.flatten()[i : i + 7].sort().values.tolist() == list(range(7))
     with pytest.raises(ValueError):
-        sweep_indices(0, 2, 2, torch.Generator())
+        sf.sweep_indices(0, 2, 2, torch.Generator())
 
 
 def test_expansion_causal_and_preserves_original_clocks():
@@ -94,7 +94,6 @@ def test_gate_cannot_ignore_control_or_climb_coverage():
 
 
 def test_terminal_checkpoints_score_the_full_pass(monkeypatch):
-    import scripts.sequence_flight as sf
     from scripts.tilt_flight import TiltReadout
 
     h = torch.randn(10, 42, 3)

@@ -76,7 +76,9 @@ def collect(root: Path, known: dict[str, str], group: str) -> tuple[Bank, Tensor
         bank = Bank(a[:, :, :6], torch.zeros(len(a), 4, 25), [k for k, s in records for _ in s])
         return bank, a
 
-    return *join(train), *join(test)
+    train_bank, train_series = join(train)
+    test_bank, test_series = join(test)
+    return train_bank, train_series, test_bank, test_series
 
 
 def force_features(a: Tensor, z: Tensor) -> tuple[Tensor, Tensor, Tensor]:
