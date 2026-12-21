@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 import argparse
-import json
 from pathlib import Path
 import torch
 
 from .body_attitude import pooled_forecast, report_scores
-from .feedback_trial import paired
 from .flight_competition import Competition, SPEC, mechanisms
 from .flight_dynamics import Dynamics
 from .inertial_stream import Stream
 from .instrument_motion import Forecast, encode
-from .recorded_words import digest
-from .update_trial import Forecasts, checked_forecasts, counts, locked_trial, passes
+from .update_trial import Forecasts, checked_forecasts, compare_previous, locked_trial
 
 
 def evaluate(
@@ -35,32 +32,9 @@ def evaluate(
 
     before, predictions = checked_forecasts(g, predict)
     scores, rows = report_scores(g, predictions, key, out, before)
-    previous = json.loads((prior / "results.json").read_bytes())["results"][key]
-    if scores["rotor"]["trace"] != previous["rotor"]["trace"]:
-        raise ValueError("Forecast clocks, baseline or outcomes changed")
-    reference = prior / (key + "-learned.jsonl")
-    if digest(reference) != previous["learned"]["trace"]:
-        raise ValueError("Changed adaptive reference")
-    original = list(map(json.loads, reference.read_bytes().splitlines()))
-    candidate = rows["ranked"]
-    scores["paired"] = {
-        k: paired(src, candidate)
-        for k, src in [
-            ("rotor", rows["rotor"]),
-            ("control", rows["control"]),
-            ("previous", original),
-        ]
-    }
-    support = counts(candidate) if key == "fleet" else None
-    scores["support"] = support
+    compare_previous(scores, rows, key, prior, "ranked")
     series = g.data.series
     scores["mechanisms"] = mechanisms(series[:, 20, :3], series[:, -1, :3])
-    scores["passed"] = passes(
-        dict(scores, learned=scores["ranked"]), support, original=key == "euroc"
-    ) and all(
-        scores["ranked"][mode]["correct"] >= previous["learned"][mode]["correct"]
-        for mode in ("fixed", "adaptive")
-    )
     return scores
 
 

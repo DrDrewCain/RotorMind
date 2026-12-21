@@ -95,6 +95,34 @@ def infer(
     return result
 
 
+def compare_previous(scores: dict, rows: dict, key: str, prior: Path, arm: str) -> None:
+    """Match the established clocks, previous learned update and rotor baseline."""
+    previous = json.loads((prior / "results.json").read_bytes())["results"][key]
+    if scores["rotor"]["trace"] != previous["rotor"]["trace"]:
+        raise ValueError("Forecast clocks, baseline or outcomes changed")
+    reference = prior / (key + "-learned.jsonl")
+    if digest(reference) != previous["learned"]["trace"]:
+        raise ValueError("Changed adaptive reference")
+    original = list(map(json.loads, reference.read_bytes().splitlines()))
+    candidate = rows[arm]
+    scores["paired"] = {
+        k: paired(src, candidate)
+        for k, src in [
+            ("rotor", rows["rotor"]),
+            ("control", rows["control"]),
+            ("previous", original),
+        ]
+    }
+    support = counts(candidate) if key == "fleet" else None
+    scores["support"] = support
+    scores["passed"] = passes(
+        dict(scores, learned=scores[arm]), support, original=key == "euroc"
+    ) and all(
+        scores[arm][mode]["correct"] >= previous["learned"][mode]["correct"]
+        for mode in ("fixed", "adaptive")
+    )
+
+
 def validate_history(g: Stream) -> None:
     actual = g.data.series[:, 25::5, :3]
     history = g.data.series[:, 5:21:5, :3]
