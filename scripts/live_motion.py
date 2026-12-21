@@ -28,7 +28,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .live_sensors import LocalHandler
-from . import flight_history, flight_jepa
+from . import flight_history, flight_jepa, online_direction
 from .recorded_eval import TEST, load_predictor
 from .train_flight import ACTIONS, directions, examples, local_actions, local_frame
 
@@ -66,7 +66,12 @@ class Learner:
         history: flight_history.Temporal | None = None,
         *,
         shadow: flight_jepa.MotionJEPA | None = None,
+        adaptive_shadow: bool = False,
     ):
+        if adaptive_shadow and shadow is None:
+            raise ValueError("Adaptive comparison requires a JEPA checkpoint")
+        self.router = online_direction.Router() if adaptive_shadow else None
+        self.router_next: str | None = None
         self.shadow = shadow
         self.shadow_next: str | None = None
         self.history = history
@@ -192,6 +197,9 @@ class Learner:
             self.recent.clear()
             self.previous = self.pending = None
             self.shadow_next = None
+            if self.router is not None:
+                self.router = online_direction.Router()
+                self.router_next = None
             self.gaps += int(last >= 0)
         self.source = source
         self.last[source] = stamp
@@ -205,14 +213,24 @@ class Learner:
                 )
                 if self.shadow_next is not None:
                     event["shadowJEPA"] = self.shadow_next
+                if self.router is not None and self.router_next is not None:
+                    event["shadowRouter"] = self.router_next
+                    self.router.resolve(ACTIONS.index(event["actual"]))
+                    event["routerWeights"] = self.router.weights.tolist()
+                    self.router_next = None
                 event["update"] = self.updated
                 self.events.append(event)
             self.pending = self.predict(self.previous, now, stream)
             self.shadow_next = None
             if self.shadow is not None and stream == "recorded":
                 with torch.no_grad():
-                    x = flight_jepa.observation(self.previous, now)
-                    self.shadow_next = ACTIONS[int(self.shadow(x[None]).argmax())]
+                    if self.router is not None:
+                        votes = online_direction.hypotheses(self.previous, now, self.shadow)
+                        self.shadow_next = ACTIONS[int(votes[0].argmax())]
+                        self.router_next = ACTIONS[self.router.issue(votes)]
+                    else:
+                        x = flight_jepa.observation(self.previous, now)
+                        self.shadow_next = ACTIONS[int(self.shadow(x[None]).argmax())]
         self.previous = now
         return event
 
@@ -232,6 +250,7 @@ class Learner:
             frozen=self.frozen,
             next=ACTIONS[self.pending["action"]] if self.pending else None,
             shadowNext=self.shadow_next,
+            routerNext=self.router_next,
         )
 
 
@@ -299,7 +318,10 @@ def serve(args: argparse.Namespace) -> None:
         raise ValueError("Use a motion-only checkpoint")
     shadow_path = getattr(args, "shadow_jepa", None)
     shadow = flight_jepa.load_shadow(shadow_path, args.recordings) if shadow_path else None
-    learner = Learner(nets, flight_history.load(args.history, meta) if args.history else None, shadow=shadow)
+    learner = Learner(
+        nets, flight_history.load(args.history, meta) if args.history else None,
+        shadow=shadow, adaptive_shadow=getattr(args, "shadow_router", False),
+    )
     state = dict(learner.state(), status="Waiting", mode="Local")
     args.output.mkdir(parents=True, exist_ok=False)
 
@@ -354,6 +376,10 @@ if __name__ == "__main__":
         type=Path,
         help="Compare a JEPA checkpoint on recorded rows without modifying predictions or training",
     )
+    parser.add_argument(
+        "--shadow-router", action="store_true",
+        help="Also score a causal mixture alongside --shadow-jepa, without changing live actions",
+    )
     parser.add_argument("--history", type=Path, help="Use a validated temporal direction correction")
     parser.add_argument(
         "--fast-replay", action="store_true", help="Score stored recordings without sleeping between observations"
@@ -364,6 +390,8 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if not (options.stdin or options.simulate or options.recordings):
         parser.error("Select a stream source")
+    if options.shadow_router and not options.shadow_jepa:
+        parser.error("--shadow-router requires --shadow-jepa")
     if options.shadow_jepa and not options.recordings:
         parser.error("Shadow comparison requires --recordings")
     if options.history and options.stdin:
