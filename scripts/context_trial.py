@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import time
 from typing import NamedTuple
+from collections.abc import Callable
 
 import torch
 from torch import Tensor
@@ -74,10 +75,13 @@ def fit(
     series: list[Tensor] | None = None,
     frozen_encoder: str | None = None,
     exposure: Tensor | None = None,
+    regularizer: Callable[[Context], Tensor] | None = None,
+    seed: int | None = None,
 ) -> Context:
     if arm not in ARMS:
         raise ValueError("Unknown memory type")
-    seed = SEED + int(parent is not None)
+    if seed is None:
+        seed = SEED + int(parent is not None)
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
     model = Context()
@@ -129,6 +133,8 @@ def fit(
                 cost(base, y, climb_weight=climb_weight)
                 + cost(adapted, y, climb_weight=climb_weight)
             ) / 2 + 0.5 * auxiliary
+            if regularizer is not None:
+                obj = obj + regularizer(model)
             opt.zero_grad(set_to_none=True)
             obj.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)

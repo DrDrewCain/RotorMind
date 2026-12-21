@@ -29,6 +29,7 @@ from .turn_trial import save
 from .impulse_data import fresh, measured
 from .inertial_stream import collect
 from .world_adapter import fingerprint
+from .util_field import motion_keys
 
 SPEC = PLAN.with_name("flight-intent.json")
 MODES = ("baseline", "shifted", "aligned")
@@ -151,7 +152,7 @@ def train(root: Path, out: Path) -> None:
     progress(out, stage="Weights locked")
 
 
-def inputs(root: Path, out: Path) -> dict[str, Bank]:
+def inputs(root: Path, out: Path, *, reserved: Bank | None = None) -> dict[str, Bank]:
     folder = root / "external"
     roster = folder / "intent27/selection.json"
     if digest(roster) != json.loads(SPEC.read_bytes())["selection"]:
@@ -177,6 +178,11 @@ def inputs(root: Path, out: Path) -> dict[str, Bank]:
             raise ValueError("Previous logs changed")
         prior.append(bank(old))
     held, records = cohort(folder / "intent27", plan, "transfer", prior, followup=True)
+    if reserved is not None:
+        keys = motion_keys(reserved)
+        names = set(reserved.flights)
+        if any(not names.isdisjoint(b.flights) or keys & motion_keys(b) for b in [*prior, held]):
+            raise ValueError("Overlapping reserved flights")
     save(out, "transfer", records)
     banks = dict(euroc=test[0], development=dev[0], px4=test[1], transfer=held)
     for b in banks.values():
