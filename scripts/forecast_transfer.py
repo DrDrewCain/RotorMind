@@ -61,11 +61,29 @@ def nano_segments(path: Path) -> list[Tensor]:
     return result
 
 
-def samples(v: Tensor, stride: int) -> tuple[Tensor, Tensor]:
+def samples(
+    v: Tensor, stride: int, context: bool = False, displacement: bool = False
+) -> tuple[Tensor, Tensor]:
     if stride <= 0 or v.ndim != 2 or v.shape[1] != 3 or len(v) < 401 or not v.isfinite().all():
         raise ValueError("Invalid history")
     now = torch.arange(200, len(v) - 200, stride)
-    return v[now[:, None] - torch.arange(0, 201, 10)], v[now[:, None] + torch.tensor(LEADS)]
+    lag = torch.arange(0, 201, 10)
+    if context:
+        lag = torch.cat((lag, torch.arange(240, 801, 40)))
+    x = v[(now[:, None] - lag).clamp_min(0)]
+    if displacement:
+        # Each segment starts from scratch. No absolute position, map or route.
+        p = (v.double().cumsum(0) / 200).to(v.dtype)
+        horizon = torch.tensor([2, 5, 10, 20, 40])
+        delta = p[now, None] - p[(now[:, None] - horizon * 200).clamp_min(0)]
+        rates = delta / horizon[None, :, None]
+        height = p[:, 1]
+        floor = height.cummin(0).values
+        ceiling = height.cummax(0).values
+        offsets = v.new_zeros(len(now), 2, 3)
+        offsets[:, :, 1] = torch.stack((height - floor, height - ceiling), 1)[now].tanh()
+        x = torch.cat([x, rates, offsets], 1)
+    return x, v[now[:, None] + torch.tensor(LEADS)]
 
 
 def maneuvers(history: Tensor, future: Tensor) -> Tensor:
@@ -85,10 +103,16 @@ def maneuvers(history: Tensor, future: Tensor) -> Tensor:
 class Forecast(nn.Module):
     """Each horizon predicts a direction distribution and velocity from the same latent."""
 
-    def __init__(self, maneuver: bool = False) -> None:
+    def __init__(
+        self, maneuver: bool = False, context: bool = False, displacement: bool = False
+    ) -> None:
         super().__init__()
+        self.context = context
+        self.displacement = displacement
+        self.velocity_count = 36 if context else 21
+        width = (2 * self.velocity_count - 1) * 3 + (21 if displacement else 0)
         self.encoder = nn.Sequential(
-            nn.Linear(123, 128), nn.SiLU(), nn.Dropout(0.12), nn.Linear(128, 64), nn.SiLU()
+            nn.Linear(width, 128), nn.SiLU(), nn.Dropout(0.12), nn.Linear(128, 64), nn.SiLU()
         )
         self.direction = nn.Linear(64, 28)
         self.velocity = nn.Linear(64, 12)
@@ -99,9 +123,16 @@ class Forecast(nn.Module):
         return direction, velocity
 
     def predict(self, x: Tensor) -> tuple[Tensor, Tensor, Tensor | None]:
-        h = self.encoder(torch.cat([x, -5 * x.diff(dim=1)], 1).flatten(1))
+        h = self.encoder(torch.cat([x, -5 * x[:, : self.velocity_count].diff(dim=1)], 1).flatten(1))
         aux = self.maneuver(h).view(-1, 4, 6) if self.maneuver is not None else None
         return self.direction(h).view(-1, 4, 7), self.velocity(h).view(-1, 4, 3), aux
+
+
+def balance_weights(labels: Tensor) -> Tensor:
+    """Temper inverse frequencies from training windows. No validation support counts."""
+    counts = torch.bincount(labels.flatten(), minlength=7).float()
+    weights = counts.clamp_min(1).rsqrt()
+    return weights / weights[labels].mean()
 
 
 def rotate(x: Tensor, y: Tensor) -> tuple[Tensor, Tensor]:
@@ -115,15 +146,34 @@ def rotate(x: Tensor, y: Tensor) -> tuple[Tensor, Tensor]:
     return turn(x), turn(y)
 
 
-def batch(tracks: list[Tensor], stride: int) -> tuple[Tensor, Tensor]:
-    pairs = [samples(t, stride) for t in tracks]
+def batch(
+    tracks: list[Tensor], stride: int, context: bool = False, displacement: bool = False
+) -> tuple[Tensor, Tensor]:
+    pairs = [samples(t, stride, context, displacement) for t in tracks]
     return torch.cat([x for x, _ in pairs]), torch.cat([y for _, y in pairs])
+
+
+def compass(net: nn.Module, x: Tensor) -> Tensor:
+    """Average rotations and reflections after reversing each class permutation."""
+    axes = torch.eye(3, device=x.device, dtype=x.dtype)
+    basis = torch.cat((axes[:1] * 0, torch.stack((axes, -axes), dim=1).flatten(0, 1)))
+    votes = []
+    for order in ([0, 1, 2], [2, 1, 0]):
+        for i in (-1, 1):
+            for j in (-1, 1):
+                scale = x.new_tensor([i, 1, j])
+                orderback = directions(basis[:, order] * scale)
+                logits = net(x[:, :, order] * scale)[0]
+                votes.append(logits[:, :, orderback].softmax(-1))
+    return torch.stack(votes).mean(0)
 
 
 @torch.no_grad()
 def evaluate(net: Forecast, xy: tuple[Tensor, Tensor]) -> dict:
     x, y = xy
-    preds = net.eval()(x)[0].argmax(-1)
+    net.eval()
+    scores = compass(net, x) if net.context else net(x)[0]
+    preds = scores.argmax(-1)
     return {
         str(ms * 5): summary(directions(y[:, j]), directions(x[:, 0]), preds[:, j])
         for j, ms in enumerate(LEADS)
@@ -153,7 +203,7 @@ def nano_bank(folder: Path, excluded: set[str]) -> tuple[list[Tensor], dict[str,
 def replay(net: Forecast, folder: Path, excluded: set[str]) -> dict:
     """Only replay unseen recordings, once per second, without fitting or updating."""
     tracks, names, duplicates = nano_bank(folder, excluded)
-    x, y = batch(tracks, 200)
+    x, y = batch(tracks, 200, net.context, net.displacement)
     current = directions(x[:, 0])
     return dict(
         flights=len(names),
@@ -170,7 +220,11 @@ def replay_checkpoint(run: Path, folder: Path) -> dict:
     record = torch.load(run / "forecast.pt", weights_only=True, map_location="cpu")
     if record["epoch"] != meta["epoch"]:
         raise ValueError("Checkpoint epoch mismatch")
-    model = Forecast(maneuver=meta.get("maneuver", False))
+    model = Forecast(
+        maneuver=meta.get("maneuver", False),
+        context=meta.get("context", False),
+        displacement=meta.get("displacement", False),
+    )
     model.load_state_dict(record["model"])
     if not all(t.isfinite().all() for t in model.state_dict().values()):
         raise ValueError("Invalid weights")
@@ -185,6 +239,9 @@ def train(
     seed: int = 183,
     nano: Path | None = None,
     maneuver: bool = False,
+    context: bool = False,
+    balanced: bool = False,
+    displacement: bool = False,
 ) -> None:
     torch.set_num_threads(2)
     torch.manual_seed(seed)
@@ -197,7 +254,7 @@ def train(
         raise ValueError("Duplicate flight")
 
     def data(names: tuple[str, ...], stride: int = 200) -> tuple[Tensor, Tensor]:
-        return batch([raw[k].velocity for k in names], stride)
+        return batch([raw[k].velocity for k in names], stride, context, displacement)
 
     x, y = data(TRAIN, 10)
     val = data(VALIDATION)
@@ -220,7 +277,7 @@ def train(
         added.extend(segments)
         hashes.update(additional)
         nano_count = len(additional)
-    rest = batch(added, 10) if added else None
+    rest = batch(added, 10, context, displacement) if added else None
     print(
         json.dumps(
             dict(
@@ -232,7 +289,12 @@ def train(
         ),
         flush=True,
     )
-    net = Forecast(maneuver=maneuver)
+    weights = torch.tensor([1.0, 1.0, 1.0, 1.8, 1.8, 1.0, 1.0])
+    if balanced:
+        weights = balance_weights(directions(y.flatten(0, 1)))
+        # Random heading augmentation makes the four horizontal classes exchangeable.
+        weights[[1, 2, 5, 6]] = weights[[1, 2, 5, 6]].mean()
+    net = Forecast(maneuver=maneuver, context=context, displacement=displacement)
     opt = torch.optim.AdamW(net.parameters(), lr=0.003, weight_decay=0.02)
     best = -1.0
     for epoch in range(1, epochs + 1):
@@ -250,7 +312,7 @@ def train(
                 logits.transpose(1, 2),
                 labels,
                 reduction="none",
-                weight=torch.tensor([1.0, 1.0, 1.0, 1.8, 1.8, 1.0, 1.0]),
+                weight=weights,
             )
             loss = (loss * torch.tensor([0.15, 0.2, 0.35, 1.0])).mean() + 0.35 * F.smooth_l1_loss(
                 vel, v
@@ -282,7 +344,11 @@ def train(
     net.load_state_dict(record["model"])
     result = dict(
         seed=seed,
+        balanced=balanced,
+        lossWeights=weights.tolist(),
         maneuver=maneuver,
+        context=context,
+        displacement=displacement,
         epoch=record["epoch"],
         hashes=hashes,
         train=list(TRAIN),
@@ -317,14 +383,45 @@ if __name__ == "__main__":
         action="store_true",
         help="Read a completed run instead of training, score unseen --nanobench files into a new JSON file",
     )
+    parser.add_argument(
+        "--context",
+        action="store_true",
+        help="Use four seconds of past velocities and eight heading votes",
+    )
+    parser.add_argument(
+        "--balanced",
+        action="store_true",
+        help="Weight rare directions by inverse square root of training frequency",
+    )
+    parser.add_argument(
+        "--displacement",
+        action="store_true",
+        help="Add causal displacement and relative altitude history",
+    )
     args = parser.parse_args()
     if args.replay:
-        if args.nanobench is None or args.extra is not None or args.maneuver:
+        if (
+            args.nanobench is None
+            or args.extra is not None
+            or args.maneuver
+            or args.context
+            or args.balanced
+            or args.displacement
+        ):
             parser.error("Replay requires only a run directory, output file and --nanobench")
         result = replay_checkpoint(args.root, args.nanobench)
         with args.out.open("x") as f:
             json.dump(result, f, indent=2, allow_nan=False)
     else:
         train(
-            args.root, args.out, args.extra, args.epochs, args.seed, args.nanobench, args.maneuver
+            args.root,
+            args.out,
+            args.extra,
+            args.epochs,
+            args.seed,
+            args.nanobench,
+            args.maneuver,
+            args.context,
+            args.balanced,
+            args.displacement,
         )

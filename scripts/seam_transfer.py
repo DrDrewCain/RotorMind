@@ -21,6 +21,20 @@ def balanced_logits(logits: Tensor, rounds: int = 15) -> Tensor:
     return logits
 
 
+def reorder_edges(x: Tensor, order: Tensor) -> Tensor:
+    """Apply the same orientation change to all paired seams at every scale."""
+    bands: Tensor = x.unflatten(-1, (20, 4))
+    return bands.index_select(-1, order).flatten(-2)
+
+
+def bank_loss(z: Tensor) -> Tensor:
+    """Train with the same one-to-one competition used to rank complete banks."""
+    if z.ndim != 3 or z.size(1) != z.size(2):
+        raise ValueError("Expected square panorama banks")
+    joint = balanced_logits(z, rounds=6)
+    return -joint.diagonal(dim1=-1, dim2=-2).mean()
+
+
 def seam_features(rgb: Tensor, face: int) -> Tensor:
     """Pool progressively wider bands across both sides of each of four seams."""
     out = []
@@ -89,7 +103,14 @@ def photos(folder: Path) -> tuple[Tensor, dict[str, str]]:
     return torch.stack(images), hashes
 
 
-def load_seam(path: Path, train: list[str], test: list[str]) -> nn.Sequential:
+def load_seam(
+    path: Path,
+    train: list[str],
+    test: list[str],
+    *,
+    dev: str | None = None,
+    hashes: dict[str, str] | None = None,
+) -> nn.Sequential:
     record = torch.load(path, map_location="cpu", weights_only=True)
     if (
         set(record["training"]) != set(train)
@@ -97,6 +118,10 @@ def load_seam(path: Path, train: list[str], test: list[str]) -> nn.Sequential:
         or set(train) & set(test)
     ):
         raise ValueError("Panorama split mismatch")
+    if (dev is not None and record["validation"] != dev) or (
+        hashes is not None and record.get("photos", {}) != hashes
+    ):
+        raise ValueError("Different panorama training data")
     net = matcher()
     net.load_state_dict(record["model"])
     if not all(t.isfinite().all() for t in net.state_dict().values()):
@@ -104,7 +129,11 @@ def load_seam(path: Path, train: list[str], test: list[str]) -> nn.Sequential:
     return net.eval()
 
 
-def train(root: Path, out: Path, epochs: int, extra: Path | None = None) -> None:
+def train(
+    root: Path, out: Path, epochs: int, extra: Path | None = None, initial: Path | None = None
+) -> None:
+    if epochs < 1:
+        raise ValueError("Positive epoch count required")
     torch.manual_seed(456)
     torch.set_num_threads(2)
     meta = json.loads((root / "detail/matches.json").read_bytes())
@@ -135,13 +164,21 @@ def train(root: Path, out: Path, epochs: int, extra: Path | None = None) -> None
     v = torch.cat([sample(dev, 9.0) for _ in range(3)])
     if extra:
         x = torch.cat([x, *[sample(bank, s) for bank in banks.split(64) for s in (5.0, 9.0)]])
-    net = matcher()
-    opt = torch.optim.AdamW(net.parameters(), lr=0.005)
+    if initial:
+        net = load_seam(initial, cities, list(meta["cities"]), dev=dev, hashes=hashes).train()
+    else:
+        net = matcher()
+    opt = torch.optim.AdamW(net.parameters(), lr=0.002 if initial else 0.005)
     best = -1.0
     for epoch in range(1, epochs + 1):
         for idx in torch.randperm(len(x)).split(4):
-            z = net(x[idx]).squeeze(-1)
-            loss = -(z.log_softmax(-1) + z.log_softmax(-2)).diagonal(dim1=-2, dim2=-1).mean()
+            if initial:
+                # Randomly exchange the horizontal and vertical axes and their signs.
+                order = torch.arange(4).view(2, 2)[torch.randperm(2)][:, torch.randperm(2)]
+                loss = bank_loss(net(reorder_edges(x[idx], order.flatten())).squeeze(-1))
+            else:
+                z = net(x[idx]).squeeze(-1)
+                loss = -(z.log_softmax(-1) + z.log_softmax(-2)).diagonal(dim1=-2, dim2=-1).mean()
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
@@ -171,5 +208,8 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--epochs", type=int, default=32)
     parser.add_argument("--extra", type=Path)
+    parser.add_argument(
+        "--initial", type=Path, help="Refine a matching checkpoint on balanced banks"
+    )
     args = parser.parse_args()
-    train(args.root, args.out, args.epochs, args.extra)
+    train(args.root, args.out, args.epochs, args.extra, args.initial)

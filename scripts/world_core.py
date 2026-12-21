@@ -10,6 +10,7 @@ from itertools import islice
 from pathlib import Path
 import time
 
+import numpy as np
 import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
@@ -54,8 +55,58 @@ def last(net: ContinualLLM, rows: list[list[int]]) -> Tensor:
     return hidden[torch.arange(len(rows)), torch.tensor([len(row) - 1 for row in rows])]
 
 
+def routed_bounds(groups: dict[str, dict[str, int]]) -> dict[str, int]:
+    """Envelope over all top-1 paths, including combinations the router may never choose."""
+    layers: dict[str, list[int]] = {}
+    for key, row in groups.items():
+        if key != "shared":
+            layers.setdefault(key.rsplit(".", 1)[0], []).append(row["everChanged"])
+    shared = groups.get("shared", {}).get("everChanged", 0)
+    return dict(
+        minChanged=shared + sum(map(min, layers.values())),
+        maxChanged=shared + sum(map(max, layers.values())),
+    )
+
+
+class WeightCoverage:
+    """Optional replay-only union of actual FP32 changes. One bit per scalar."""
+
+    def __init__(self) -> None:
+        self.bits: dict[str, np.ndarray] = {}
+
+    def observe(self, name: str, changed: Tensor) -> None:
+        packed = np.packbits(changed.numpy(), axis=None)
+        if name in self.bits:
+            self.bits[name] |= packed
+        else:
+            self.bits[name] = packed
+
+    def summary(self, net: nn.Module) -> dict:
+        groups: dict[str, dict[str, int]] = {}
+        popcount = np.array([i.bit_count() for i in range(256)], dtype=np.uint8)
+        for name, p in net.named_parameters():
+            prefix, marker, subpath = name.partition(".experts.")
+            key = prefix + marker + subpath.split(".")[0] if marker else "shared"
+            row = groups.setdefault(key, dict(total=0, everChanged=0))
+            row["total"] += p.numel()
+            if name in self.bits:
+                row["everChanged"] += int(popcount[self.bits[name]].sum())
+        total = sum(row["total"] for row in groups.values())
+        changed = sum(row["everChanged"] for row in groups.values())
+        experts = [row for key, row in groups.items() if key != "shared"]
+        return dict(
+            total=total,
+            everChanged=changed,
+            neverChanged=total - changed,
+            expertsTotal=len(experts),
+            expertsChanged=sum(r["everChanged"] > 0 for r in experts),
+            topOneBounds=routed_bounds(groups),
+            groups=groups,
+        )
+
+
 @torch.no_grad()
-def apply_step(net: ContinualLLM) -> dict:
+def apply_step(net: nn.Module, coverage: WeightCoverage | None = None) -> dict:
     # Stateless SGD. Absent experts have no gradient, momentum or decay.
     selected = [(name, p) for name, p in net.named_parameters() if p.grad is not None]
     norm = nn.utils.clip_grad_norm_([p for _, p in selected], 1.0, error_if_nonfinite=True, foreach=False)
@@ -69,7 +120,10 @@ def apply_step(net: ContinualLLM) -> dict:
         covered += p.numel()
         before = p.detach().clone()
         p.add_(p.grad, alpha=-RATE)
-        difference = int((p != before).sum(dtype=torch.int32).item())
+        delta = p != before
+        difference = int(delta.sum(dtype=torch.int32).item())
+        if coverage is not None and difference:
+            coverage.observe(name, delta)
         if difference and ".experts." in name:
             experts.add(name.rsplit(".", 2)[0])
         changed += difference
@@ -83,7 +137,9 @@ def apply_step(net: ContinualLLM) -> dict:
     )
 
 
-def restore(directory: Path, journal: Path, steps: int | None = None) -> ContinualLLM:
+def restore(
+    directory: Path, journal: Path, steps: int | None = None, *, coverage: WeightCoverage | None = None
+) -> ContinualLLM:
     """Reconstruct the core with exactly the recorded output gradients, without sensor replay."""
     path = directory / "model.pt"
     with journal.open() as stream:
@@ -106,7 +162,7 @@ def restore(directory: Path, journal: Path, steps: int | None = None) -> Continu
             raw = base64.b64decode(row["gradient"], validate=True)
             grad = torch.frombuffer(bytearray(raw), dtype=torch.float32).view(1, net.config.d_model)
             last(net, [row["tokens"]]).backward(grad)
-            stats = apply_step(net)
+            stats = apply_step(net, coverage)
             if stats["changed"] != row["changed"] or (row.get("sha256") and weights_hash(net) != row["sha256"]):
                 raise ValueError("Core replay diverged")
             revision += 1
@@ -253,12 +309,18 @@ if __name__ == "__main__":
     parser.add_argument("journal", type=Path)
     parser.add_argument("--steps", type=int, required=True)
     parser.add_argument("--export", type=Path)
+    parser.add_argument("--coverage", type=Path, help="Record distinct FP32 changes through the requested step")
     args = parser.parse_args()
     if args.steps < 1:
         parser.error("Specify at least one recorded step")
     torch.set_num_threads(2)
-    model = restore(args.parent, args.journal, args.steps)
-    print(weights_hash(model))
+    audit = WeightCoverage() if args.coverage else None
+    model = restore(args.parent, args.journal, args.steps, coverage=audit)
+    digest = weights_hash(model)
+    print(digest)
+    if audit is not None:
+        with args.coverage.open("x") as stream:
+            json.dump(dict(steps=args.steps, sha256=digest, **audit.summary(model)), stream, indent=2)
     if args.export:
         with args.export.open("xb") as output:
             torch.save(dict(config=vars(model.config), model_state_dict=model.state_dict()), output)

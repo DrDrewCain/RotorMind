@@ -359,6 +359,31 @@ climb attempts (124 distinct targets repeated three times). It improved
 one seed, tied one and regressed on one. This is limited evidence of
 transfer, with substantial uncertainty on vertical motion.
 
+#### Additional route-free training
+
+Each row uses the same 35 epochs, three seeds, five EuRoC training
+flights and 36 TII recordings. The training pool includes 52,034 overlapping
+windows. Use the preceding TII command with the listed flags and a new
+output path per run. Replay each checkpoint on NanoBench separately.
+
+| Training options | Development | EuRoC | EuRoC macro recall | Climbs caught / called | NanoBench |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Prior TII run | 65.17% | 56.40% | 45.37% | 2 / 7 | 61.52% |
+| `--context` | 63.67% | 55.51% | 44.10% | 1 / 5 | 61.69% |
+| `--balanced` | 64.00% | 56.32% | 46.02% | 2 / 8 | 60.47% |
+| `--balanced --displacement` | 62.33% | 54.99% | 44.58% | 3 / 19 | 61.13% |
+
+All scores use one second of lead time. The context trial adds 15 older
+velocity samples spanning the previous four seconds and combines eight
+heading transforms at inference. Padding with the earliest observation
+keeps every cold start. Balancing uses inverse square roots of direction
+frequencies from EuRoC training windows. Displacement integrates past
+velocities over five time scales, estimates height relative to the running
+extrema and resets at each recording gap. Only 15 distinct climbs occur
+in the 448 EuRoC targets. The displacement trial gained one catch over
+three repeats while increasing false climb calls from five to sixteen.
+None of these trials improved mean accuracy on both recording sources.
+
 ### Speech and panorama transfer
 
 The optional command encoder uses phrase supervision during training and
@@ -418,6 +443,40 @@ remain the gate. With the new matcher and no photos, the fixed score was
 also 2,031/2,304. Adding the photos recovered two upward faces and lost
 two side faces. These observations do not establish a photo training gain.
 
+#### Continuing sensor training
+
+Use `--initial` with the prior command or seam weights and a fresh output
+directory. The seam checkpoint must match the training cities, development
+city and photo hashes. Fine-tuning the seam matcher for 40 epochs with
+paired edge permutations and a loss over complete banks gave 2,033/2,304
+on the fixed probes and 2,076/2,304 with different noise. The fixed
+counts were 1,485/1,536 side views, 183/384 upward and 365/384 downward.
+The two extra matches warrant checking again on new cities.
+
+For speech, `--initial` varies the simulated microphone response and
+tempo. The optional `--remix` regenerates interference from −6 to 16 dB
+SNR every four epochs before selecting frames from the training mixture.
+The optional `--align` adds a contrastive loss across training speakers
+with the same intent. Unknown clips never form positive pairs. Each run
+starts from the same command checkpoint and keeps the 0.80 acceptance
+threshold. The paired comparisons below use fixed Q8 core representations.
+Each column counts correct decisions on the same 360 commands or 220
+unknown clips.
+
+| Additional training | Fixed commands | Other noise | Fixed unknown rejection | Other noise rejection |
+| --- | ---: | ---: | ---: | ---: |
+| None | 319 | 308 | 213 | 211 |
+| Channel and tempo, 20 epochs | 315 | 308 | 214 | 212 |
+| Channel and tempo with `--remix`, 24 epochs | 318 | 309 | 214 | 211 |
+| Channel and tempo with `--align`, 20 epochs | 319 | 312 | 210 | 211 |
+
+Cross-speaker alignment raised command accuracy on development voices
+from 86.11% to 87.50% clean and from 90.83% to 93.33% with interference.
+On the fixed test voices, accepted correct commands remained at 319/360.
+Voice through parcel selection rose from 202 to 203 of 216 fixed cases
+and from 193 to 196 under other noise. Three additional unknown clips
+were accepted on the fixed test. These trials remain offline.
+
 The separate browser dock check uses the ground vehicle. Run the lab
 with `--no-live-weather --no-voice` and open `/?check=gate`. Fleet mode
 hides the dock. A pass requires both visible and absent markers, a real
@@ -443,6 +502,21 @@ journal independently, use the core revision printed by the dashboard.
 ```sh
 python -m scripts.world_core "$parent" "$run/core.jsonl" --steps 20
 ```
+
+To audit coverage, append `--coverage "$data/coverage.json"` to the
+replay command. It tracks one bit for each scalar that changed in FP32.
+Repeated changes and reversals count once. The replay counts tied
+parameters once and includes unused experts in the denominator.
+The reported top-1 bounds add shared changes to the minimum and maximum
+counts per layer. Actual paths may cover a narrower range.
+
+In a verified 120-step replay, 423,222,728 of 1,009,661,184 core weights
+changed at least once. Changes reached 97 of 101 experts and 25,353,961
+of 36,648,192 shared weights. Across a path of 190,788,864 parameters,
+between 32,978,445 and 142,350,901 could have changed during this window.
+The median text update changed 232 scalars. The median voice and parcel
+update changed 9,602,855. The audit cannot establish which weights changed
+during earlier training. It excludes the 2,033,851 adapter parameters.
 
 The first and every twentieth step include a full weight digest. The
 replayer verifies those hashes and the changed scalar count for every step.

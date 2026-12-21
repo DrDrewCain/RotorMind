@@ -224,6 +224,12 @@ def test_full_core_journal_replays_real_routing(tmp_path: Path, monkeypatch: pyt
     reloaded = world_core.CoreTrainer(tmp_path, src, out, live.journal, 2, final)
     assert reloaded.verify() == final and reloaded.revision == 2
     assert reloaded.journal.read_bytes() == live.journal.read_bytes()
+    coverage = world_core.WeightCoverage()
+    replay = world_core.restore(tmp_path, live.journal, 2, coverage=coverage)
+    assert world_core.weights_hash(replay) == final
+    stats = coverage.summary(replay)
+    assert 0 < stats["everChanged"] <= stats["total"] == model_capacity(parent)["total"]
+    assert 0 < stats["expertsChanged"] <= stats["expertsTotal"] == 6
     with pytest.raises(ValueError, match="Incomplete"):
         world_core.restore(tmp_path, live.journal, 3)
     rows = live.journal.read_text().splitlines()

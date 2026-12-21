@@ -108,6 +108,24 @@ def quality(voice: float, parcel: float, rejection: float) -> float:
     return min(voice, parcel) + 0.3 * (voice + parcel) + 0.15 * rejection
 
 
+def vary_channel(power: Tensor) -> Tensor:
+    """Vary smooth microphone response and tempo independently for each training clip."""
+    n, t, b = power.shape
+
+    def random(width: int) -> Tensor:
+        return torch.rand(n, 1, width, device=power.device, dtype=power.dtype) - 0.5
+
+    response = F.interpolate(random(7), size=b, mode="linear", align_corners=True)
+    rate = F.interpolate(random(6), size=t, mode="linear", align_corners=True)
+    time = (1 + 0.65 * rate).cumsum(2)
+    time = 2 * (time - time[:, :, :1]) / (time[:, :, -1:] - time[:, :, :1]) - 1
+    frequency = torch.linspace(-1, 1, b, device=power.device, dtype=power.dtype)
+    grid = torch.stack((frequency.expand(n, t, b), time.transpose(1, 2).expand(n, t, b)), 3)
+    return F.grid_sample(
+        (power * (2.8 * response).exp())[:, None], grid, align_corners=True, padding_mode="border"
+    )[:, 0]
+
+
 def mixed_power(signal: Tensor, noise: Tensor) -> Tensor:
     n, t, b = signal.shape
 
@@ -138,7 +156,31 @@ def measure(net: CommandEncoder, keys: Tensor, x: Tensor, y: Tensor) -> dict:
     return dict(voice=fraction(y > 0), parcel=fraction(y >= 5), rejection=fraction(y == 0))
 
 
-def train(root: Path, out: Path, epochs: int) -> None:
+def speaker_loss(z: Tensor, labels: Tensor, voices: Tensor) -> Tensor:
+    """Bring different speakers of the same intent together. Unknowns are negatives only."""
+    different = voices[:, None] != voices[None, :]
+    positive = different & (labels[:, None] == labels[None, :]) & (labels[:, None] != 0)
+    valid = positive.any(dim=1)
+    if not valid.any():
+        return z.sum() * 0
+    scores = (z[valid] @ z.T / 0.12).masked_fill(~different[valid], -1e4)
+    weights = F.normalize(positive[valid].float(), p=1, dim=1)
+    return -(weights * scores.log_softmax(dim=1)).sum(1).mean()
+
+
+def remix(folder: Path, rows: list[dict], seed: int) -> Tensor:
+    """Recompute frame selection after adding fresh interference to training PCM."""
+    return clips(folder, "train", rows, seed, train_snr=(-6.0, 16.0))[2]
+
+
+def train(
+    root: Path,
+    out: Path,
+    epochs: int,
+    initial: Path | None = None,
+    refresh: bool = False,
+    align: bool = False,
+) -> None:
     if epochs < 10:
         raise ValueError("Use at least ten epochs")
     torch.manual_seed(862)
@@ -150,6 +192,9 @@ def train(root: Path, out: Path, epochs: int) -> None:
     phrases = [r["text"] for r in rows if r["split"] == "train"]
     vocab = {name: i for i, name in enumerate(sorted(set(phrases)))}
     aux = torch.tensor([vocab[name] for name in phrases])
+    voices = [r["speaker"] for r in rows if r["split"] == "train"]
+    speakers = {name: i for i, name in enumerate(sorted(set(voices)))}
+    speaker = torch.tensor([speakers[name] for name in voices])
     out.mkdir(exist_ok=False)
     print(
         json.dumps(
@@ -159,24 +204,32 @@ def train(root: Path, out: Path, epochs: int) -> None:
     )
     clean, y, noisy, signal, noise, _ = clips(root / "commands", "train", rows, 8132)
     clear, labels, drone, *_ = clips(root / "commands", "validation", rows, 4311)
-    net = CommandEncoder()
+    net = load_command(initial, identity["manifestHash"]) if initial else CommandEncoder()
+    rate = 0.00055 if initial else 0.003
     head = nn.Linear(896, len(vocab))
-    opt = torch.optim.AdamW([*net.parameters(), *head.parameters()], lr=0.003, weight_decay=0.015)
+    opt = torch.optim.AdamW([*net.parameters(), *head.parameters()], lr=rate, weight_decay=0.015)
     schedule = torch.optim.lr_scheduler.OneCycleLR(
-        opt, max_lr=0.003, total_steps=epochs, pct_start=0.12
+        opt, max_lr=rate, total_steps=epochs, pct_start=0.12
     )
     best = -1.0
     for epoch in range(1, epochs + 1):
+        if refresh and (epoch - 1) % 4 == 0:
+            noisy = remix(root / "commands", rows, 97137 + epoch)
         net.train()
         for idx in torch.randperm(len(y)).split(96):
             if len(idx) < 2:
                 continue
             base = torch.where(torch.rand(len(idx), 1, 1) < 0.5, clean[idx], signal[idx])
             x = mixed_power(base, noise[torch.randint(len(y), (len(idx),))])
-            x = torch.where(torch.rand(len(idx), 1, 1) < 0.1, noisy[idx], x)
+            x = torch.where(torch.rand(len(idx), 1, 1) < (0.75 if refresh else 0.1), noisy[idx], x)
+            if initial:
+                varied = vary_channel(x)
+                x = torch.where(torch.rand(len(x), 1, 1) < 0.75, varied, x)
             z = net(x)
             loss = F.cross_entropy(TEMPERATURE * z @ keys.T, y[idx], label_smoothing=0.01)
             loss = loss + 0.24 * F.cross_entropy(head(z * 10), aux[idx])
+            if align:
+                loss = loss + 0.32 * speaker_loss(z, y[idx], speaker[idx])
             opt.zero_grad(set_to_none=True)
             loss.backward()
             nn.utils.clip_grad_norm_(net.parameters(), 3.0, error_if_nonfinite=True)
@@ -205,5 +258,20 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--epochs", type=int, default=50)
+    parser.add_argument(
+        "--initial",
+        type=Path,
+        help="Continue from matching command weights with channel and tempo augmentation",
+    )
+    parser.add_argument(
+        "--remix",
+        action="store_true",
+        help="Periodically regenerate noisy PCM features for the training split",
+    )
+    parser.add_argument(
+        "--align",
+        action="store_true",
+        help="Supervise cross-speaker intent similarity on training voices",
+    )
     args = parser.parse_args()
-    train(args.root, args.out, args.epochs)
+    train(args.root, args.out, args.epochs, args.initial, args.remix, args.align)

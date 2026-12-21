@@ -191,6 +191,11 @@ def test_forecast_comparison_uses_reproducible_independent_seeds(tmp_path, monke
     for filename in ("flight.csv", "copy.csv"):
         (source / filename).write_bytes(b"new trace")
     monkeypatch.setattr(study, "nano_segments", lambda p: [read_fixture(b"").velocity])
+    study.train(
+        tmp_path, tmp_path / "long", None, 1, context=True, displacement=True, balanced=True
+    )
+    replay = study.replay_checkpoint(tmp_path / "long", source)
+    assert replay["oneSecond"]["n"] == 2 and replay["flights"] == 1
     study.train(tmp_path, tmp_path / "dedup", None, 1, nano=source)
     metrics = json.loads((tmp_path / "dedup" / "metrics.json").read_text())
     assert metrics["nanoFlights"] == 1
@@ -313,3 +318,134 @@ def test_restored_branches_keep_the_saved_parameter_order(reverse):
     restore_sensors(new, saved.state_dict())
     new.load_state_dict(saved.state_dict())
     assert fingerprint(new) == fingerprint(saved)
+
+
+def test_spectral_variation_preserves_silence_and_separates_examples():
+    from scripts.command_transfer import vary_channel
+
+    power = torch.ones(3, 128, 64)
+    power[1].zero_()
+    torch.manual_seed(72)
+    variant = vary_channel(power)
+    assert variant.shape == power.shape and variant.isfinite().all()
+    assert not variant[1].any() and not torch.equal(variant[0], variant[2])
+    assert (variant >= 0).all() and torch.equal(power[0], torch.ones_like(power[0]))
+
+
+def test_long_motion_looks_back_without_dropping_cold_starts():
+    from scripts.forecast_transfer import samples
+
+    v = torch.randn(1650, 3)
+    brief, target = samples(v, 200)
+    history, actual = samples(v, 200, context=True)
+    torch.testing.assert_close(history[:, :21], brief)
+    torch.testing.assert_close(target, actual)
+    torch.testing.assert_close(history[0, -1], v[0])
+    torch.testing.assert_close(history[-1, -1], v[600])
+    v[201:] += 10.0
+    torch.testing.assert_close(samples(v, 200, context=True)[0][0], history[0])
+
+
+def test_compass_votes_transform_back_to_world_coordinates():
+    from scripts.forecast_transfer import compass
+    from scripts.train_flight import directions
+
+    class Persistence(torch.nn.Module):
+        def forward(self, x):
+            label = directions(x[:, 0])
+            scores = torch.nn.functional.one_hot(label, 7).float()[:, None].expand(-1, 4, -1)
+            return scores, x[:, :4]
+
+    x = torch.tensor(
+        [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
+        dtype=torch.float32,
+    )[:, None, :].expand(-1, 21, -1)
+    torch.testing.assert_close(
+        compass(Persistence(), x).argmax(-1), torch.arange(7)[:, None].expand(-1, 4)
+    )
+
+
+def test_balanced_training_uses_complete_banks_and_preserves_edge_pairs():
+    from scripts.seam_transfer import bank_loss, reorder_edges
+
+    x = torch.arange(2 * 5 * 5 * 80).reshape(2, 5, 5, 80)
+    moved = reorder_edges(x, torch.tensor([2, 3, 1, 0]))
+    torch.testing.assert_close(moved[..., ::4], x[..., 2::4])
+    torch.testing.assert_close(moved[..., 2::4], x[..., 1::4])
+    logits = torch.randn(2, 5, 5, requires_grad=True)
+    perm = torch.tensor([4, 0, 2, 3, 1])
+    loss = bank_loss(logits)
+    torch.testing.assert_close(loss, bank_loss(logits[:, perm][:, :, perm]))
+    assert loss > bank_loss(logits + 4 * torch.eye(5))
+    loss.backward()
+    assert logits.grad is not None and torch.isfinite(logits.grad).all()
+    with pytest.raises(ValueError):
+        bank_loss(logits[:, :-1])
+
+
+def test_recording_remix_uses_only_train_and_repeats_by_seed(tmp_path):
+    from hashlib import sha256
+    from scripts.command_transfer import remix
+
+    pcm = (torch.randn(16000) * 2048).short().numpy().tobytes()
+    key = sha256(pcm).hexdigest()
+    (tmp_path / (key + ".pcm")).write_bytes(pcm)
+    rows = [dict(sha256=key, label=2, split="train", source="synthetic"), dict(split="test")]
+    a = remix(tmp_path, rows, 42)
+    assert a.shape == (1, 128, 64) and a.isfinite().all()
+    torch.testing.assert_close(a, remix(tmp_path, rows, 42))
+    assert not torch.equal(a, remix(tmp_path, rows, 43))
+
+
+def test_balanced_flight_weights_reduce_class_imbalance_with_finite_missing_labels():
+    from scripts.forecast_transfer import balance_weights
+
+    labels = torch.tensor([[1, 1, 3, 2], [0, 1, 1, 1], [1, 3, 0, 1]])
+    w = balance_weights(labels)
+    assert w.shape == (7,) and w.isfinite().all()
+    assert 0 < w[1] < w[3] < w[2]
+    torch.testing.assert_close(w[labels].mean(), torch.tensor(1.0))
+
+
+def test_displacement_features_use_only_past_velocity_and_reset_at_start():
+    from scripts.forecast_transfer import samples, Forecast
+
+    v = torch.ones(2600, 3)
+    x, y = samples(v, 200, displacement=True)
+    ref, labels = samples(v, 200)
+    torch.testing.assert_close(y, labels)
+    torch.testing.assert_close(x[:, :21], ref)
+    assert Forecast(displacement=True)(x)[0].shape == (len(x), 4, 7)
+    # One second of movement, independent of the future.
+    torch.testing.assert_close(x[0, 21], torch.ones(3) / 2)
+    v[201:] = 100.0
+    torch.testing.assert_close(samples(v, 200, displacement=True)[0][0], x[0])
+
+
+def test_cross_speaker_alignment_skips_unknown_and_single_voice_commands():
+    from scripts.command_transfer import speaker_loss
+
+    z = torch.tensor([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0], [0.0, 1.0]], requires_grad=True)
+    y = torch.tensor([1, 1, 2, 0])
+    voices = torch.tensor([0, 1, 2, 3])
+    loss = speaker_loss(z, y, voices)
+    assert loss < speaker_loss(z[[0, 2, 1, 3]], y, voices)
+    loss.backward()
+    assert z.grad is not None and z.grad.isfinite().all()
+    assert speaker_loss(z, y, voices * 0) == 0
+    assert speaker_loss(z, y * 0, voices) == 0
+
+
+def test_seam_continuation_verifies_the_exact_training_data(tmp_path):
+    from scripts.seam_transfer import load_seam, matcher
+
+    path = tmp_path / "weights.pt"
+    photos = {"a.jpg": "012"}
+    torch.save(
+        dict(training=["a"], validation="b", photos=photos, model=matcher().state_dict()), path
+    )
+    assert not load_seam(path, ["a"], ["c"], dev="b", hashes=photos).training
+    with pytest.raises(ValueError, match="training data"):
+        load_seam(path, ["a"], ["c"], dev="d", hashes=photos)
+    with pytest.raises(ValueError, match="training data"):
+        load_seam(path, ["a"], ["c"], dev="b", hashes={})
