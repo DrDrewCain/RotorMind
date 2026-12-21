@@ -17,6 +17,7 @@ from .flight_exposure import SPEC as EXPOSURE
 from .flight_balance import Readout, SPEC as BALANCE
 from .flight_rollout import Rollout, SPEC as ROLLOUT
 from .forecast_pool import Pool
+from .maneuver_memory import History, SPEC as RETRIEVAL
 from .sequence_flight import context, correct_step
 from .recorded_words import digest
 from .trajectory_memory import LATENT, load_inputs
@@ -150,6 +151,35 @@ class BalanceObserver(FlightClock):
         )
 
 
+class MemoryObserver(BalanceObserver):
+    """Retain completed motion patterns from this continuous flight only."""
+
+    def __init__(self, net: Dynamics, model: Forecast, arm: str) -> None:
+        super().__init__(net, model, "balanced")
+        self.span = {"short": 20, "long": 360}[arm]
+        self.history = History(self.span)
+
+    def predict(self, inputs: Signals, history: Tensor, measured: Tensor, reset: bool) -> dict:
+        row = super().predict(inputs, history, measured, reset)
+        if reset:
+            self.history = History(self.span)
+        tick = self.readout.last
+        assert tick is not None
+        base = row["forecast"][-1]
+        choice = self.history.issue(tick, history[:, :3].numpy(), row["fixed"][-1], base)
+        return dict(
+            baseFixed=row["fixed"],
+            baseAdaptive=base,
+            fixed=[*row["fixed"][:3], choice.fixed],
+            forecast=[*row["forecast"][:3], choice.adaptive],
+            weights=sha256(row["weights"].encode() + self.history.counts.tobytes()).hexdigest(),
+            mass=row["mass"],
+            vote=choice.vote._asdict() if choice.vote else None,
+            wins=choice.wins,
+            losses=choice.losses,
+        )
+
+
 def run(
     root: Path, folder: Path, out: Path, arm: str = "learned", reference: Path | None = None
 ) -> None:
@@ -157,9 +187,12 @@ def run(
     out.mkdir(exist_ok=False)
     net, _ = load_inputs(root)
     locks = json.loads((folder / "checkpoints.json").read_bytes())
-    balance = arm in ("uniform", "balanced")
+    memory = arm in ("short", "long")
+    balance = memory or arm in ("uniform", "balanced")
     if balance != (reference is not None):
-        raise ValueError("Only balanced trials require a separate reference")
+        raise ValueError(
+            "Balanced and memory trials require a separate reference, others forbid it"
+        )
     checkpoint = "rollout" if balance else arm
     if checkpoint not in ("learned", "control", "focused", "rollout"):
         raise ValueError("Unknown replay")
@@ -197,6 +230,8 @@ def run(
     def observer() -> FlightClock:
         if isinstance(model, Learner):
             return Observer(net, model)
+        if memory:
+            return MemoryObserver(net, model, arm)
         if balance:
             return BalanceObserver(net, model, arm)
         return PoolObserver(net, model)
@@ -251,21 +286,34 @@ def run(
     directory = reference if reference is not None else folder / "evaluation"
     ref = directory / ("euroc-" + arm + ".jsonl")
     results = json.loads((directory / "results.json").read_bytes())
-    if balance and results["policy"] != digest(BALANCE):
+    if balance and results["policy"] != digest(RETRIEVAL if memory else BALANCE):
         raise ValueError("Unverified update policy")
     matched = results["results"]["euroc"][arm]
     if digest(ref) != matched["trace"] or results["checkpoints"] != locks:
         raise ValueError("Unverified reference")
     rows = list(map(json.loads, ref.read_bytes().splitlines()))
-    for i, r in enumerate(rows):
+    original = rows
+    if memory:
+        base = folder / "evaluation"
+        source = base / "euroc-rollout.jsonl"
+        meta = json.loads((base / "results.json").read_bytes())
+        if (
+            meta["checkpoints"] != locks
+            or digest(source) != meta["results"]["euroc"]["rollout"]["trace"]
+        ):
+            raise ValueError("Wrong underlying trajectory forecasts")
+        original = list(map(json.loads, source.read_bytes().splitlines()))
+    for i, (r, raw) in enumerate(zip(rows, original, strict=True)):
         item = issued[i]
         if (
             any(item[k] != r[k] for k in ("file", "t", "feedback"))
             or ("gradient" in item and item["gradient"] != r["gradient"])
-            or item["fixed"] != r["predictions"]
+            or item.get("baseFixed", item["fixed"]) != raw["predictions"]
+            or item["fixed"][-1] != r["fixed"]
+            or (memory and any(item[k] != r[k] for k in ("vote", "wins", "losses")))
             or item["forecast"][-1] != r["adaptive"]
             or item["observed"][-1] != r["now"]
-            or (item["t"] and item["observed"] != rows[i - 1]["targets"])
+            or (item["t"] and item["observed"] != original[i - 1]["targets"])
         ):
             raise ValueError("Stream and batch outputs differ")
     if (
@@ -305,7 +353,16 @@ if __name__ == "__main__":
         parser.add_argument(name, type=Path)
     parser.add_argument(
         "--arm",
-        choices=["learned", "control", "focused", "rollout", "uniform", "balanced"],
+        choices=[
+            "learned",
+            "control",
+            "focused",
+            "rollout",
+            "uniform",
+            "balanced",
+            "short",
+            "long",
+        ],
         default="learned",
     )
     parser.add_argument("--reference", type=Path)

@@ -1,0 +1,71 @@
+{
+  "source": "https://huggingface.co/datasets/UAVLoc/UAVLoc",
+  "revision": "2dcc0477a5c546ea722bbc4807f360cb8e96061e",
+  "attribution": "Mu et al., SOAR: Regression-based LiDAR Relocalization for UAVs, 2026. https://arxiv.org/abs/2602.13267",
+  "license": "CC BY-NC-SA 4.0. Local research evaluation only. No data redistribution.",
+  "purpose": "First model test on all 13 released UAVLoc pose sequences. Reconstructed trajectories, not raw onboard signals. This cannot certify live sensor performance. Do not train or select models on these flights. Reset at gaps. Only delayed online corrections within the same segment are allowed. No deployment.",
+  "sampling": "Keep all 121893 timestamps. Split at gaps >100 ms. Use the last pose at or before each 50 ms tick. Estimate velocity by a trailing 150 ms difference divided by actual elapsed time. Use the downward-facing sensor's negative third rotation column as an approximate up vector. Reorder local XYZ to X,Z,-Y. Score every complete window exactly one second ahead at 1 Hz using the existing seven classes. No route, future coordinates, identifiers or global location as features.",
+  "leakage": "Abort on changed pins, duplicate inputs, overlapping moving windows within or across the thirteen recordings or prior training, development or test banks of the selected predictor. Check prefixes and reset behavior. Only the completed observation at the next tick permits an update.",
+  "model": "Locked expanded direction chain and latent dynamics with delayed online correction. Compare persistence, raw, 20 and 360 seconds of memory. Primary candidate 360 seconds. Replay in source order. Retain both deterministic and adaptive decisions and first cold forecasts.",
+  "gate": "All 13 flights, at least 3000 forecasts, 300 changes and 30 climbs, all seven labels, each of overall accuracy, macro recall, climb recall, change recall and lower 95% whole-flight bootstrap bound at least 90% for raw and long memory in both modes. Long must match or exceed persistence, raw, short and fixed performance. No replacement of the original gate.",
+  "encoder": "ed803184b571d69ce0418b54cfeecf5071ab7df614c0618c9db4134e9a2c24ab",
+  "modelPin": {
+    "hash": "5c489f0e18973fd6af70082ebd2a17ca5497d3d28c27d4caf5784aec1bdde593",
+    "sha": "9e463185d000ff44694408337c5de43e6caa33dae0fffac071c4bc451dc75e51"
+  },
+  "memory": "13c4ebae8464877eff3069ca5c72d11900010fae49332c592e5748cebb063096",
+  "files": {
+    "Campus_01": {
+      "sha": "df41e8a9c36bca12fdd29032dfeda04c2da006bc51adb631c2a0aff1e2f47452",
+      "poses": 13384
+    },
+    "Campus_02": {
+      "sha": "fc2c106c3a8d36f9f125fbc922bfc9dde8080d39266338216516e00cba901cdf",
+      "poses": 8604
+    },
+    "Campus_03": {
+      "sha": "1cca9b1ca190b0fe64b2d6c601a9fbcb7e758bddb8ec0a76a97a2fd4311e2f85",
+      "poses": 8795
+    },
+    "Lab_01": {
+      "sha": "0553eaee8fa9df9f034f39e1bc69f3d73afa8b5ea48fe77ffdbe2e08d04588fb",
+      "poses": 8043
+    },
+    "Lab_02": {
+      "sha": "a9f59065b6c331cf6e14041ced087d5ab787652fa85dbcfbce79c68e317ff248",
+      "poses": 5937
+    },
+    "Lab_03": {
+      "sha": "71fc7462f0b015c413feeebc43e8d91bc36265d48b6ae7fe438b9b37e37ca4b2",
+      "poses": 10277
+    },
+    "Lab_04": {
+      "sha": "8b2668c3474397d328ca294b35788609489b4ed8de862321ba943261eea649cd",
+      "poses": 8256
+    },
+    "Road_01": {
+      "sha": "0bcb687a61ee6344982ce6232d270cbf2b4c5daa82eac3294261a9ab03d77098",
+      "poses": 8676
+    },
+    "Road_02": {
+      "sha": "10149d601dc017bde2c260213685ff41588d4ea5185edfdec4d4180a40a4a540",
+      "poses": 9442
+    },
+    "Road_03": {
+      "sha": "6d6b63bd4feaed1cb9d6c03fe399d5165cc9cadc00eeff01baa96e8a595d42d7",
+      "poses": 9807
+    },
+    "Town_01": {
+      "sha": "9bb17db420c9b2759aa97ca6dcb9a873b7dfac4a0e78d0bb036e2fd30e6915b3",
+      "poses": 9262
+    },
+    "Town_02": {
+      "sha": "c97ebb0b423bd40f736b78f86b773170d4f3ba16ae47e56ee2e73a10c1fc8fdc",
+      "poses": 10708
+    },
+    "Town_03": {
+      "sha": "cab7b7ca6dd4213214c7b485e64de768a960f086c0fb3b00ea5233d879b71b33",
+      "poses": 10702
+    }
+  }
+}
