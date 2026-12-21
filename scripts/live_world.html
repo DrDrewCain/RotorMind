@@ -271,10 +271,18 @@ function showFreshness(active){
  t.title=stamp?.toLocaleString()??"";
 }
 function draw(){
- const s=state,stale=!s.at||Date.now()/1000-s.at>15;
+ const s=state,lag=Date.now()/1000-s.at,stale=!s.at||lag>15;
+ // Older trainers only publish after validation. Infer an expected checkpoint
+ // from the previous two intervals without advancing the recorded step.
+ const interval=s.checked-s.checks?.at(-2)?.step;
+ const due=interval>0&&s.step+1===s.checked+interval;
+ const validating=s.phase==="Validating"&&Number.isInteger(s.pendingStep);
+ const waiting=lag<30&&(validating||(s.phase==="Learning"&&stale&&due));
  const active=connected&&s.phase==="Learning"&&!stale;
  showFreshness(active);
- set("status",!connected?"Disconnected":s.error?"Failed · "+s.error:s.phase==="Learning"?(stale?"Stale feed":"Live training"):s.phase);
+ set("status",!connected?"Disconnected":s.error?"Failed · "+s.error:
+  waiting?(validating?"Validating step "+fmt(s.pendingStep):"Waiting for checkpoint"):
+  s.phase==="Learning"||validating?(stale?"Stale feed":"Live training"):s.phase);
  $("status").classList.toggle("warn",!active);
  if(!s.gate){$("board").hidden=true;$("wait").hidden=false;set("wait",$("status").textContent+"…");return}
  $("board").hidden=false;$("wait").hidden=true;
@@ -295,16 +303,16 @@ function draw(){
  const age=Math.max(0,Math.floor(s.at-s.started));
  set("uptime",[Math.floor(age/3600),Math.floor(age/60)%60,age%60].map(n=>String(n).padStart(2,"0")).join(":"));
  const motionFresh=Boolean(s.motionAt)&&Date.now()/1000-s.motionAt<15;
- const unavailable=!connected||stale;
+ const unavailable=!connected||stale||validating;
  for(const id of ["ring","stamp","recipe"])$(id).hidden=unavailable;
- $("retry").hidden=!unavailable;
+ $("retry").hidden=!unavailable||(connected&&waiting);
  $("transition").hidden=unavailable||!changedRun;
  const g=s.gate,ready=g.ready&&active&&motionFresh;
  $("ring").innerHTML=ring(g.passed,g.required);
  set("ready",ready?"Eligible":"On hold");$("ready").className=ready?"high":"low";
  set("headline",!active?"Last saved scores":ready?"Ready for testing":g.blocked.length?g.blocked.length+(g.blocked.length===1?" check remaining":" checks remaining"):"Waiting for live data");
  const failures=g.blocked.map(k=>names[k][0]+" "+(k==="simulation"&&!motionFresh?"stale":pct(row(k).a)));
- set("why",unavailable?"Last update "+$("lastUpdate").textContent+". Waiting for fresh training data.":failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
+ set("why",connected&&waiting?"Scores will refresh when the next checkpoint arrives.":unavailable?"Last update "+$("lastUpdate").textContent+". Waiting for fresh training data.":failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
  const [hits,total]=s.motion?.recorded?.score??[0,0];
  const target=Math.ceil(total*s.goal);
  $("replayNote").hidden=unavailable||!total||!g.blocked.includes("recorded");

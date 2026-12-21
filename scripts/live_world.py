@@ -313,6 +313,13 @@ class Monitor:
         self.source: dict = {}
         self.acoustic_prior: dict | None = None
 
+    def validating(self, step: int) -> None:
+        """Keep the last completed snapshot intact until validation and saving finish."""
+        pending = dict(self.data, phase="Validating", pendingStep=step)
+        if "gate" in pending:
+            pending["gate"] = dict(pending["gate"], ready=False)
+        self.data = pending
+
     def observe(self, event: dict) -> None:
         self.recent.append(event)
         self.seen = combine([self.seen, event["counts"]])
@@ -438,6 +445,7 @@ def run(args: argparse.Namespace, monitor: Monitor, stop: threading.Event) -> No
             step = online.revision
             end = stop.is_set() or (args.steps and step >= args.steps)
             if step % INTERVAL == 0 or end:
+                monitor.validating(step)
                 score = combine(
                     online.compare(b, audio_prior=z)[0] for b, z in zip(probes, fixed_audio, strict=True)
                 )

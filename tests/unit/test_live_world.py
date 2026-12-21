@@ -253,3 +253,14 @@ def test_interrupt_waits_for_final_snapshot(tmp_path: Path, capsys: pytest.Captu
 
     assert json.loads((args.output / "state.json").read_text())["phase"] == "Stopped"
     assert "Waiting for the trainer" in capsys.readouterr().out
+
+
+def test_validation_holds_readiness_without_advancing_weights():
+    monitor = Monitor()
+    prior = dict(phase="Learning", at=123, step=19, digest="saved", gate={"ready": True})
+    monitor.data = prior
+    monitor.validating(20)
+    assert monitor.data == dict(
+        prior, phase="Validating", pendingStep=20, gate={"ready": False}
+    )
+    assert prior["gate"]["ready"]

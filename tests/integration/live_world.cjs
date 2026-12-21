@@ -7,6 +7,18 @@ const {join} = require("node:path");
 function snapshot(mode, started) {
   const now = Date.now()/1000;
   const step = mode === "restarted" ? 12 : 7692;
+  if (mode === "checkpoint" || mode === "validating") {
+    const reported=snapshot("live",started);
+    reported.at-=19;
+    reported.step=7699;
+    reported.checked=7680;
+    reported.checks=[7660,7680].map(step=>({...reported.checks[0],step}));
+    if(mode==="validating"){
+      reported.phase="Validating";
+      reported.pendingStep=7700;
+    }
+    return reported;
+  }
   const counts = {action:[91,100], recall_crate:[94,100], recorded:[95,100], simulation:[96,100]};
   return {
     started, step, checked:step, digest:"a".repeat(64),
@@ -56,6 +68,14 @@ test("redrawing offline scores cannot restore eligibility", async t => {
   await waitFor("#status","Stale feed");
   assert.equal(await page.innerText("#adapterLabel"),"Saved adapter");
   assert.match(await page.innerText("#lastUpdate"),/8[0-9]s ago/);
+  assert.equal(await page.innerText("#ready"),"On hold");
+  mode = "checkpoint";
+  await page.click("#retry");
+  await waitFor("#status","Waiting for checkpoint");
+  assert.equal(await page.innerText("#ready"),"On hold");
+  assert.equal(await page.locator("#ring").isVisible(),false);
+  mode = "validating";
+  await waitFor("#status","Validating step 7,700");
   assert.equal(await page.innerText("#ready"),"On hold");
   mode = "oldMotion";
   await waitFor("#status","Live training");
