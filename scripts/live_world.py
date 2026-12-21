@@ -49,6 +49,9 @@ GUARDS = (
     "reject_corrupt",
 )
 MOTION = ("recorded", "simulation")
+# Scoring starts at t=2 after the history window and the first delayed label.
+REPLAY_LENGTHS = {"MH_05_difficult": 110, "V2_01_easy": 111, "V2_02_medium": 114, "V2_03_difficult": 113}
+REPLAY_TOTAL = sum(REPLAY_LENGTHS.values())
 BRANCH = {
     "action": "log_temperature",
     "speech": "sound",
@@ -82,7 +85,7 @@ def gate(values: Counts) -> dict:
             b <= 0
             or a > b
             or a / b < GOAL
-            or (key == "recorded" and b < 448)
+            or (key == "recorded" and b < REPLAY_TOTAL)
             or (key == "simulation" and b < 120)
         ):
             blocked.append(key)
@@ -106,6 +109,7 @@ class Motion:
     def __init__(self, path: Path):
         self.path = path
         self.offset = 0
+        self.recorded: Counter[str] = Counter()
         self.digest = ""
         self.modified = 0.0
         self.last = 0
@@ -133,10 +137,12 @@ class Motion:
                 event = json.loads(line)
                 if event["update"] != self.last + 1 or (self.last and event["before"] != self.digest):
                     raise ValueError("Discontinuous motion log")
-                self.last = event["update"]
-                self.digest = event["after"]
                 name = event["source"]
                 if name in TEST:
+                    tick = event.get("t")
+                    count = self.recorded[name]
+                    if type(tick) is not int or tick != 2 + count or count >= REPLAY_LENGTHS[name]:
+                        raise ValueError("Invalid recorded replay clock")
                     key = "recorded"
                 elif re.fullmatch(r"(camp|canyon|valley|coast|fields|spider)-[0-9]+", name):
                     key = "simulation"
@@ -160,11 +166,16 @@ class Motion:
                 self.original[key].append(base)
                 self.cumulative[key].append(r["score"][0] / r["score"][1])
                 self.history[key].append(sum(self.windows[key]) / len(self.windows[key]))
+                self.last = event["update"]
+                self.digest = event["after"]
+                if key == "recorded":
+                    self.recorded[name] += 1
                 self.offset = stream.tell()
                 self.modified = self.path.stat().st_mtime
         return {
             k: dict(
                 **r,
+                expected=REPLAY_TOTAL if k == "recorded" else None,
                 directions={name: list(count) for name, count in self.directions[k].items()},
                 window=[sum(self.windows[k]), len(self.windows[k])],
                 history=list(self.history[k]),

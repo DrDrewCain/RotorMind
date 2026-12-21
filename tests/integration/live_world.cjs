@@ -19,6 +19,14 @@ function snapshot(mode, started) {
     }
     return reported;
   }
+  if(mode==="replay"){
+    const reported=snapshot("live",started);
+    reported.goal=.9;
+    reported.gate={ready:false,passed:17,blocked:["recorded"],required:18};
+    reported.motion.recorded={score:[249,448],base:[249,448],window:[60,120],
+      originalWindow:[60,120],history:[],cumulative:[],helped:0,hurt:0,updates:448,delta:0};
+    return reported;
+  }
   const counts = {action:[91,100], recall_crate:[94,100], recorded:[95,100], simulation:[96,100]};
   return {
     started, step, checked:step, digest:"a".repeat(64),
@@ -90,5 +98,11 @@ test("redrawing offline scores cannot restore eligibility", async t => {
   assert.equal(await page.locator("#digest").isVisible(),true);
   assert.equal(await page.innerText("#adapterLabel"),"Live adapter");
   assert.equal(await page.innerText("#ready"),"Eligible");
+  mode = "replay";
+  await waitFor("#headline","1 check remaining");
+  assert.match(await page.innerText("#replayNote"),/Replay complete.*249 \/ 448.*404/);
+  await page.click("#replayNote");
+  assert.match(await page.innerText("#description"),/155 more correct/);
+  assert.match(await page.innerText("#description"),/Training steps/);
   assert.deepEqual(errors,[]);
 });

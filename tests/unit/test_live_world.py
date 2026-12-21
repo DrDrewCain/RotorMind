@@ -36,6 +36,7 @@ def test_stream_separates_sources_and_incomplete_logs(tmp_path: Path) -> None:
     assert m.read() == {}
     first = dict(
         source=next(iter(TEST)),
+        t=2,
         actual="hold",
         predicted="hold",
         baseline="east",
@@ -57,6 +58,21 @@ def test_stream_separates_sources_and_incomplete_logs(tmp_path: Path) -> None:
         f.write(json.dumps(second) + "\n")
     with pytest.raises(ValueError, match="Discontinuous"):
         m.read()
+
+
+@pytest.mark.parametrize("clock", [2, 4, None, 3.0])
+def test_replay_rejects_duplicate_or_missing_tick(tmp_path: Path, clock: object) -> None:
+    log = tmp_path / "motion"
+    event = dict(source=TEST[0], actual="hold", predicted="hold", baseline="east",
+                 update=1, before="a", after="b", delta=0.0, t=2)
+    log.write_text(json.dumps(event) + "\n")
+    motion = Motion(log)
+    assert motion.read()["recorded"]["score"] == [1, 1]
+    with log.open("a") as f:
+        f.write(json.dumps(dict(event, update=2, before="b", after="c", t=clock)) + "\n")
+    with pytest.raises(ValueError, match="replay clock"):
+        motion.read()
+    assert motion.last == 1 and motion.rows["recorded"]["score"] == [1, 1]
 
 
 def test_no_cross_split_wordings() -> None:

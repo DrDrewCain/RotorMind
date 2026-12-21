@@ -215,6 +215,7 @@ function row(k){
  const live=motion?.window??state.window[k],trail=motion?.history??state.history.map(o=>o[k]).filter(Number.isFinite);
  return {motion,score,base,live,trail,a:rate(score),b:rate(base)};
 }
+function replayTotal(){return state.motion?.recorded?.expected??448}
 function detail(){
  const k=focusKey,{motion,score,base,live,trail,a,b}=row(k),[name,unit,explain]=names[k];
  const data=fixed?score:live,original=fixed?b:motion?rate(motion.originalWindow):rate(state.control[k]);
@@ -233,6 +234,11 @@ function detail(){
  const info=k==="panorama"?split([["Sides",metrics.panorama_sides],["Up",metrics.panorama_up],["Down",metrics.panorama_down]]):
  k==="action"?split([["Understood",metrics.action_heard],["Correct slot when understood",metrics.action_slot]]):
  motion?.directions?split([["Climb",motion.directions.climb],["Descend",motion.directions.descend]]):"";
+ if(k==="recorded"&&score?.[1]===replayTotal()){
+   const shortfall=Math.max(0,Math.ceil(state.goal*score[1])-score[0]);
+   body.textContent+=" Training steps update the world model. This score stays fixed until a new flight evaluation.";
+   if(shortfall)body.textContent+=" A new replay needs "+fmt(shortfall)+" more correct predictions to pass.";
+ }
  if(info)body.textContent+=" "+info+".";
  if(motion?.directions){
    const recalls=Object.values(motion.directions).filter(v=>v[1]>0).map(rate);
@@ -316,8 +322,9 @@ function draw(){
  const [hits,total]=s.motion?.recorded?.score??[0,0];
  const target=Math.ceil(total*s.goal);
  $("replayNote").hidden=unavailable||!total||!g.blocked.includes("recorded");
- const progress=total<448?"Waiting for all 448 forecasts":fmt(target)+" needed to pass";
- set("replayNote","Separate replay · "+fmt(hits)+" / "+fmt(total)+" correct · "+progress+" →");
+ const replay=total===replayTotal()?"Replay complete · "+fmt(hits)+" / "+fmt(total)+" correct · "+fmt(target)+" needed to pass":
+  total<replayTotal()?"Replay in progress · "+fmt(total)+" / "+fmt(replayTotal())+" scored":"Check replay size · "+fmt(total)+" scored";
+ set("replayNote",replay+" →");
  const checkedHash=s.checkedDigest??s.checks.at(-1)?.digest;
  set("validatedStep",fmt(s.checked));
  set("validatedHash",checkedHash?.slice(0,14)??"—");$("validatedHash").title=checkedHash??"";
