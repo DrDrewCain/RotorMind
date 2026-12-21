@@ -10,6 +10,8 @@ import {GROUND_MODELS} from "../../scripts/ground.js";
 import {cityRequest} from "../../scripts/city_layer.js";
 import {placeIndex} from "../../scripts/places.js";
 import {SENSE_FIELDS} from "../../scripts/rover_sense.js";
+import {senseGround,workerFields} from "../../scripts/fleet_sense.js";
+import {startModel} from "../../scripts/fleet_inference.js";
 import * as LW from "../../scripts/living_world.js";
 
 const json=path=>JSON.parse(readFileSync(new URL("../../"+path,import.meta.url)));
@@ -193,6 +195,34 @@ test("a reader refuses a record of another version, an unknown table or other fi
   assert.throws(()=>isWorldRecord({...record,header:{...header,tables:{...TABLES,ground:{...TABLES.ground,fields:[...TABLES.ground.fields,"extra"]}}}}),/fields/);
   assert.throws(()=>isWorldRecord({...record,header:{...header,tables:{...TABLES,trips:{...TABLES.trips,privileged:[]}}}}),/privileged/);
   assert.throws(()=>isWorldRecord({format:"other"}),/not a world record/);
+});
+
+test("a model that answers in 0.3 s of wall time is on time at rate 1 and late at rate 4, and the world's rows, tracks and trips are the same at both",async()=>{
+  const kit=await three(),city=mappedCity(),span=40,delay=.3;
+  const play=rate=>{
+    const world=cityWorld(kit,city),watch=watchWorld(world),due=[];
+    const worker={onmessage:null,onerror:null,terminate(){},postMessage(message){if(message.type==="predict")due.push({at:wall+delay,key:message.key,rows:message.rows.length});}};
+    let wall=0;
+    const model=startModel({worker:()=>worker,timer:()=>0,cancel:()=>{}});
+    worker.onmessage({data:{type:"ready",bytes:1,experts:0,expertTotal:101,world:{features:[...workerFields],outcomes:["seconds","energy"],latent:4}}});
+    const senses=senseGround(world.ground,{clock:world.time});
+    world.onSecond(()=>model.look(world.time(),senses.tick()));
+    while(world.count<span*STEPS_PER_SECOND){
+      wall+=1/60;
+      world.advance(1/60,rate);
+      while(due.length&&due[0].at<=wall){const {key,rows}=due.shift();worker.onmessage({data:{type:"predicted",key,outcomes:Array.from({length:rows},()=>[30,1])}});}
+    }
+    const record=watch.finish(span);
+    record.tables.trips=record.tables.trips.filter(trip=>trip[0]<=span);
+    world.dispose();
+    return {record,looks:model.looks()};
+  };
+  const slow=play(1),fast=play(4);
+  assert.deepEqual(fast.record,slow.record);
+  assert.ok(slow.looks.onTime>=span-2&&slow.looks.late===0,JSON.stringify(slow.looks));
+  assert.ok(fast.looks.onTime===0&&fast.looks.late>=span/3,JSON.stringify(fast.looks));
+  assert.equal(fast.looks.onTime+fast.looks.planner,span-1,"at rate 4 every second after the first look is left to the planner and counted");
+  assert.equal(slow.looks.machines.length,5);
 });
 
 for(const cityName of ["New York","Chicago"])test(cityName+" searches all parcel pads while deliveries keep moving",async()=>{
