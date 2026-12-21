@@ -1,0 +1,7 @@
+{
+  "question": "Do turns and new climbs become easier to infer near the edges of previously traversed space?",
+  "parent": "e4c439b62f2202fc3a885704f68c7e8d2065d99a9662de20a1f9806c302cdca1",
+  "comparison": "2f7339edb8ceafb07090afb9bd7c9c107d0064ad200fa646f193b4017d47dcb1",
+  "design": "Retrospective, all five groups from flight-impulse.json. Same locked impulse parent for both arms, same schedule, sparse experts, velocity changes and training data. Compare an extra projection given zeros against the same projection given relative motion history. Only use measured velocity up to each prediction, integrated at 20 Hz into one-second displacements. Over 4, 12 and 32 seconds project on each signed axis and compute endpoint, furthest, nearest, mean, mean absolute increment and average distance from the current location. Bound memory at 32 s and reset at flight and gap boundaries. No external position, clock, course, control signal or destination.",
+  "evaluation": "All 3272 forecasts on the original clocks. Issue at 1 Hz with resolved feedback only. Require matching IDs, direction labels and timestamps with the pinned comparison. Retain the full flight-impulse gate and all thresholds. Also require no regression from the capacity-matched control or the original impulse model on accuracy, changed directions, climb recall or new climbs for each mode and group. No promotion. Independent verification still required."
+}

@@ -72,10 +72,17 @@ def locked(folder: Path) -> tuple[Context, Dynamics]:
     return model, encoder
 
 
-def fit(parent: Context, sources: list[Source], rule: str, out: Path) -> Impulse:
+def fit(
+    parent: Context,
+    sources: list[Source],
+    rule: str,
+    out: Path,
+    *,
+    architecture: type[Impulse] = Impulse,
+) -> Impulse:
     torch.manual_seed(SEED)
     gen = torch.Generator().manual_seed(SEED)
-    net = Impulse(rule)
+    net = architecture(rule)
     net.load_state_dict({**net.state_dict(), **parent.state_dict()})
     opt = torch.optim.AdamW(net.parameters(), lr=0.001)
     decay = torch.optim.lr_scheduler.CosineAnnealingLR(opt, EPOCHS * STEPS)
@@ -94,7 +101,7 @@ def fit(parent: Context, sources: list[Source], rule: str, out: Path) -> Impulse
             ]
             adapted = update(base, q, k, past, True)
             obj = (cost(base, y) + cost(adapted, y)) / 2
-            if rule == "impulse":
+            if net.mode == "impulse":
                 obj = obj + 0.5 * F.smooth_l1_loss(p, delta, beta=0.2)
             opt.zero_grad(set_to_none=True)
             obj.backward()
