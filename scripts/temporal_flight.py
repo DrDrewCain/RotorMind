@@ -158,24 +158,34 @@ def train(groups: list[Batch], dev: Batch, long: bool, path: Path) -> None:
     report(selected=ROUNDS, long=long)
 
 
-def delayed(scores: Tensor, targets: Tensor) -> Tensor:
-    if scores.shape != (len(targets), 7) or not scores.isfinite().all():
-        raise ValueError("Missing logits")
+def delayed(scores: Tensor, targets: Tensor, *, lag: int = 1) -> Tensor:
+    """Allow each label to update the model only once its measurement is available."""
+    if (
+        lag not in (1, 2)
+        or targets.ndim != 1
+        or targets.dtype != torch.long
+        or len(targets) == 0
+        or ((targets < 0) | (targets >= 7)).any()
+        or scores.shape != (len(targets), 7)
+        or not scores.isfinite().all()
+    ):
+        raise ValueError("Missing logits, invalid targets or feedback lag")
     bias = scores.new_zeros(7)
-    predictions = []
-    for s, y in zip(scores, targets, strict=True):
-        p = (s + bias).softmax(0)
-        predictions.append(p)
-        bias = 0.96 * bias - 0.3 * p
-        bias[y] += 0.3
-        bias.clamp_(-1.5, 1.5)
+    predictions: list[Tensor] = []
+    for i, s in enumerate(scores):
+        j = i - lag
+        if j >= 0:
+            bias = 0.96 * bias - 0.3 * predictions[j]
+            bias[targets[j]] += 0.3
+            bias.clamp_(-1.5, 1.5)
+        predictions.append((s + bias).softmax(0))
     return torch.stack(predictions)
 
 
-def decisions(key: str, logits: list[Tensor], batch: Batch) -> list[dict]:
+def decisions(key: str, logits: list[Tensor], batch: Batch, *, lag: int = 1) -> list[dict]:
     a, b = logits
     _, _, now, y, jepa = batch
-    one, two = delayed(a, y), delayed(b, y)
+    one, two = delayed(a, y, lag=lag), delayed(b, y, lag=lag)
     return [
         dict(
             t=i,
