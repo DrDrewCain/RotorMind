@@ -34,19 +34,17 @@ def features(h: Tensor) -> Tensor:
         raise ValueError("Only trailing measured history is allowed")
     v = h[:, ::2, :3]
     speed = v.norm(dim=2, keepdim=True)
-    return torch.cat([v.asinh(), (v * speed).asinh(), speed.asinh(), h[:, ::2, 3:] * 3], 2).flatten(
-        1
-    )
+    return torch.cat([v.asinh(), (v * speed).asinh(), speed.asinh(), h[:, ::2, 3:] * 3], 2).flatten(1)
 
 
 class Experts(nn.Module):
-    def __init__(self, latent: bool) -> None:
+    def __init__(self, latent: bool, *, history_width: int = 0) -> None:
         super().__init__()
         self.latent = latent
         self.experts = nn.ModuleList(
             [
                 nn.Sequential(
-                    nn.Linear(174, 128),
+                    nn.Linear(174 + history_width, 128),
                     nn.LayerNorm(128),
                     nn.SiLU(),
                     nn.Dropout(0.12),
@@ -77,16 +75,23 @@ def prepare(bank: Bank, net: Dynamics) -> tuple[Tensor, ...]:
     return features(h), start(net, bank), route(h), bank.series[:, 25::5, :3], dv, a
 
 
-def fit(sets: list[tuple[Tensor, ...]], dev: list[tuple[Tensor, ...]], arm: str) -> Experts:
+def fit(
+    sets: list[tuple[Tensor, ...]],
+    dev: list[tuple[Tensor, ...]],
+    arm: str,
+    *,
+    history_width: int = 0,
+    label: str | None = None,
+) -> Experts:
     torch.manual_seed(SEED)
     gen = torch.Generator().manual_seed(SEED)
-    model = Experts(arm == "latent")
+    model = Experts(arm == "latent", history_width=history_width)
     opt = torch.optim.AdamW(model.parameters(), lr=0.002)
     lr = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 24 * 48)
     report(
         epoch=0,
         seed=SEED,
-        arm=arm,
+        arm=label or arm,
         train=sum(len(t[0]) for t in sets),
         validation=sum(len(t[0]) for t in dev),
     )
@@ -117,7 +122,7 @@ def fit(sets: list[tuple[Tensor, ...]], dev: list[tuple[Tensor, ...]], arm: str)
             report(
                 epoch=step,
                 epochs=24,
-                arm=arm,
+                arm=label or arm,
                 one_second=sum(s["accuracy"] for s in values) / 2,
                 macro=sum(s["macroRecall"] for s in values) / 2,
             )
@@ -225,9 +230,7 @@ def run(root: Path, out: Path) -> None:
             rows[arm] = r
             scores[arm] = dict(**m, trace=digest(trace))
             a = m["adaptive"]
-            report(
-                dataset=group + " / " + arm, n=len(r), accuracy=a["accuracy"], changed=a["changed"]
-            )
+            report(dataset=group + " / " + arm, n=len(r), accuracy=a["accuracy"], changed=a["changed"])
         m = scores["latent"]
         old = (parent["stats"] if group in SOURCES[:2] else transfer["groups"])[group]["scores"]
         floor = max(
@@ -237,9 +240,7 @@ def run(root: Path, out: Path) -> None:
             old["persistence"][-1]["correct"],
             249 if group == "euroc" else 0,
         )
-        passed = (
-            qualifies(m["fixed"]) and qualifies(m["adaptive"]) and m["adaptive"]["correct"] >= floor
-        )
+        passed = qualifies(m["fixed"]) and qualifies(m["adaptive"]) and m["adaptive"]["correct"] >= floor
         results[group] = dict(
             scores=scores, paired=paired(rows["observed"], rows["latent"]), passed=passed
         )

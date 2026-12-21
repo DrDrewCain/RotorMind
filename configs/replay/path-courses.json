@@ -1,0 +1,5 @@
+{
+  "question":"Is the TII improvement specific to the geometry of training courses? Matched retrospective extension of path-history.json.",
+  "sampling":"Three leave-one-course-out fits. Omit every TII training flight from the test course for BOTH piloted and autonomous flights. Both control and history use the full original EuRoC and PX4 training sets and the other two TII courses. Keep the same latent encoder trained on EuRoC and PX4. No TII test data for calibration, validation, fit or model selection.",
+  "procedure":"Use the same seed, duration, optimizer and sample mix as path-history.json. Predict all previously scored clocks and reset per flight. Measure each held-out course with both arms. Compare adaptive decisions in pairs by resampling whole flights. Report complete accuracy, macro recall, changes and climbs over all held-out predictions for each controller. Require the original 90% criteria and no regression against the matched control or the original familiar-course model. No model promotion."
+}

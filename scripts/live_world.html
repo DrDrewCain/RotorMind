@@ -55,6 +55,8 @@ h1{font-size:18px}
 .stamp span:nth-child(even){text-align:right}
 .stamp span:nth-child(odd){color:var(--dim)}
 #digest{color:var(--mint)}
+#replayNote{font-size:12px;line-height:1.55;text-align:left;color:#86ddcf;margin:5px 0 0;padding:2px 0;max-width:100%}
+#replayNote:hover{text-decoration:underline}
 #recipe{font-size:12px;margin:8px 0 0}#recipe:empty{display:none}.gate{min-width:0}.gatebody>div{min-width:0}#why{overflow-wrap:anywhere}
 .strip{padding:13px 20px;gap:12px;border-bottom:1px solid var(--line)}
 .sub{gap:9px;color:var(--dim);font-size:12px}
@@ -126,7 +128,7 @@ footer span{display:block}
 </section>
 <section class="gate">
 <div class="flex"><h2>End-to-end readiness</h2><span id="ready"></span></div>
-<div class="gatebody"><div id="ring"></div><div><b id="headline"></b><p id="why"></p></div></div>
+<div class="gatebody"><div id="ring"></div><div><b id="headline"></b><p id="why"></p><button hidden type="button" id="replayNote" aria-label="Inspect the recorded flight replay"></button></div></div>
 <div class="stamp">
 <span>Training step</span><span id="step"></span>
 <span>Live adapter</span><span id="digest"></span>
@@ -277,6 +279,11 @@ function draw(){
  set("headline",ready?"Ready for testing":g.blocked.length?g.blocked.length+(g.blocked.length===1?" check remaining":" checks remaining"):"Waiting for live data");
  const failures=g.blocked.map(k=>names[k][0]+" "+(k==="simulation"&&(!s.motionAt||s.at-s.motionAt>15)?"stale":pct(row(k).a)));
  set("why",failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
+ const [hits,total]=s.motion?.recorded?.score??[0,0];
+ const target=Math.ceil(total*s.goal);
+ $("replayNote").hidden=!total||!g.blocked.includes("recorded");
+ const progress=total<448?"Waiting for all 448 forecasts":fmt(target)+" needed to pass";
+ set("replayNote","Separate replay · "+fmt(hits)+" / "+fmt(total)+" correct · "+progress+" →");
  const checkedHash=s.checkedDigest??s.checks.at(-1)?.digest;
  set("validatedStep",fmt(s.checked));
  set("validatedHash",checkedHash?.slice(0,14)??"—");$("validatedHash").title=checkedHash??"";
@@ -310,6 +317,10 @@ function draw(){
  set("info",fmt(s.excluded)+" training orders excluded · "+fmt(s.excludedValidation)+" validation orders excluded · Flight rows score a separate motion predictor before each update"+(!s.motionAt||s.at-s.motionAt>15?" · Motion feed stale":""));
  detail();
 }
+$("replayNote").onclick=()=>{
+ guards=false;focusKey="recorded";fixed=true;draw();
+ $("title").closest("section").scrollIntoView({block:"nearest"});
+};
 $("recent").onclick=()=>{fixed=false;detail()};
 $("fixed").onclick=()=>{fixed=true;detail()};
 $("toggle").onclick=()=>{guards=!guards;focusKey=guards?"recall_crate":"action";draw()};
