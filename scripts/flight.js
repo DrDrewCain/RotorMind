@@ -3121,7 +3121,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
       if(chargeTrip(index))continue;
       if(waitsForPickup(job)&&stopped())job.patience+=dt;
       if(waitsForPickup(job)&&clock-job.assignedAt>job.patience){giveBack(index,job);moved=true;continue;}
-      if(job.stand&&!crowds(job.point,otherPins(index))){job.stand=null;pins.set(index,job.point);moved=true;continue;}
+      if(job.stand&&!flightless(index)&&!crowds(job.point,otherPins(index))){job.stand=null;pins.set(index,job.point);moved=true;continue;}
       if(visiting(job)&&job.arrived){
         job.held=(job.held??0)+dt;
         if(job.held>=clickHold){errands.delete(index);pins.delete(index);freed.add(index);visitDone(index,job,nextWork(index));moved=true;}
