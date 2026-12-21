@@ -426,3 +426,38 @@ def test_long_clips_never_inflate_recorded_home_recall_or_rejection():
     assert result["outside"] == 2 and not result["passed"]
     with pytest.raises(ValueError, match="Invalid"):
         metrics(torch.tensor([1.0, float("nan"), 0.1, 0.2]), y, valid)
+
+
+def test_mocap_forecast_precedes_feedback_and_ignores_future_changes():
+    from scripts.mocap_transfer import learn_segment
+    from src.world.jepa import frozen_copy
+
+    def run(rows):
+        torch.manual_seed(19)
+        candidate = MotionJEPA().eval()
+        teacher = frozen_copy(candidate.encoder)
+        frozen = frozen_copy(candidate)
+        optimizer = torch.optim.AdamW(candidate.parameters(), lr=0.0003)
+        anchors = torch.randn(22, 5, 3), torch.randn(22, 5, 3)
+        return list(learn_segment(candidate, frozen, teacher, optimizer, anchors, rows, 1.0, True))
+
+    inputs = torch.zeros(9, 9)
+    original = run(inputs)
+    inputs[5, 3] = 4
+    changed = run(inputs)
+    assert original[:3] == changed[:3]
+    assert all(e["before"] == e["after"] for e in changed[:3])
+    assert original[3]["predicted"] == changed[3]["predicted"]
+    assert original[3]["before"] == changed[3]["before"]
+    assert original[3]["actual"] != changed[3]["actual"]
+    assert original[3]["after"] != changed[3]["after"]
+    assert changed[3]["after"] == changed[4]["before"]
+
+
+def test_mocap_updates_refuse_unverified_streams(tmp_path):
+    from scripts.mocap_transfer import training_logs
+
+    for i in range(5):
+        (tmp_path / f"test{i}_bbg.csv").write_text(str(i))
+    with pytest.raises(ValueError, match="April 12"):
+        training_logs(tmp_path, {})
