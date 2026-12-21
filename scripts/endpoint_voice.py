@@ -138,13 +138,30 @@ def dev_score(rows: list[dict]) -> tuple[float, float]:
     return mean(ratio(k) for k in TARGETS[1:]), ratio("unknown")
 
 
-def fit(folder: Path, keys: Tensor) -> tuple[Projection, dict]:
+def fit(
+    folder: Path, keys: Tensor, *, negatives: tuple[Tensor, Tensor] | None = None
+) -> tuple[Projection, dict]:
     torch.manual_seed(718)
     train = [read(folder, k) for k in TRAIN]
     dev = [read(folder, k) for k in DEV]
     x = torch.cat([b.pooled() for b in train])
     y = torch.cat([b.y for b in train])
-    ids = torch.arange(len(y)).repeat_interleave(torch.tensor([1, 1, 4, 8, 4])[y])
+    repeats = torch.tensor([1, 1, 4, 8, 4])[y]
+    if negatives is not None:
+        extra, priority = negatives
+        if (
+            extra.ndim != 2
+            or extra.shape[1] != x.shape[1]
+            or not len(extra)
+            or not extra.isfinite().all()
+            or priority.dtype != torch.bool
+            or priority.shape != (len(extra),)
+        ):
+            raise ValueError("Invalid additional training requests")
+        x = torch.cat([x, extra])
+        y = torch.cat([y, y.new_zeros(len(extra))])
+        repeats = torch.cat([repeats, 1 + 7 * priority.long()])
+    ids = torch.arange(len(y)).repeat_interleave(repeats)
     net = Projection()
     net.fit_statistics(x)
     opt = torch.optim.AdamW(net.parameters(), lr=0.0015, weight_decay=0.02)
@@ -218,6 +235,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("banks", "parent", "output"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--media-requests", type=Path)
     args = parser.parse_args()
     torch.set_num_threads(2)
     keys = torch.load(args.parent, map_location="cpu", weights_only=True)["keys"]
@@ -228,7 +246,12 @@ def main() -> None:
         raise ValueError("Expected original RotorMind keys from step 680")
     out = args.output
     out.mkdir(exist_ok=False)
-    net, selected = fit(args.banks, keys)
+    negatives = None
+    if args.media_requests:
+        from .media_requests import training_data
+
+        negatives = training_data(args.media_requests)
+    net, selected = fit(args.banks, keys, negatives=negatives)
     model_hash = fingerprint(net)
     torch.save(
         dict(model=net.state_dict(), keys=keys, digest=model_hash, selected=selected),
@@ -256,6 +279,8 @@ def main() -> None:
         encoder=ENCODER_PARENT,
         keys=INTENT_TENSOR_SHA256,
         projection=model_hash,
+        extra_requests=len(negatives[0]) if negatives is not None else 0,
+        extra_digest=digest(args.media_requests) if negatives is not None else None,
         updates=sum(r["changed"] for r in events),
         decisions_changed=sum(r["fixed"] != r["adaptive"] for r in events),
         full_commands_verified=False,
