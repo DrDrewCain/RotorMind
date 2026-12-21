@@ -222,6 +222,16 @@ def fit(
     )
 
 
+def sweep_indices(size: int, steps: int, width: int, gen: torch.Generator) -> Tensor:
+    """Shuffle each complete pass before drawing the next one."""
+    if min(size, steps, width) < 1:
+        raise ValueError("Empty training schedule")
+    draws = steps * width
+    cycles = (draws + size - 1) // size
+    indices = torch.cat([torch.randperm(size, generator=gen) for _ in range(cycles)])
+    return indices[:draws].view(steps, width)
+
+
 def fit_readout(
     groups: list[Batch],
     development: list[Batch],
@@ -231,9 +241,16 @@ def fit_readout(
     epochs: int,
     batches: int,
     per_group: int,
+    sweep: bool = False,
+    terminal: bool = False,
 ) -> tuple[SequenceReadout, int]:
     torch.manual_seed(SEED)
     gen = torch.Generator().manual_seed(SEED)
+    plans = (
+        [sweep_indices(len(g.target), epochs * batches, per_group, gen) for g in groups]
+        if sweep
+        else []
+    )
     model = factory()
     opt = torch.optim.AdamW(model.parameters(), lr=0.002)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs * batches)
@@ -247,9 +264,14 @@ def fit_readout(
     )
     for epoch in range(1, epochs + 1):
         model.train()
-        for _ in range(batches):
+        for step in range(batches):
             samples = [
-                g.take(torch.randint(len(g.target), (per_group,), generator=gen)) for g in groups
+                g.take(
+                    plans[i][(epoch - 1) * batches + step]
+                    if sweep
+                    else torch.randint(len(g.target), (per_group,), generator=gen)
+                )
+                for i, g in enumerate(groups)
             ]
             merged = Batch(*(torch.cat(parts) for parts in zip(*samples, strict=True)))
             opt.zero_grad(set_to_none=True)
@@ -273,7 +295,8 @@ def fit_readout(
             changes=changed,
             by_source=[m["accuracy"] for m in metrics],
         )
-        if score > best:
+        retain = epoch == epochs if terminal else score > best
+        if retain:
             best, selected, state = score, epoch, deepcopy(model.state_dict())
     if not selected:
         raise ValueError("No valid checkpoint")

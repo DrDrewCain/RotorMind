@@ -84,8 +84,8 @@ def prepare(windows: list[Window], net: AxisForecast) -> Batch:
 class TiltReadout(SequenceReadout):
     """Share the velocity experts, optimization, outcome loss and adaptation across both arms."""
 
-    def __init__(self, tilt: bool) -> None:
-        super().__init__(False, width=len(LAGS) * 10 + 2)
+    def __init__(self, tilt: bool, *, extra_width: int = 0) -> None:
+        super().__init__(False, width=len(LAGS) * 10 + 2 + extra_width)
         self.tilt = tilt
 
     def inputs(self, history: Tensor, valid: Tensor) -> Tensor:
