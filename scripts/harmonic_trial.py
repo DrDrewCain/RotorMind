@@ -37,7 +37,7 @@ SPEC = REFERENCE.with_name("flight-harmonic.json")
 SEED = 7150
 
 
-def transfer(root: Path, out: Path, known: list[Bank]) -> Bank:
+def field_cohorts(root: Path, out: Path, known: list[Bank]) -> list[Bank]:
     ext = root / "external"
     config = json.loads(SPEC.read_bytes())
     loc = ext / "harmonic36"
@@ -67,7 +67,11 @@ def transfer(root: Path, out: Path, known: list[Bank]) -> Bank:
         if name == "compass32" and digest(out / (name + ".json")) != prior["unseen"]:
             raise ValueError("Changed preceding transfer")
         past.append(sample)
-    return sample._replace(command=torch.empty(0))
+    return past
+
+
+def transfer(root: Path, out: Path, known: list[Bank]) -> Bank:
+    return field_cohorts(root, out, known)[-1]._replace(command=torch.empty(0))
 
 
 def features(bank: Bank, encoder: Dynamics, hop: int) -> tuple[Tensor, Tensor, Tensor]:
