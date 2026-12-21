@@ -16,6 +16,7 @@ from src.speech.command_encoder import AudioInput, TEMPERATURE, THRESHOLD, proto
 from .match_detail import classifier
 from .world_core import CoreTrainer
 from .seam_transfer import balanced_logits
+from .panorama_plane import refine_scores
 from .command_transfer import CommandEncoder, fuse, variants
 from .world_audio import AcousticEncoder, combine_audio
 from .world_batches import Batch, Inputs
@@ -189,8 +190,12 @@ class WorldAdapter(nn.Module):
             if self.multiscale:
                 logits = logits - 50 * views[..., 35]
             if self.seam is not None:
-                extra = self.seam(views[..., 36:]).squeeze(-1)
+                if views.size(-1) not in (116, 117):
+                    raise ValueError("Incomplete panorama features")
+                extra = self.seam(views[..., 36:116]).squeeze(-1)
                 logits = balanced_logits(logits + extra)
+                if views.size(-1) == 117:
+                    logits = refine_scores(logits, views[..., 116])
             out["panorama"] = logits.reshape(-1, 64)
         if "bids" in b:
             out["assignment"] = (-8 * (b["bids"] @ self.assignment)).masked_fill(~b["feasible"], -1e6)
