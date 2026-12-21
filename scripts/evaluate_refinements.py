@@ -80,14 +80,17 @@ def prompts() -> list[str]:
     return phrases
 
 
-def evaluate(root: Path, frames: Path, initial: Path, audio: Path) -> dict:
+def evaluate(
+    root: Path, frames: Path, initial: Path, audio: Path, *, command: Path | None = None, seam: Path | None = None
+) -> dict:
     torch.set_num_threads(2)
     torch.manual_seed(834)
     source = Inputs(root, frames)
-    before, meta = initialize(source, initial, None)
+    transfer = command is not None or seam is not None
+    before, meta = initialize(source, initial, None, audio if transfer else None)
     if meta.get("coreStep"):
         raise ValueError("Use a Q8 adapter checkpoint without FP32 updates")
-    after, _ = initialize(source, initial, None, audio)
+    after, _ = initialize(source, initial, None, audio, command, seam)
 
     @torch.no_grad()
     def compare(probes: list[Batch]) -> list[dict]:
@@ -117,7 +120,8 @@ def evaluate(root: Path, frames: Path, initial: Path, audio: Path) -> dict:
         fresh.append(b)
     views = [dict(panorama=source.panorama(city, gen, 1.12, 6.0)) for city in source.test_cities]
     return dict(
-        order=["previous", "refined"],
+        order=["refined", "transfer"] if transfer else ["previous", "refined"],
+        control=before.digest,
         manifest=manifest,
         initial=meta["digest"],
         candidate=after.digest,
@@ -133,7 +137,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "frames", "initial", "audio", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--command", type=Path)
+    parser.add_argument("--seam", type=Path)
     args = parser.parse_args()
-    result = evaluate(args.root, args.frames, args.initial, args.audio)
+    result = evaluate(args.root, args.frames, args.initial, args.audio, command=args.command, seam=args.seam)
     with args.output.open("x") as out:
         json.dump(result, out, indent=2, allow_nan=False)

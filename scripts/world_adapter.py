@@ -15,6 +15,8 @@ from torch.nn import functional as F
 from src.speech.command_encoder import AudioInput, TEMPERATURE, THRESHOLD, prototypes
 from .match_detail import classifier
 from .world_core import CoreTrainer
+from .seam_transfer import balanced_logits
+from .command_transfer import CommandEncoder, fuse, variants
 from .world_audio import AcousticEncoder, combine_audio
 from .world_batches import Batch, Inputs
 
@@ -105,6 +107,7 @@ class Semantic(nn.Module):
         super().__init__()
         self.words: nn.Linear | None = None
         self.acoustic: AcousticEncoder | None = None
+        self.command: CommandEncoder | None = None
         self.sound = AudioInput()
         self.sound.load_state_dict(
             torch.load(inputs.root / "audio1/input.pt", map_location="cpu", weights_only=True)
@@ -135,10 +138,20 @@ class Semantic(nn.Module):
         if "marker" in b:
             result["marker"] = self.visual(2 * b["marker"] - 1)
         if "speech" in b:
-            query, _ = self.sound(b["speech"])
-            if self.acoustic is not None:
-                detail, _ = self.acoustic(b["speech"])
-                query = combine_audio(query, detail, keys)
+            if self.command is not None and self.acoustic is not None:
+                signals = variants(b["speech"]).flatten(0, 1)
+
+                def average(z: Tensor) -> Tensor:
+                    return z.reshape(-1, len(b["speech"]), z.shape[-1]).mean(0)
+
+                primary = average(self.sound(signals)[0])
+                detail = average(self.acoustic(signals)[0])
+                query = fuse(primary, detail, average(self.command(signals)), keys)
+            else:
+                query, _ = self.sound(b["speech"])
+                if self.acoustic is not None:
+                    detail, _ = self.acoustic(b["speech"])
+                    query = combine_audio(query, detail, keys)
             result["speech"] = TEMPERATURE * query @ keys.T
             if "memory" in b:
                 # Store the visual embeddings by observation slot, with no parcel IDs.
@@ -157,6 +170,7 @@ class WorldAdapter(nn.Module):
         super().__init__()
         self.camera = Camera(Path(__file__).resolve().parents[1] / "checkpoints/camera-11/camera.npz")
         self.semantic = Semantic(inputs)
+        self.seam: nn.Sequential | None = None
         self.panorama = classifier(35)
         self.panorama.load_state_dict(
             torch.load(inputs.root / "detail/detail.pt", map_location="cpu", weights_only=True)
@@ -174,6 +188,9 @@ class WorldAdapter(nn.Module):
             logits = self.panorama(views[..., :35]).squeeze(-1)
             if self.multiscale:
                 logits = logits - 50 * views[..., 35]
+            if self.seam is not None:
+                extra = self.seam(views[..., 36:]).squeeze(-1)
+                logits = balanced_logits(logits + extra)
             out["panorama"] = logits.reshape(-1, 64)
         if "bids" in b:
             out["assignment"] = (-8 * (b["bids"] @ self.assignment)).masked_fill(~b["feasible"], -1e6)
@@ -268,9 +285,10 @@ class Online:
                 dict(params=model.camera.parameters(), lr=0.00003),
                 dict(params=model.panorama.parameters(), lr=0.0005),
                 dict(params=sem.visual.parameters(), lr=0.025),
-                dict(params=sem.sound.parameters(), lr=0.00012),
+                dict(params=sem.sound.parameters(), lr=0.00012 if sem.command is None else 1e-6),
                 dict(params=sem.language.parameters(), lr=0.005),
-                dict(params=[sem.keys, sem.charge, sem.log_temperature], lr=0.0004),
+                dict(params=[sem.keys], lr=0.0004 if sem.command is None else 5e-6),
+                dict(params=[sem.charge, sem.log_temperature], lr=0.0004),
                 dict(params=[model.assignment], lr=0.0001),
                 dict(params=[model.calibration], lr=0.000003),
             ],
@@ -279,7 +297,13 @@ class Online:
         if sem.words is not None:
             self.optim.add_param_group(dict(params=sem.words.parameters(), lr=0.0001))
         if sem.acoustic is not None:
-            self.optim.add_param_group(dict(params=sem.acoustic.parameters(), lr=0.00001))
+            self.optim.add_param_group(
+                dict(params=sem.acoustic.parameters(), lr=0.00001 if sem.command is None else 1e-6)
+            )
+        if sem.command is not None:
+            self.optim.add_param_group(dict(params=sem.command.parameters(), lr=1e-6))
+        if (seam := getattr(model, "seam", None)) is not None:
+            self.optim.add_param_group(dict(params=seam.parameters(), lr=1e-5))
         self.digest = fingerprint(model)
 
     @torch.no_grad()

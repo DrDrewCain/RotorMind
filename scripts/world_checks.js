@@ -215,7 +215,9 @@ function tally(records) {
   }
   t.plainRate = t.inView ? t.plainHits / t.inView : null;
   t.livingRate = t.inView ? t.livingHits / t.inView : null;
-  t.pass = t.livingHits >= t.plainHits && t.livingFalse === 0 && t.stray === 0;
+  // In fleet mode the ground dock is hidden. Zero positive samples cannot certify vision.
+  t.pass = t.inView > 0 && t.notInView > 0 && t.livingHits > 0 && t.livingHits >= t.plainHits &&
+    t.livingFalse === 0 && t.stray === 0 && t.margin > 0;
   return t;
 }
 
@@ -277,8 +279,9 @@ async function gate(lab, report) {
   const byRange = Object.fromEntries(RANGES.map(r => [r, tally(records.filter(x => x.range === r))]));
   const byMode = Object.fromEntries(MODES.map(m => [m, tally(records.filter(x => x.mode === m))]));
   const coverage = {looks: lookRows.length, extremes: new Set(lookRows.filter(l => l.look.name !== "random").map(l => l.look.name + "|" + l.look.range)).size, sites: [...new Set(lookRows.map(l => l.site))], zoneKinds: [...new Set(lookRows.map(l => l.zone))], modes: MODES, ranges: RANGES, qualities: QUALITIES};
-  const pass = totals.pass && RANGES.every(r => byRange[r].pass) && determinism.mismatches === 0 && coverage.looks >= 200;
-  const result = {schema: "minimac.living-world.gate.v1", version: lab.LW.VERSION, engine, models: lab.models, maxDistance, detectionDistance: distance, rule: "living in-view detections >= plain on identical poses (overall and per range), zero living false dock detections, zero stray badge pixels outside the marker", totals, byRange, byMode, determinism, programs, coverage, pass, seconds: Math.round((performance.now() - started) / 1000), looks: lookRows};
+  const pass = totals.pass && RANGES.every(r => byRange[r].pass) && determinism.checked > 0 &&
+    determinism.mismatches === 0 && distance.d90 >= maxDistance && coverage.looks >= 200;
+  const result = {schema: "minimac.living-world.gate.v1", version: lab.LW.VERSION, engine, models: lab.models, maxDistance, detectionDistance: distance, rule: "requires positives, negatives and a hit, living in-view detections >= plain on identical poses (overall and per range), zero living false dock detections, zero stray badge pixels outside the marker", totals, byRange, byMode, determinism, programs, coverage, pass, seconds: Math.round((performance.now() - started) / 1000), looks: lookRows};
   await lab.post("/report/vision_gate", result);
   return {...result, summary: "Gate " + (pass ? "passed" : "FAILED") + " · " + coverage.looks + " looks · plain " + totals.plainHits + "/" + totals.inView + " · living " + totals.livingHits + "/" + totals.inView + " · false " + totals.livingFalse + " · stray " + totals.stray + " · margin " + totals.margin};
 }

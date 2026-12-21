@@ -17,6 +17,8 @@ from typing import Iterable, TypedDict
 
 import torch
 
+from .seam_transfer import matcher, load_seam
+from .command_transfer import CommandEncoder, load_command
 from .live_sensors import LocalHandler
 from .recorded_eval import TEST
 from .world_adapter import (
@@ -189,8 +191,28 @@ def capacity(core: dict, model: torch.nn.Module) -> dict:
     )
 
 
+def restore_sensors(model: WorldAdapter, state: dict[str, torch.Tensor]) -> None:
+    # Existing digests include module registration order. Older saves use both
+    # words-first and acoustic-first ordering, even for identical tensors.
+    names = dict.fromkeys(k.split(".")[1] for k in state if k.startswith("semantic."))
+    for name in names:
+        if name == "acoustic":
+            model.semantic.acoustic = AcousticEncoder()
+        elif name == "words":
+            model.semantic.words = torch.nn.Linear(WIDTH, 3, bias=False)
+        elif name == "command":
+            model.semantic.command = CommandEncoder()
+    if any(k.startswith("seam.") for k in state):
+        model.seam = matcher()
+
+
 def initialize(
-    inputs: Inputs, initial: Path | None, spatial: Path | None, refine: Path | None = None
+    inputs: Inputs,
+    initial: Path | None,
+    spatial: Path | None,
+    refine: Path | None = None,
+    command: Path | None = None,
+    seam: Path | None = None,
 ) -> tuple[Online, dict]:
     model = WorldAdapter(inputs)
     context = load_spatial(model.camera, spatial) if spatial else None
@@ -229,8 +251,7 @@ def initialize(
             if refine is not None:
                 raise ValueError("Refinements already attached to this checkpoint")
             inputs.refine = True
-            model.semantic.words = torch.nn.Linear(WIDTH, 3, bias=False)
-            model.semantic.acoustic = AcousticEncoder()
+        restore_sensors(model, state)
         model.load_state_dict(state)
         online.digest = fingerprint(model)
         online.camera_anchor = (
@@ -240,6 +261,15 @@ def initialize(
         model.semantic.acoustic = load_patch(refine, inputs.text["manifest"])
         model.semantic.words = fit_intent()
         inputs.refine = True
+    if command is not None:
+        if model.semantic.command is not None or not inputs.refine:
+            raise ValueError("A command patch requires an acoustic refinement and may only be applied once")
+        model.semantic.command = load_command(command, inputs.text["manifest"])
+    if seam is not None:
+        if model.seam is not None or not inputs.refine:
+            raise ValueError("A seam patch requires multiscale refinement and may only be applied once")
+        model.seam = load_seam(seam, inputs.train_cities, inputs.test_cities)
+    inputs.seam = model.seam is not None
     if inputs.refine:
         model.multiscale = True
         online.reset_optimizer()
@@ -321,7 +351,7 @@ def run(args: argparse.Namespace, monitor: Monitor, stop: threading.Event) -> No
     torch.manual_seed(834)
     torch.set_num_threads(2)
     inputs = Inputs(args.root, args.frames)
-    online, monitor.source = initialize(inputs, args.initial, args.spatial, args.refine)
+    online, monitor.source = initialize(inputs, args.initial, args.spatial, args.refine, args.command, args.seam)
     monitor.capacity = capacity(inputs.core, online.model)
     prior_steps = monitor.source.get("coreStep", 0)
     if prior_steps and not args.core:
@@ -453,6 +483,8 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=7482)
     parser.add_argument("--steps", type=int, default=0)
     parser.add_argument("--pause", type=float, default=0.4)
+    parser.add_argument("--command", type=Path, help="Optional command encoder checkpoint")
+    parser.add_argument("--seam", type=Path, help="Optional closed-bank cubemap matcher checkpoint")
     args = parser.parse_args()
     if args.steps < 0 or not math.isfinite(args.pause) or not 0 <= args.pause <= 60:
         parser.error("Expected nonnegative steps and a delay between 0 and 60 seconds")

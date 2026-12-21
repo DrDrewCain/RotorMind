@@ -19,6 +19,7 @@ from src.continual.robot_vision import FRAME_BYTES
 from src.speech.audio import from_pcm
 from src.speech.command_encoder import sample_frames, spectrum
 from .flight_orders import facts
+from .seam_transfer import seam_features
 from .match_detail import read_pair, rim_features
 from .panorama_match import backbone, features, edges
 from .world_intent import vectorize
@@ -103,6 +104,7 @@ def multiscale(rgb: Tensor, face: int) -> Tensor:
 
 class Inputs:
     refine = False
+    seam = False
     lexicon: Tensor | None = None
 
     def __init__(self, root: Path, frames: Path):
@@ -220,7 +222,10 @@ class Inputs:
         detail = torch.stack([rim_features(rgb, k) for k in range(6)])
         if self.refine:
             cost = torch.stack([multiscale(rgb, k) for k in range(6)])
-            return torch.cat([low, detail, cost[..., None]], -1)
+            parts = [low, detail, cost[..., None]]
+            if self.seam:
+                parts.append(torch.stack([seam_features(rgb, k) for k in range(6)]))
+            return torch.cat(parts, -1)
         return torch.cat([low, detail], -1)
 
     def training(self, step: int, seed: int) -> tuple[Batch, dict]:

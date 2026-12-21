@@ -285,3 +285,17 @@ def test_optional_browser_weights(lab: tuple[Lab, int]) -> None:
     assert b'data-vision="' + digest + b'"' in request(port, "GET", "/")[1]
     assert request(port, "GET", "/vision.bin") == (200, state.vision)
     assert request(port, "GET", "/vision.bin?file=private")[0] == 404
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for the vision gate")
+def test_vision_gate_rejects_empty_one_sided_and_blind_samples() -> None:
+    assert NODE is not None
+    probe = """
+const row = (inView, hit) => ({inView, plain: {hit}, living: {hit}, stray: 0, margin: 1});
+const yes = row(true, true), miss = row(true, false), no = row(false, false);
+console.log(JSON.stringify([[], [yes], [no], [miss, no], [yes, no]].map(rows => tally(rows).pass)));
+"""
+    result = subprocess.check_output(
+        [NODE, "--input-type=module"], input=CHECKS.read_bytes() + probe.encode()
+    )
+    assert json.loads(result) == [False, False, False, False, True]

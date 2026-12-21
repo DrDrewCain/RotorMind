@@ -281,6 +281,149 @@ when resuming it. The dashboard separates successful command recognition
 from parcel selection conditional on recognition and shows panorama scores
 for sides, upward views and downward views.
 
+### Transfer across flight recordings
+
+The offline forecaster encodes 21 velocity observations spanning the past
+second into 64 features. It predicts velocity and direction at 100, 250,
+500 and 1,000 ms. The optional maneuver objective uses future motion as a
+training label only. Continuing, braking, turning, climbing, descending
+and holding are observable outcomes. They do not identify pilot intent.
+The model receives no route, setpoint, flight name or future samples.
+
+The same five EuRoC training flights and two development flights were used
+in every run. We selected epochs on development accuracy plus 0.15 times
+macro recall at one second. The four evaluation flights supply the same
+448 one-second targets for every run. Each horizon starts at the same
+issue time, so the shorter horizons have different target timestamps.
+Only one second counts toward the goal. Means below use three seeds
+(183, 37, 91), 35 epochs each, and a fixed number of optimizer steps.
+The 45 climb attempts repeat the same 15 events across three runs.
+
+| Training data | Development at 1 s | 100 ms | 250 ms | 500 ms | 1 s | Macro recall at 1 s | Climbs caught / predicted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| EuRoC | 63.17% | 89.96% | 85.79% | 70.16% | 53.42% | 43.24% | 2 / 11 |
+| Add 36 TII flights | 65.17% | 90.25% | 84.45% | 70.09% | 56.40% | 45.37% | 2 / 7 |
+| Add 87 more NanoBench flights | 64.17% | 89.66% | 84.67% | 70.16% | 54.39% | 44.15% | 3 / 25 |
+| All data with maneuver objective | 64.00% | 90.48% | 85.64% | 70.39% | 54.76% | 43.66% | 2 / 12 |
+
+Adding TII improved two runs and tied one. Pooling NanoBench changed
+the training distribution and reduced average accuracy. A third of each
+full minibatch comes from the extra pool. Across all sources we constructed
+116,482 overlapping training windows at a 50 ms stride. Each epoch samples
+a subset. These windows do not represent independent flights. The test
+flights have been inspected repeatedly during development. Evaluate on
+fresh recordings before making generalization claims. None of these
+forecasters controls the simulator or changes the live recorded score.
+
+Reproduce with local CSVs. Use the 18 autonomous and 18 piloted
+`*_500hz_freq_sync.csv` tables from the
+[TII flight dataset v3.0.0](https://github.com/tii-racing/drone-racing-dataset/releases/tag/v3.0.0)
+in `$tii/autonomous` and `$tii/piloted`. Point `$nano` at
+[NanoBench's dataset directory](https://github.com/syediu/nanobench/tree/934a1ab92c458cad99c9278a5cb63bf68af6e56c/datasets/dataset).
+Of 107 files, 20 have identical bytes to an earlier file. The importer
+records these duplicates, splits at timestamp gaps and calculates causal
+velocity from past positions. It only uses segments long enough for both
+history and forecast. All sources share the simulator's vertical Y axis.
+Resampling holds the latest available value. Published measurements may
+already include offline interpolation.
+
+```sh
+for seed in 183 37 91; do
+  python -m scripts.forecast_transfer "$euroc" "$data/base-$seed" --seed "$seed"
+  python -m scripts.forecast_transfer "$euroc" "$data/tii-$seed" --seed "$seed" --extra "$tii"
+  python -m scripts.forecast_transfer "$euroc" "$data/all-$seed" --seed "$seed" --extra "$tii" --nanobench "$nano"
+  python -m scripts.forecast_transfer "$euroc" "$data/turn-$seed" --seed "$seed" --extra "$tii" --nanobench "$nano" --maneuver
+done
+```
+
+Each new directory contains `forecast.pt` and `metrics.json` with split
+hashes, confusion matrices, per-flight results and change versus steady
+counts. The live learner instead scores each recorded prediction before
+updating, so its cumulative accuracy is a separate measurement.
+
+To replay NanoBench as an independent source, use only checkpoints
+trained without NanoBench. The command checks recording hashes against
+the original run, removes duplicates and scores once per second without
+updates. Use the companion metrics and checkpoint from the same local
+training directory.
+
+```sh
+python -m scripts.forecast_transfer "$data/tii-183" "$data/nano-replay.json" \
+  --replay --nanobench "$nano"
+```
+
+On 3,305 one-second targets across 87 distinct recordings, repeating the
+current direction scored 49.41%. The EuRoC-only model averaged 60.81%
+and the EuRoC plus TII model averaged 61.52%. The latter caught 76 of 372
+climb attempts (124 distinct targets repeated three times). It improved
+one seed, tied one and regressed on one. This is limited evidence of
+transfer, with substantial uncertainty on vertical motion.
+
+### Speech and panorama transfer
+
+The optional command encoder uses phrase supervision during training and
+projects to the existing 896-dimensional command space. At inference the
+temporal, spectrogram and new command encoders each see five versions of
+the same utterance, including small pitch and speed changes. When one
+branch votes unknown, both others must agree to override it. The 0.80
+acceptance threshold still applies. This is an experimental change to
+the simulator's validation path. It does not authenticate a speaker, turn
+on a microphone or authorize hardware commands. The extra passes cost
+compute and have not been benchmarked on an edge board.
+
+The panorama matcher compares visible seams to a closed bank of 64
+candidate faces. Each candidate occurs once. It normalizes scores across
+both queries and candidates, so a prediction depends on the other queries
+in that bank. This assumption does not hold for arbitrary single-image
+retrieval. No row or candidate index enters the learned score. Exact ties
+remain misses. In the six fixed evaluation cities, only 192 of the 384
+clean upward images are distinct within their respective banks.
+
+For the photo experiment, use Pillow and a folder of 128 distinct 2:1
+outdoor urban panoramas from [Poly Haven](https://polyhaven.com/hdris/urban)
+in tonemapped JPEG format. The source images are [CC0](https://polyhaven.com/license).
+The local trial excluded sources missing coordinates and sources near
+development or evaluation cities. The checkpoint records filenames and
+hashes of the projected cubes. Omit `--extra` to reproduce the simulator-only
+comparison. Development uses Miami. Evaluation uses all six original cities.
+
+```sh
+python -m scripts.command_transfer "$root" "$data/speech" --epochs 56
+python -m scripts.seam_transfer "$root" "$data/seams" --epochs 40 --extra "$photos"
+python -m scripts.evaluate_refinements "$root" "$frames" "$initial" "$audio/audio.pt" \
+  "$data/transfer.json" --command "$data/speech/command.pt" --seam "$data/seams/seam.pt"
+python -m scripts.live_world "$root" "$run" --core "$parent" --initial "$initial" \
+  --frames "$frames" --motion "$stream/updates.jsonl" --refine "$audio/audio.pt" \
+  --command "$data/speech/command.pt" --seam "$data/seams/seam.pt" --port 7485
+```
+
+Use a new run directory. Omit the patch flags when reloading a checkpoint
+that contains the encoders. The two optional paths train alongside the
+existing readouts. When transfer flags are present the paired evaluator
+uses the earlier refined model as its control. Scores use the same examples
+and cached Q8 core for both sides.
+
+| Measurement | Refined control | Transfer | Control, other noise | Transfer, other noise |
+| --- | ---: | ---: | ---: | ---: |
+| Spoken command | 302/360 | 319/360 | 294/360 | 308/360 |
+| Voice through parcel selection | 186/216 | 202/216 | 179/216 | 193/216 |
+| Reject unknown speech | 212/220 | 213/220 | 215/220 | 211/220 |
+| Masked panorama | 1,959/2,304 | 2,031/2,304 | 2,025/2,304 | 2,076/2,304 |
+
+The second conditions change noise, speech order and panorama gain on
+the same speakers and cities. The joint task falls below 90% on the second
+pass, and unknown rejection loses four correct answers there. The panorama
+score crosses 90% only under the second conditions. The original conditions
+remain the gate. With the new matcher and no photos, the fixed score was
+also 2,031/2,304. Adding the photos recovered two upward faces and lost
+two side faces. These observations do not establish a photo training gain.
+
+The separate browser dock check uses the ground vehicle. Run the lab
+with `--no-live-weather --no-voice` and open `/?check=gate`. Fleet mode
+hides the dock. A pass requires both visible and absent markers, a real
+hit, positive color margin, a measured detection distance and deterministic
+replay. This rendering check does not contribute to the 18 learning gates.
+
 ### Verification and recovery
 
 `state.json` exposes the last snapshot. `updates.jsonl` logs per-batch
