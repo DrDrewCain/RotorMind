@@ -1,0 +1,7 @@
+{
+  "reference": "7c8dadbf12da9af097efc40dcbf8f4b9dd89553e4114144d41b7842a4cb570be",
+  "traces": "21ba2640af42d73348c77ff194f58f2341cfcd823c4a5cc64535e387f25de385",
+  "question": "If the fixed probability of continuing is held constant, does learning the conditional ranking of alternatives recover more direction changes on development flights?",
+  "training": "Freeze the trained four-frame head and JEPA. Fit one shared 62-48-4 residual per signed axis. Use only signed history features and frozen log probabilities. Remove the present direction from cross entropy, train on changed targets only, double weight for the terminal interval. Sample 128 windows with replacement per original training source per iteration. AdamW at 0.001 with cosine decay over 20 epochs of 40 steps. Seed 7148. Lock the last weights. Previously resolved errors may influence adaptive predictions, never weight updates on evaluation flights.",
+  "development": "Use only 200 EuRoC and 4940 PX4Forecast development forecasts. Compare every prior prediction, including delayed feedback. EuRoC at one-second wall clock and PX4Forecast at accelerated event time. Require all flight-impulse checks, non-regressing changed accuracy and strictly more correctly ranked changed endpoints excluding the present direction for both modes and both sets before any further evaluation. No test access for scoring, no promotion."
+}
