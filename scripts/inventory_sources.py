@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import abstractmethod
 import argparse
 import hashlib
 import json
@@ -57,7 +58,9 @@ UNUSABLE = {
 
 
 class Encoder(Protocol):
-    def encode(self, text: str, add_special_tokens: bool = False) -> list[int]: ...
+    @abstractmethod
+    def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)

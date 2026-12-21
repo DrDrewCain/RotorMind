@@ -18,7 +18,7 @@ export const TABLES=Object.freeze({
  * @typedef {{x:number,y?:number,z:number,yaw?:number}} Pose
  * @typedef {import("./fleet_sense.js").GroundMachine&{kind:string,charge:number,pose:()=>Pose}} Machine
  * @typedef {{id:string,kind:string,outcome:string,distance:number,energy:number,seconds:number,legs:unknown,quoted:unknown,job:unknown}} Trip
- * @typedef {{header:object,scans:number,weatherChanges:()=>[number,unknown][],offerWeather:(reading:unknown)=>void,time:()=>number,onSecond:(listener:(second:number)=>void)=>()=>void,run:(seconds:number)=>void,
+ * @typedef {{header:object,scans:number,offerWeather:(reading:unknown)=>void,onWeather:(listener:(second:number,weather:unknown)=>void)=>()=>void,time:()=>number,onSecond:(listener:(second:number)=>void)=>()=>void,run:(seconds:number)=>void,
  *   ground:{machines:Machine[],life:unknown,kinds:{net:{obstacles:unknown,scale:number},fleet:{clock:number}}[]}|null,
  *   core:{poses:Pose[],energy:{charge:(i:number)=>number},fleet:{onTrip:(listener:(trip:Trip)=>void)=>()=>void}}}} World
  * @typedef {{fields:readonly string[],privileged:readonly string[],keyed:boolean}} Table
@@ -62,19 +62,22 @@ export function watchWorld(world){
   const tracks={};
   /** @type {unknown[][]} */
   const trips=[];
+  /** @type {[number,unknown][]} */
+  const weather=[];
   const senses=world.ground?senseGround(world.ground,{clock:world.time,keep:1}):null;
   const stopSecond=world.onSecond(()=>{
     for(const {id,row} of senses?.tick()??[])(ground[id]??=[]).push(row);
     for(const [id,row] of trackRow(world))(tracks[id]??=[]).push(row);
   });
   const stopTrips=world.core.fleet.onTrip(trip=>trips.push([world.time(),trip.id,trip.kind,trip.outcome,trip.distance,trip.energy,trip.seconds,trip.legs,trip.quoted,trip.job]));
+  const stopWeather=world.onWeather((second,reading)=>weather.push([second,reading]));
   /** @param {number} seconds */
   function finish(seconds){
-    stopSecond();stopTrips();
+    stopSecond();stopTrips();stopWeather();
     const failed=senses?.summary().failed;
     if(failed)throw Error("sensing stopped: "+failed);
     /** @type {WorldRecord} */
-    const record={format:RECORD_FORMAT,version:RECORD_VERSION,header:{world:world.header,seconds,scans:world.scans,tables:TABLES},tables:{ground,tracks,trips,weather:world.weatherChanges()}};
+    const record={format:RECORD_FORMAT,version:RECORD_VERSION,header:{world:world.header,seconds,scans:world.scans,tables:TABLES},tables:{ground,tracks,trips,weather}};
     return record;
   }
   return {finish};

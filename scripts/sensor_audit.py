@@ -70,6 +70,13 @@ def restore(state: dict) -> Stream:
     return stream
 
 
+def load_model(path: Path) -> SensorModel:
+    data = json.loads(path.read_bytes())
+    if "active" in data:
+        return restore(data).active
+    return SensorModel.restore(data)
+
+
 class Monitor:
     """Bound live memory. Each exported segment starts with its own reproducible state."""
 

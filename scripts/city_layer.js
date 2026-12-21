@@ -744,22 +744,23 @@ function areaMatch(cities,city,text){
   return -1;
 }
 
-function mappedRequest(city,area,named){
+function mappedRequest(city,area,named,population){
   return {kind:"city",size:"mapped",seed:textSeed(city.slug+"/"+area),label:city.name,profile:{},
+    population:population?.([city.name,...(city.aliases??[])],city.center[0])??null,
     city:{slug:city.slug,area,name:city.name,areaName:city.areas?.[area]?.name??"",named}};
 }
 
-export function cityRequest(cities,raw,named=null){
+export function cityRequest(cities,raw,named=null,population=null){
   const text=requestText(raw);
   if(!text||!Array.isArray(cities))return null;
   for(const city of cities){
     const area=areaMatch(cities,city,text);
-    if(area>=0)return mappedRequest(city,area,true);
+    if(area>=0)return mappedRequest(city,area,true,population);
   }
   if(named?.kind!=="city"||typeof named.label!=="string")return null;
   const name=bare(named.label.split(",")[0]),band=named.profile?.latitude;
   const city=cities.find(c=>cityNames(c).includes(name)&&(!Number.isFinite(band)||Math.abs(c.center[0]-band)<=3));
-  return city?mappedRequest(city,0,false):null;
+  return city?mappedRequest(city,0,false,population):null;
 }
 
 const NO_WINDOWS=new Set(["roof","column","garage","garages","parking","greenhouse","hut","shed","carport","storage_tank","silo","tank","ruins","bridge","service","kiosk"]);
@@ -793,7 +794,8 @@ export function facadeStyle(b,scale){
   const seed=textSeed(b.id+":style");
   const kind=KIND_STYLE[b.k],metres=b.h/scale;
   if(typeof kind==="string")return kind;
-  const choices=kind&&metres<=KIND_STYLE_LIMIT?kind:HEIGHT_STYLE.find(([floor])=>metres>floor)[1];
+  // Zero-height map parts still need a style index for the roof mesh.
+  const choices=kind&&metres<=KIND_STYLE_LIMIT?kind:HEIGHT_STYLE.find(([floor])=>floor===0||metres>floor)[1];
   return choices[seed%choices.length];
 }
 

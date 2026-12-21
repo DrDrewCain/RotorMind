@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {duration, placeName, vehicleLabel, filtersFor, ranking, totalsLine, deliveryFeed, onTheWay, vehicleRecord, modelSummary} from "../../scripts/observatory.js";
+import {duration, placeName, vehicleLabel, filtersFor, ranking, totalsLine, deliveryFeed, decisionFeed, onTheWay, vehicleRecord, modelSummary, countNote, createObservatory} from "../../scripts/observatory.js";
+import {readFileSync} from "node:fs";
+import {withFakeDom} from "./fake_dom.mjs";
 import {createLedger} from "../../scripts/ledger.js";
 
 const place = (name, x = 0, z = 0) => ({name, x, z});
@@ -117,6 +119,23 @@ test("places reached on a visit read plainly in the feed and the totals without 
   assert.ok(record.orders.some(line => /333 South Wabash Avenue · reached in 45 s/.test(line)), record.orders.join(" | "));
 });
 
+test("the latest decisions are one list whose lines say what each decision's own record says, and each line opens its own decision", () => {
+  const entry = (id, order, machine, outcome = null) => ({decision: {id, order, machine}, outcome});
+  const entries = [entry("v:H1#3", "H1", "R1"), entry("v:H1#2", "H1", "R2", {why: "given back"}), entry("v:H1#1", "H1", "R1", {why: "given back"}),
+    entry("v:S4#1", "S4", "D2"), entry("v:S3#1", "S3", "D1"), entry("v:S2#1", "S2", "D1"), entry("v:S1#1", "S1", "D1")];
+  const lineOf = ({decision, outcome}, waiting) => decision.machine + " · " + decision.order + " · " + (outcome ? outcome.why : waiting ? "on the way" : "no outcome recorded");
+  const waiting = id => id === "v:H1#3" || id === "v:S4#1";
+  assert.deepEqual(decisionFeed(entries, lineOf, waiting).map(item => [item.id, item.text]), [
+    ["v:H1#3", "R1 · H1 · on the way"], ["v:H1#2", "R2 · H1 · given back"], ["v:H1#1", "R1 · H1 · given back"],
+    ["v:S4#1", "D2 · S4 · on the way"], ["v:S3#1", "D1 · S3 · no outcome recorded"], ["v:S2#1", "D1 · S2 · no outcome recorded"]]);
+  assert.deepEqual(decisionFeed(entries, lineOf, waiting, 1), [{id: "v:H1#3", order: "H1", machine: "R1", text: "R1 · H1 · on the way"}]);
+});
+
+test("a vehicle's record names the order behind each of its lines, so a line can open its decision", () => {
+  const orders = [order(3, "D1", "carrying"), order(2, "D2", "delivered", {seconds: 30}), order(1, "D1", "delivered", {seconds: 72})];
+  assert.deepEqual(vehicleRecord("D1", standings, orders).orderIds, [3, 1]);
+});
+
 test("with nothing delivered the orders on their way are listed instead", () => {
   const orders = [order(3, "D1", "carrying", {to: place("Union Station")}), order(2, null, "waiting", {to: place("Art Institute of Chicago")}), order(1, "D2", "assigned"), order(0, "D3", "failed")];
   assert.deepEqual(onTheWay(orders, standings), [
@@ -176,4 +195,66 @@ test("a cancelled click counts as neither delivered nor failed for any machine o
   assert.deepEqual(onTheWay(orders, rows), []);
   assert.equal(vehicleRecord("D2", rows, orders).headline, "No deliveries yet");
   assert.deepEqual(vehicleRecord("D2", rows, orders).orders, ["to Millennium Park · cancelled, Replaced by a later click"]);
+});
+
+test("when the ledger started again the Observatory says in plain words that the count and MiniMac's lessons began again, and why, and says nothing otherwise",()=>{
+  assert.equal(countNote({restarted:true}),"The count and MiniMac's lessons began again because drones now fly at real speeds.");
+  assert.equal(countNote({restarted:false}),null);
+  assert.equal(countNote(null),null);
+});
+
+test("a decision opened from the board is shown with the model's state now, and shown again when that state changes", () => withFakeDom(({root}) => {
+  const entry = {decision: {id: "v:S1#1", order: "S1", machine: "D1"}, outcome: null};
+  const answer = {heard: false, reading: "waiting", expected: undefined};
+  const decisions = {subscribe: () => () => {}, latest: () => [entry], waiting: () => true, entry: id => id === entry.decision.id ? entry : null, answer: () => answer, find: () => null};
+  const shown = [];
+  const decisionSheet = () => ({show: (decision, outcome, moment) => shown.push(["show", moment]), update: (decision, outcome, moment) => shown.push(["update", moment]), hide() {}});
+  let running = true;
+  const observatory = createObservatory(root, {ledger: () => null, follow() {}, decisions, decisionSheet, lineOf: ({decision}) => decision.order, running: () => running});
+  const opener = root.querySelectorAll("button.obs-open").find(button => button.dataset.decision === entry.decision.id);
+  assert.ok(opener, "the board lists the decision");
+  opener.onclick();
+  assert.deepEqual(shown, [["show", {answer, running: true}]]);
+  observatory.render();
+  assert.equal(shown.length, 1, "nothing changed, nothing is shown again");
+  running = false;
+  observatory.render();
+  assert.deepEqual(shown.at(-1), ["update", {answer, running: false}]);
+}));
+
+test("the page tells the board's sheet and the Flight Record whether the model is running, by the one rule", () => {
+  const page = readFileSync(new URL("../../scripts/world_lab.html", import.meta.url), "utf8");
+  assert.match(page, /modelRunning=\(\)=>isRunning\(modelStatus\(\)\);/);
+  assert.match(page, /createDecisionRecord\(\$\("decisionRecord"\),\{running:\(\)=>modelRunning\(\),/);
+  assert.match(page, /createObservatory\(\$\("observatory"\), \{[^\n]*running: \(\) => modelRunning\(\),/);
+});
+
+test("a drone with no order that was sent to charge says so on the board and in its record, and an order comes first", () => {
+  const states = {D1: "to charger", D2: "queued", D3: "charging", A1: "charging"};
+  const orders = [order(1, "A1", "carrying", {to: place("Union Station")})];
+  const rows = standings.map(row => ({...row, energyState: states[row.id] ?? null}));
+  const byId = Object.fromEntries(ranking(rows, orders, "all").map(r => [r.id, r.doing]));
+  assert.deepEqual(byId, {D1: "Going to charge", D2: "Going to charge", D3: "Charging", A1: "Carrying to Union Station", R1: "Waiting for an order"});
+  assert.equal(vehicleRecord("D3", rows, []).doing, "Charging");
+  assert.equal(vehicleRecord("D1", rows.map(row => ({...row, energyState: "charged"})), []).doing, "Waiting for an order");
+});
+
+test("the board reads each drone's charge state from the page when it draws", () => withFakeDom(({root}) => {
+  const rows = [standing("D1", "drone", 0, null), standing("D2", "drone", 0, null)];
+  const ledger = {standings: () => rows, orders: () => [], totals: () => ({delivered: 0, failed: 0, open: 0, byKind: {}}), subscribe: () => () => {}, restarted: null};
+  const states = {D1: "to charger"};
+  const observatory = createObservatory(root, {ledger: () => ledger, follow() {}, energyState: id => states[id] ?? null});
+  observatory.render();
+  assert.match(root.textContent, /Going to charge/);
+  states.D1 = "charging";
+  observatory.render();
+  assert.match(root.textContent, /Charging/);
+  assert.doesNotMatch(root.textContent, /Going to charge/);
+}));
+
+test("the page gives the board each drone's charge state and redraws it when a state changes", () => {
+  const page = readFileSync(new URL("../../scripts/world_lab.html", import.meta.url), "utf8");
+  assert.ok(page.includes("energyState: id => { const i = Number(/^D(\\d+)$/.exec(String(id))?.[1] ?? 0) - 1; return drone && i >= 0 ? drone.energy.drones[i] ?? null : null; }"));
+  const showCharge = page.slice(page.indexOf("function showCharge(){"), page.indexOf("let energyShownAt"));
+  assert.ok(showCharge.includes("if(stateChanged)lab.observatory.refresh();"));
 });

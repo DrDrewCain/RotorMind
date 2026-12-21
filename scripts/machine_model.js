@@ -1,15 +1,17 @@
 // @ts-check
+import {capacityForExperts,manifestHash,originalManifest} from "./minimac_web.js";
 import {teaches} from "./policy.js";
-import {noPackage} from "./look_loop.js";
-export const modelName="MiniMac-13";
-export const modelSize="1.01B MoE";
+import {duration} from "./observatory.js";
+export const modelName="RotorMind v1";
+export const modelSize=manifestHash===originalManifest?"1.01B core":"Sparse MoE";
 
-/** @typedef {{state:"loading"|"ready"|"failed"|"off",bytes:number,reason:string,readyMs:number|null,experts:number,expertTotal:number}} ModelStatus */
+/** @typedef {{state:"loading"|"ready"|"restarting"|"failed"|"off",bytes:number,edge?:boolean,reason:string,readyMs:number|null,experts:number,expertTotal:number,restarts:number,retryMs:number|null}} ModelStatus */
 /** @typedef {{state:string,lines:string[]}} Card */
 /** @typedef {{vehicle:string,order:string,took:number,spent:number}} Trip */
 /** @typedef {{took:number,quoted:number}} Comparison */
 /** @typedef {(id:string,trip:Trip)=>boolean} Learner */
 /** @typedef {{id:string,status:()=>Card}} MachineModel */
+/** @typedef {{lines:(id:string)=>string[]}} Told */
 /** @typedef {import("./look_loop.js").LookStatus} LookStatus */
 
 const automatedRuns=[["check","check run"],["snap","snapshot run"],["patrol","patrol run"]];
@@ -26,39 +28,58 @@ export function modelWanted(params,automated){
 
 /** @param {ModelStatus["state"]} state @param {string} [reason] @returns {ModelStatus} */
 export function statusOf(state,reason=""){
-  return {state,bytes:0,reason,readyMs:null,experts:0,expertTotal:0};
+  return {state,bytes:0,reason,readyMs:null,experts:0,expertTotal:0,restarts:0,retryMs:null};
 }
 
 /** @param {string} reason */
 export const offStatus=reason=>statusOf("off",reason);
 
+/** @param {{state:string}} status */
+export const isRunning=status=>status.state==="loading"||status.state==="ready"||status.state==="restarting";
+
 /** @param {number} bytes */
 const megabytes=bytes=>Math.round(bytes/1e6).toLocaleString("en-US")+" MB read";
+
+/** @param {string} reason */
+function plainly(reason){
+  const file=/shard (?:size )?mismatch (\S+)/.exec(reason)?.[1];
+  if(/shard size mismatch/.test(reason)&&file)return "the file "+file+" is not the size the package lists";
+  if(file)return "the file "+file+" does not match the package's list of files";
+  if(/manifest mismatch/.test(reason))return "the package's list of files is not the one this page was built for";
+  return reason;
+}
 
 /** @param {ModelStatus} status */
 function loadLine(status){
   if(status.state==="off")return "Off on this page · "+status.reason;
-  if(status.state==="failed")return "Could not load · "+status.reason;
+  if(status.state==="failed")return "Could not load · "+plainly(status.reason)+" · the simulator goes on without it";
+  if(status.state==="restarting")return "Starting again "+(status.retryMs?"in "+duration(status.retryMs/1000):"now")+" · "+status.reason;
   if(status.state==="loading")return "Loading · "+megabytes(status.bytes);
+  if(status.edge)return "Ready · Edge · "+status.experts+" experts at peak per layer · "+Math.round(status.bytes/1e6)+" MB peak weights";
   return "Ready · "+status.experts+" of "+status.expertTotal+" experts · "+megabytes(status.bytes);
 }
 
-/** @param {LookStatus|null} looks */
-function lookLine(looks){
-  if(!looks)return "Not yet trained on this world";
-  if(looks.state==="stopped")return "Stopped predicting · "+looks.reason;
-  if(looks.state==="off")return looks.reason===noPackage?"No trained package yet, so it predicts nothing":"Predicting nothing · "+looks.reason;
+/** @param {LookStatus|null} looks @returns {string[]} */
+function lookLines(looks){
+  if(!looks||looks.state==="off")return [];
+  if(looks.state==="stopped")return ["Stopped predicting · "+looks.reason];
+  if(looks.state==="refused")return ["Predicting nothing · "+looks.reason];
   const counted=looks.onTime+" on time · "+looks.late+" late · "+looks.wrong+" wrong";
-  return looks.restarts>0?"Predicting again after a stall · "+counted:"Predicting each fleet second · "+counted;
+  return [(looks.restarts>0?"Predicting again after a stall · ":"Predicting each fleet second · ")+counted];
 }
 
-/** @param {ModelStatus} status @param {Comparison|null} [last] @param {LookStatus|null} [looks] @returns {Card} */
-export function modelCard(status,last=null,looks=null){
-  return {state:modelName+" · "+modelSize,lines:[
+/** @param {ModelStatus} status @param {Comparison|null} [last] @param {string[]|null} [told] @param {LookStatus|null} [looks] @returns {Card} */
+export function modelCard(status,last=null,told=null,looks=null){
+  const total=status.expertTotal;
+  const params=total>=16?capacityForExperts(total).total:null;
+  const size=params===null?modelSize:(params/1e9).toFixed(2)+"B core";
+  return {state:modelName+" · "+size,lines:[
     loadLine(status),
-    lookLine(looks),
-    "The route planner decides its orders",
-    ...(last?["Last delivery "+Math.round(last.took)+" s · the route planner quoted "+Math.round(last.quoted)+" s"]:[])
+    ...lookLines(looks),
+    ...(told??[
+      "The route planner decides its orders",
+      ...(last?["Last delivery "+Math.round(last.took)+" s · the route planner quoted "+Math.round(last.quoted)+" s"]:[])
+    ])
   ]};
 }
 
@@ -81,8 +102,8 @@ function comparison(report){
   return {took:seconds,quoted:quoted.seconds};
 }
 
-/** @param {()=>ModelStatus} status @param {{learner?:Learner|null,looks?:(id:string)=>LookStatus|null}} [options] */
-export function createMachines(status,{learner=null,looks=()=>null}={}){
+/** @param {()=>ModelStatus} status @param {{learner?:Learner|null,told?:()=>Told|null,looks?:(id:string)=>LookStatus|null}} [options] */
+export function createMachines(status,{learner=null,told=()=>null,looks=()=>null}={}){
   /** @type {Map<string,MachineModel>} */
   const machines=new Map();
   /** @type {Map<string,Comparison>} */
@@ -91,7 +112,7 @@ export function createMachines(status,{learner=null,looks=()=>null}={}){
   function of(id){
     const known=machines.get(id);
     if(known)return known;
-    const machine={id,status:()=>modelCard(status(),last.get(id)??null,looks(id))};
+    const machine={id,status:()=>modelCard(status(),last.get(id)??null,told()?.lines(id)??null,looks(id))};
     machines.set(id,machine);
     return machine;
   }

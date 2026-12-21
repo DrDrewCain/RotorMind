@@ -2,25 +2,24 @@
 import {forWorker,workerFields} from "./fleet_sense.js";
 
 export const LOOK_STALL=10;
-export const noPackage="no trained package";
 
 /** @typedef {import("./fleet_sense.js").Sensed} Sensed */
 /** @typedef {{features:string[],outcomes:string[]}} WorldShape */
-/** @typedef {{state:"off"|"running"|"stopped",reason:string,machines:string[],sent:number,onTime:number,late:number,wrong:number,skipped:number,planner:number,restarts:number}} LookStatus */
+/** @typedef {{state:"off"|"refused"|"running"|"stopped",reason:string,machines:string[],sent:number,onTime:number,late:number,wrong:number,skipped:number,planner:number,restarts:number}} LookStatus */
 /** @typedef {{second:number,machines:string[],outcomes:number[][]}} Taken */
 /** @typedef {{key:number,second:number,machines:string[],late:boolean,answer:number[][]|null}} Look */
 
 /** @param {string} reason @param {string[]} [machines] @returns {LookStatus} */
-export const looksOff=(reason,machines=[])=>({state:"off",reason,machines,sent:0,onTime:0,late:0,wrong:0,skipped:0,planner:0,restarts:0});
+const looksOff=(reason,machines=[])=>({state:"off",reason,machines,sent:0,onTime:0,late:0,wrong:0,skipped:0,planner:0,restarts:0});
 
 /** @param {unknown} value @returns {value is string[]} */
 const names=value=>Array.isArray(value)&&value.length>0&&value.every(name=>typeof name==="string"&&name.length>0);
 
-/** @param {unknown} world @returns {{world:WorldShape}|{reason:string}} */
-export function lookShape(world){
-  if(world===null||world===undefined)return {reason:noPackage};
-  if(typeof world!=="object"||!("features" in world)||!("outcomes" in world)||!names(world.features)||!names(world.outcomes))return {reason:"the trained package was refused"};
-  if(world.features.length!==workerFields.length||world.features.some((name,k)=>name!==workerFields[k]))return {reason:"the trained package reads other fields than the page senses"};
+/** @param {unknown} world @returns {{world:WorldShape}|{state:"off"|"refused",reason:string}} */
+function lookShape(world){
+  if(world===null||world===undefined)return {state:"off",reason:"no trained package"};
+  if(typeof world!=="object"||!("features" in world)||!("outcomes" in world)||!names(world.features)||!names(world.outcomes))return {state:"refused",reason:"the trained package was refused"};
+  if(world.features.length!==workerFields.length||world.features.some((name,k)=>name!==workerFields[k]))return {state:"refused",reason:"the trained package reads other fields than the page senses"};
   return {world:{features:world.features,outcomes:world.outcomes}};
 }
 
@@ -75,20 +74,25 @@ export function createLooks({post,shape,waiting,stall=LOOK_STALL,onChange=()=>{}
     const quiet="no answer from the model for "+stall+" fleet seconds";
     if(status.restarts>0){stop(quiet+", after starting again once");return;}
     status.restarts++;status.reason="started again after "+quiet;
-    flight=null;silent=0;
+    retired=flight.key;flight=null;silent=0;
   }
   /** @param {number} second @param {Sensed[]|null} sensed */
   function look(second,sensed){
     if(status.state==="stopped")return;
     const machines=sensed?sensed.map(s=>s.id):status.machines;
     const pending=waiting();
-    const checked=pending?{reason:pending}:lookShape(shape());
-    if("reason" in checked){
-      status=looksOff(checked.reason,machines);flight=null;
+    if(pending){
+      status=looksOff(pending,machines);flight=null;
       told();
       return;
     }
-    if(status.state==="off")status={...looksOff("",machines),state:"running"};
+    const checked=lookShape(shape());
+    if("reason" in checked){
+      status={...looksOff(checked.reason,machines),state:checked.state};flight=null;
+      told();
+      return;
+    }
+    if(status.state!=="running")status={...looksOff("",machines),state:"running"};
     status.machines=machines;
     settle();
     if(status.state==="running"&&sensed?.length){

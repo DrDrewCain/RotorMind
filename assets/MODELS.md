@@ -1,9 +1,24 @@
-# MiniMac model library
+# RotorMind model library
 
 This is the original, procedurally built 3D kit for the robot lab. Every model comes from a Blender Python
 builder in `assets/blender/families/`. The kit is `assets/blender/minimac_kit.py` and the driver is
 `assets/blender/build_models.py`. The Lake Synevyr builder uses a local shoreline extract. All models are built locally.
 The two Unitree G1 humanoids are built from a third-party robot description; see [Credits](#credits).
+
+## Use the prebuilt models
+
+The [v1 asset release](https://github.com/DrDrewCain/RotorMind/releases/tag/assets-v1)
+has two ZIPs. Check each download against `SHA256SUMS` and extract into a fresh checkout.
+
+- **rotormind-simulator.zip** supplies the runtime meshes, manifest, textures,
+  Three.js and place index. Follow [simulator setup](../docs/getting-started.md#prepare-the-scene).
+- **rotormind-blender.zip** supplies 335 editable Blender 5.3.1 files under
+  `assets/blender/models/`, their baked maps and the Lake Synevyr outline.
+  You can open any one file in Blender. For the complete gallery, extract both
+  packs and run `assets/blender/show_library.py` in Blender’s Scripting workspace.
+
+Each pack contains a `notices/` directory under its models folder. Source assets
+for regenerating third-party models are separate. See [Credits](#credits).
 
 ## Build, test, view
 
