@@ -14,6 +14,7 @@ from .flight_update import FEATURES, SPEC, Learner, advance, past_outcomes, segm
 from .inertial_stream import Windows, collect
 from .instrument_motion import Forecast, Signals, encode
 from .flight_exposure import SPEC as EXPOSURE
+from .flight_balance import Readout, SPEC as BALANCE
 from .flight_rollout import Rollout, SPEC as ROLLOUT
 from .forecast_pool import Pool
 from .sequence_flight import context, correct_step
@@ -127,18 +128,46 @@ class PoolObserver(FlightClock):
         )
 
 
-def run(root: Path, folder: Path, out: Path, arm: str = "learned") -> None:
+class BalanceObserver(FlightClock):
+    def __init__(self, net: Dynamics, model: Forecast, arm: str) -> None:
+        super().__init__(net, model)
+        self.model = model
+        self.index = ("uniform", "balanced").index(arm)
+        self.readout = Readout()
+
+    def predict(self, inputs: Signals, history: Tensor, measured: Tensor, reset: bool) -> dict:
+        if reset:
+            self.readout = Readout()
+        logits = self.model(inputs).logits[0]
+        tick = 0 if self.readout.last is None else self.readout.last + 1
+        pair = self.readout.issue(tick, history.numpy(), logits.softmax(1).numpy())
+        fixed = logits.argmax(1).tolist()
+        return dict(
+            fixed=fixed,
+            forecast=[*fixed[:3], pair[self.index]],
+            mass=self.readout.mass.tolist(),
+            weights=sha256(self.readout.weights[self.index].tobytes()).hexdigest(),
+        )
+
+
+def run(
+    root: Path, folder: Path, out: Path, arm: str = "learned", reference: Path | None = None
+) -> None:
     torch.set_num_threads(1)
     out.mkdir(exist_ok=False)
     net, _ = load_inputs(root)
     locks = json.loads((folder / "checkpoints.json").read_bytes())
-    if arm not in ("learned", "control", "focused", "rollout"):
+    balance = arm in ("uniform", "balanced")
+    if balance != (reference is not None):
+        raise ValueError("Only balanced trials require a separate reference")
+    checkpoint = "rollout" if balance else arm
+    if checkpoint not in ("learned", "control", "focused", "rollout"):
         raise ValueError("Unknown replay")
     spec = SPEC if arm == "learned" else EXPOSURE
-    if arm == "rollout" or (arm == "control" and locks["policy"] == digest(ROLLOUT)):
+    if checkpoint == "rollout" or (arm == "control" and locks["policy"] == digest(ROLLOUT)):
         spec = ROLLOUT
-    lock = locks["models"][arm]
-    path = folder / (arm + ".pt")
+    lock = locks["models"][checkpoint]
+    path = folder / (checkpoint + ".pt")
     if (
         digest(path) != lock["sha"]
         or digest(spec) != locks["policy"]
@@ -148,7 +177,7 @@ def run(root: Path, folder: Path, out: Path, arm: str = "learned") -> None:
         raise ValueError("Wrong checkpoint")
     model: Learner | Forecast
     if spec == ROLLOUT:
-        model = Rollout(supervise=arm == "rollout").eval()
+        model = Rollout(supervise=checkpoint == "rollout").eval()
     elif arm == "learned":
         model = Learner().eval()
     else:
@@ -164,10 +193,15 @@ def run(root: Path, folder: Path, out: Path, arm: str = "learned") -> None:
         raise ValueError("Wrong validation set")
     if fingerprint(model) != lock["hash"]:
         raise ValueError("Changed model")
-    observers: dict[int, FlightClock] = {
-        a: Observer(net, model) if isinstance(model, Learner) else PoolObserver(net, model)
-        for a, _ in ranges
-    }
+
+    def observer() -> FlightClock:
+        if isinstance(model, Learner):
+            return Observer(net, model)
+        if balance:
+            return BalanceObserver(net, model, arm)
+        return PoolObserver(net, model)
+
+    observers = {a: observer() for a, _ in ranges}
     issued: dict[int, dict] = {}
     correct = 0
     fixed = 0
@@ -214,8 +248,11 @@ def run(root: Path, folder: Path, out: Path, arm: str = "learned") -> None:
             )
 
     # Open the reference only once every online forecast has been written.
-    ref = folder / ("evaluation/euroc-" + arm + ".jsonl")
-    results = json.loads((folder / "evaluation/results.json").read_bytes())
+    directory = reference if reference is not None else folder / "evaluation"
+    ref = directory / ("euroc-" + arm + ".jsonl")
+    results = json.loads((directory / "results.json").read_bytes())
+    if balance and results["policy"] != digest(BALANCE):
+        raise ValueError("Unverified update policy")
     matched = results["results"]["euroc"][arm]
     if digest(ref) != matched["trace"] or results["checkpoints"] != locks:
         raise ValueError("Unverified reference")
@@ -267,7 +304,10 @@ if __name__ == "__main__":
     for name in ("root", "training", "out"):
         parser.add_argument(name, type=Path)
     parser.add_argument(
-        "--arm", choices=["learned", "control", "focused", "rollout"], default="learned"
+        "--arm",
+        choices=["learned", "control", "focused", "rollout", "uniform", "balanced"],
+        default="learned",
     )
+    parser.add_argument("--reference", type=Path)
     args = parser.parse_args()
-    run(args.root, args.training, args.out, args.arm)
+    run(args.root, args.training, args.out, args.arm, args.reference)
