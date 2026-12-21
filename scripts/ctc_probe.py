@@ -10,20 +10,21 @@ from pathlib import Path
 import torch
 from torch import Tensor
 
-from .command_boundary import WORDS
+from .command_boundary import WORDS, phrase
 from .recorded_words import digest
 from src.speech.command_encoder import MAX_SAMPLES, THRESHOLD
 
 REFERENCE = "488fd4f16de84438ffc945334278c1b9fb9b7159a806c1080b16111a958c945d"
 
 
-def isolated(logits: Tensor, alphabet: tuple[str, ...]) -> int:
+def isolated(logits: Tensor, alphabet: tuple[str, ...], *, full_phrase: bool = False) -> int:
     if (
         logits.ndim != 2
         or logits.shape[1] != len(alphabet)
         or not logits.isfinite().all()
         or not len(logits)
-        or not alphabet or alphabet[0] != "-"
+        or not alphabet
+        or alphabet[0] != "-"
     ):
         raise ValueError("Invalid CTC input")
     prob, ids = logits.log_softmax(1).max(1)
@@ -35,6 +36,8 @@ def isolated(logits: Tensor, alphabet: tuple[str, ...]) -> int:
     if not letters.any() or peaks[letters].mean().exp() < THRESHOLD:
         return 0
     text = "".join(alphabet[i] for i in labels.tolist() if i).strip("|").lower()
+    if full_phrase:
+        return phrase(text.replace("|", " "), True)
     return WORDS.get(text, 0)
 
 
@@ -55,10 +58,10 @@ class PhoneticProbe:
         self.net.eval().requires_grad_(False)
 
     @torch.no_grad()
-    def __call__(self, wave: Tensor) -> int:
+    def __call__(self, wave: Tensor, *, full_phrase: bool = False) -> int:
         if wave.ndim != 1 or not wave.isfinite().all() or len(wave) > MAX_SAMPLES:
             raise ValueError("Expected a finite mono command")
         if len(wave) < 400:
             return 0
         logits, _ = self.net(wave[None])
-        return isolated(logits[0], self.alphabet)
+        return isolated(logits[0], self.alphabet, full_phrase=full_phrase)

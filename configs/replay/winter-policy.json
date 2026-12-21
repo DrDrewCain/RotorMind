@@ -1,0 +1,10 @@
+{
+ "question":"Do the fixed six-source natural JEPA plus 1 s and 12 s readouts transfer on the previously unused real Pixhawk log from the multi-view tracking winter dataset? The primary is the long online model. No selection by test score.",
+ "protocol":"Dataset 5, single aircraft log, all integer seconds starting 1 s after EV arm through 1 s before EV disarm. Require at least 12 s of preceding onboard data (including disarmed history), no lookahead, newest NKF1 VN VE VD at or before each query, target exactly 1 s later with the same trailing sampling, no cross-gap interpolation. Always check that outcomes use a newer event. Prohibit using inferred poses, commands, missions, mode, future attitude, sticks, other drones or timestamps as features. No training or changes to the selected base. Adapt per sequence policy after outcomes arrive. Repeat each score and cross-check the training set for overlap.",
+ "release":"Require at least 90% each overall, macro, on changes and on climbs, no regression against persistence, original JEPA, short readout or frozen prediction. Use prior minimum support rules of 10 independent sessions, 500 outcomes, 100 changes and 30 climbs. This is one independent flight, ineligible alone even if all metrics pass.",
+ "source":"https://github.com/CenekAlbl/drone-tracking-datasets/tree/2c857c97be71834d0791ae8ee4984ffb62b7680a/dataset5",
+ "paper":"https://arxiv.org/abs/2003.04784",
+ "license":"CC BY-NC-SA 4.0. Local research only. Do not distribute recordings.",
+ "log":"fe72d50028582177df4225c84889858c0e624dbcb95a37f35ac61e4809593b5b",
+ "selection":"77856f968895863d55dcec1d19b0424a0d8580118709361724454ca4e3a96ea5"
+}

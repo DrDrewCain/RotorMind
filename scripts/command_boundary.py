@@ -12,11 +12,30 @@ import re
 import torch
 from torch import Tensor
 from src.speech.command_encoder import THRESHOLD
+from .command_audio import phrases
 from .recorded_words import digest
 from .voice_transfer import ENCODER_PARENT
 
 WORDS = {"stop": 1, "pause": 1, "resume": 2, "survey": 4}
 ELIGIBLE = frozenset(WORDS.values())
+
+
+PHRASES = {text.casefold(): k for k, text in phrases() if k}
+
+
+def phrase(text: str, finished: bool) -> int:
+    """Match the complete decoded utterance, including any qualifiers or negations."""
+    if not finished:
+        return 0
+    match = re.fullmatch(r"([a-z]+(?: +[a-z]+)*)[.!]*", text.strip().casefold())
+    return PHRASES.get(" ".join(match[1].split()), 0) if match else 0
+
+
+def confirm(proposal: int, decoded: int, confidence: float) -> int:
+    """Veto only. Never use recognition alone to substitute or introduce an instruction."""
+    if not 0 <= confidence <= 1 or proposal not in range(11) or decoded not in range(11):
+        raise ValueError("Invalid command confirmation")
+    return proposal if proposal == decoded and confidence >= THRESHOLD else 0
 
 
 def terminal(text: str, finished: bool) -> int:
@@ -53,7 +72,9 @@ class Boundary:
         self.device = device
 
     @torch.no_grad()
-    def __call__(self, waves: list[Tensor]) -> list[tuple[int, float]]:
+    def __call__(
+        self, waves: list[Tensor], *, full_phrase: bool = False
+    ) -> list[tuple[int, float]]:
         from whisper.audio import log_mel_spectrogram, pad_or_trim
 
         if not waves or any(
@@ -68,7 +89,7 @@ class Boundary:
         logp: list[list[float]] = [[] for _ in waves]
         text: list[list[int]] = [[] for _ in waves]
         done = [False] * len(waves)
-        for _ in range(6):
+        for _ in range(16 if full_phrase else 6):
             logits = self.model.decoder(ids, encoded)[:, -1]
             score, token = logits[:, : self.tokens.eot + 1].log_softmax(-1).max(-1)
             ids = torch.cat([ids, token[:, None]], 1)
@@ -82,7 +103,8 @@ class Boundary:
                     text[i].append(t)
             if all(done):
                 break
+        match = phrase if full_phrase else terminal
         return [
-            (terminal(self.tokens.decode(t), finished), math.exp(sum(p) / len(p)))
+            (match(self.tokens.decode(t), finished), math.exp(sum(p) / len(p)))
             for t, p, finished in zip(text, logp, done, strict=True)
         ]

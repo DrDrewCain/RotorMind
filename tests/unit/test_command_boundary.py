@@ -9,7 +9,15 @@ def test_a_complete_word_is_required() -> None:
     assert terminal("  PAUSE!", True) == 1
     assert terminal("Resume", True) == 2
     assert terminal(" Survey?", True) == 4
-    for other in ("do not stop", "stop the music", "stop. resume", "stopit", "", "re-sume", "Stop2"):
+    for other in (
+        "do not stop",
+        "stop the music",
+        "stop. resume",
+        "stopit",
+        "",
+        "re-sume",
+        "Stop2",
+    ):
         assert terminal(other, True) == 0
     assert not terminal("stop", False)
 
@@ -44,3 +52,27 @@ def test_acoustic_route_guards_only_its_own_single_words() -> None:
     probability[0] = float("nan")
     with pytest.raises(ValueError):
         route(current, specialist, probability, windows)
+
+
+def test_full_phrases_cannot_create_substitute_or_expand_an_order() -> None:
+    from scripts.command_audio import phrases
+    from scripts.command_boundary import confirm, phrase
+
+    for label, text in phrases():
+        assert phrase(" " + text.upper() + "!", True) == label
+        assert confirm(label, label, THRESHOLD) == label
+        assert not phrase(text, False)
+        assert not confirm(label, label, THRESHOLD - 0.001)
+    for text in (
+        "go home?",
+        "I have a red car.",
+        "go home. stop!",
+        "Do not go home",
+        "Don't stop",
+        "Don't go home.",
+        "find the purple parcel later",
+    ):
+        assert not phrase(text, True)
+    assert confirm(0, 2, 1.0) == confirm(2, 3, 1.0) == 0
+    with pytest.raises(ValueError):
+        confirm(4, 4, float("nan"))
