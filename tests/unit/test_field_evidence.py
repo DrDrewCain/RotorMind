@@ -309,3 +309,120 @@ def test_voice_adaptation_matches_refitting_only_the_past():
         a.issue(torch.full((5,), float("nan")))
     with pytest.raises(ValueError):
         RecursiveStop(x[:8], labels[:9])
+
+
+def test_april_tracking_gaps_break_continuity_and_never_mix_future_samples():
+    from scripts.mocap_replay import tracks
+
+    time = np.arange(800) * 10000
+    data = np.column_stack((time, time * 2e-6, time * 3e-6, -1 - time * 1e-6, np.ones(800)))
+    (first,) = tracks(data)
+    torch.testing.assert_close(first[0, 3:6], torch.tensor([3.0, 1.0, -2.0]))
+    data[350:, 2] += 100
+    (changed,) = tracks(data)
+    assert torch.equal(first[:4], changed[:4])
+    data[350, 4] = 0
+    left, right = tracks(data)
+    assert len(left) == 4 and len(right) == 5
+    assert left[:, 0].max() < 100 and right[:, 0].min() > 100
+    data[350, 4] = 1
+    data[350:, 0] += 40000
+    assert len(list(tracks(data))) == 2
+    data[1, 0] = data[0, 0]
+    with pytest.raises(ValueError, match="clock"):
+        list(tracks(data))
+
+
+def test_april_fails_closed_on_partial_or_duplicate_recordings(tmp_path):
+    from scripts.mocap_replay import NAMES, verify
+
+    with pytest.raises(ValueError, match="all April"):
+        verify(tmp_path)
+    for name in NAMES:
+        (tmp_path / name).write_bytes(b"replay")
+    with pytest.raises(ValueError, match="repeated"):
+        verify(tmp_path)
+
+
+def test_industrial_rejects_any_command_and_enforces_support():
+    from scripts.industrial_voice import HOME, measure
+
+    z = torch.zeros(117, 11)
+    z[:17, HOME] = 9
+    z[17, 7] = 7
+    z[18, HOME] = 1
+    report = measure(z, torch.arange(len(z)) < 17)
+    assert report["home"] == [17, 17]
+    assert report["rejected"] == [99, 100] and report["false_commands"] == 1
+    assert not report["passed"] and not report["all_commands_verified"]
+    z[20, 0] = float("nan")
+    with pytest.raises(ValueError, match="finite"):
+        measure(z, torch.arange(len(z)) < 17)
+
+
+def test_industrial_pcm_gain_matches_across_bit_depths():
+    from scripts.industrial_voice import decode
+
+    def blob(width, rate=16000):
+        out = io.BytesIO()
+        with wave.open(out, "wb") as f:
+            f.setparams((1, width, rate, 2, "NONE", "not compressed"))
+            f.writeframes(
+                b"".join(
+                    (i << (width * 8 - 2)).to_bytes(width, "little", signed=True) for i in (-1, 1)
+                )
+            )
+        return out.getvalue()
+
+    torch.testing.assert_close(decode(blob(2)), torch.tensor([-0.5, 0.5]))
+    torch.testing.assert_close(decode(blob(3)), decode(blob(2)))
+    with pytest.raises(ValueError, match="16 kHz"):
+        decode(blob(2, 8000))
+
+
+def test_industrial_links_duplicate_recordings_across_speaker_aliases():
+    from scripts.home_transfer import partition
+    from hashlib import sha256
+
+    users = [str(i) for i in range(100)]
+
+    def bucket(s):
+        return int(sha256(s.encode()).hexdigest(), 16) % 5
+
+    first = next(s for s in users if bucket(s) == 0)
+    a, b, c = [s for s in users if bucket(s) != 0][:3]
+
+    def row(key, sp, label=6):
+        return key, sp, label, torch.ones(2)
+
+    rows = [
+        row("x", first),
+        row("x", a),
+        row("y", a),
+        row("y", b),
+        row("z", b),
+        row("t", c),
+        row("f", "CRF_A"),
+        row("u", "StudentiUnisa_A"),
+    ]
+    folds = partition(rows)
+    assert {t[0] for t in folds["dev"]} == {"x", "y", "z"}
+    assert len(folds["dev"]) == 3
+    assert [t[0] for t in folds["train"]] == ["t"]
+    assert [t[0] for t in folds["exam"]] == ["u"]
+    with pytest.raises(ValueError, match="University"):
+        partition(rows + [row("x", "StudentiUnisa_B")])
+    with pytest.raises(ValueError, match="Conflicting"):
+        partition(rows + [row("x", a, 5)])
+
+
+def test_long_clips_never_inflate_recorded_home_recall_or_rejection():
+    from scripts.home_transfer import metrics
+
+    y = torch.tensor([6, 6, 1, 2])
+    valid = torch.tensor([True, False, True, False])
+    result = metrics(torch.tensor([0.95, 0.92, 0.1, 0.1]), y, valid)
+    assert result["home"] == [1, 2] and result["rejected"] == [1, 2]
+    assert result["outside"] == 2 and not result["passed"]
+    with pytest.raises(ValueError, match="Invalid"):
+        metrics(torch.tensor([1.0, float("nan"), 0.1, 0.2]), y, valid)
