@@ -79,6 +79,7 @@ def fit(
     out: Path,
     *,
     architecture: type[Impulse] = Impulse,
+    exposure: Tensor | None = None,
 ) -> Impulse:
     torch.manual_seed(SEED)
     gen = torch.Generator().manual_seed(SEED)
@@ -92,14 +93,23 @@ def fit(
         total = 0.0
         for _ in range(STEPS):
             batches = []
+            runs = []
             for g, target in sources:
                 idx = g.clips[torch.randint(len(g.clips), (5,), generator=gen)]
+                if exposure is not None and g is sources[-1].group:
+                    if exposure.shape != (len(g.x),):
+                        raise ValueError("Invalid exposure counter")
+                    exposure.add_(torch.bincount(idx.flatten(), minlength=len(exposure)))
+                runs.append(g.episodes[idx] if g.episodes is not None else torch.zeros_like(idx))
                 batches.append((g.x[idx], g.route[idx], g.past[idx], g.target[idx], target[idx]))
             x, ids, past, y, delta = [torch.cat(list(v)) for v in zip(*batches, strict=True)]
             base, q, k, p = [
                 z.unflatten(0, ids.shape) for z in net.predict(x.flatten(0, 1), ids.flatten())
             ]
-            adapted = update(base, q, k, past, True)
+            episodes = (
+                torch.cat(runs) if any(s.group.episodes is not None for s in sources) else None
+            )
+            adapted = update(base, q, k, past, True, episodes=episodes)
             obj = (cost(base, y) + cost(adapted, y)) / 2
             if net.mode == "impulse":
                 obj = obj + 0.5 * F.smooth_l1_loss(p, delta, beta=0.2)
@@ -243,13 +253,7 @@ def restore(root: Path, out: Path) -> tuple[dict, dict[str, tuple[Dynamics, Cont
     return info, models
 
 
-def prepare(root: Path, out: Path, info: dict) -> dict[str, Stream]:
-    streams, receipt = collect(root)
-    if receipt != json.loads((out / "sources.json").read_bytes()) or info["sources"] != digest(
-        out / "sources.json"
-    ):
-        raise ValueError("Changed training or validation sources")
-    check_clock(root, "euroc", bank(streams["euroc"]))
+def previous_banks(root: Path) -> list[Bank]:
     _, known = load_inputs(root)
     prior = [b for group in splits(root, known) for b in group]
     folder = root / "external/px4open23"
@@ -259,6 +263,17 @@ def prepare(root: Path, out: Path, info: dict) -> dict[str, Stream]:
         if files != json.loads((root / "public23-01" / (split + ".json")).read_bytes()):
             raise ValueError("Unverified previous selection")
         prior.append(data)
+    return prior
+
+
+def prepare(root: Path, out: Path, info: dict) -> dict[str, Stream]:
+    streams, receipt = collect(root)
+    if receipt != json.loads((out / "sources.json").read_bytes()) or info["sources"] != digest(
+        out / "sources.json"
+    ):
+        raise ValueError("Changed training or validation sources")
+    check_clock(root, "euroc", bank(streams["euroc"]))
+    prior = previous_banks(root)
     new, audit = fresh(root, prior + [bank(v) for v in streams.values()])
     save(out, "transfer", audit)
     return dict(

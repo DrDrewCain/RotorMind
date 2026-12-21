@@ -125,7 +125,9 @@ def trajectories(a: dict, q: dict, land: dict, status: dict) -> list[Tensor]:
     ]
 
 
-def selection(folder: Path, *, reserve: Path | None = None) -> list[dict]:
+def selection(
+    folder: Path, *, reserve: Path | None = None, additional: Path | None = None
+) -> list[dict]:
     policy = json.loads(PLAN.read_bytes())
     prior = folder.parent / "px4forecast" / "ATTRIBUTION.jsonl"
     catalog = folder / "catalog.json"
@@ -191,7 +193,23 @@ def selection(folder: Path, *, reserve: Path | None = None) -> list[dict]:
             or fresh != json.loads(reserve.read_bytes())
         ):
             raise ValueError("Reserved aircraft overlap")
-        return fresh
+        if additional is None:
+            return fresh
+        extra = [
+            dict(**buckets[g][i], group=g, slot=i, partition="train" if i < 29 else "transfer")
+            for i in [*range(23, 29), *range(38, 49)]
+            for g in GROUPS
+        ]
+        combined = plan + fresh + extra
+        if (
+            len({p["vehicle"] for p in combined}) != 196
+            or len({p["log_id"] for p in combined}) != 196
+            or extra != json.loads(additional.read_bytes())
+        ):
+            raise ValueError("Additional aircraft overlap or roster changed")
+        return extra
+    if additional is not None:
+        raise ValueError("Check prior reservations before adding aircraft")
     return plan
 
 

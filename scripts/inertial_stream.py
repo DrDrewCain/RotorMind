@@ -37,9 +37,26 @@ def segments(ok: np.ndarray) -> Iterator[tuple[int, int]]:
             yield int(a), int(b)
 
 
+def arrivals(index: np.ndarray) -> Tensor:
+    """Whether the latest available sample changed, without exposing absolute time."""
+    if index.ndim != 1 or not len(index):
+        raise ValueError("Missing instrument indices")
+    return torch.from_numpy(np.r_[False, index[1:] != index[:-1]]).float().unsqueeze(1)
+
+
+def summarize(frames: Tensor) -> Tensor:
+    if frames.ndim != 4 or frames.shape[1:3] != (20, 10) or frames.size(-1) not in (6, 8):
+        raise ValueError("Invalid sensor frame")
+    imu = frames[:, :, :, :6].contiguous()
+    bins = torch.cat([imu.mean(2), imu.std(2, unbiased=False)], 2)
+    if frames.size(-1) == 8:
+        return torch.cat([bins, frames.flatten(2)], 2)
+    return bins
+
+
 def windows(x: Tensor, rpm: Tensor, stride: int) -> Windows:
     if (
-        x.shape not in ((len(x), 12), (len(x), 15))
+        x.shape not in ((len(x), 12), (len(x), 14), (len(x), 15))
         or len(x) <= 2 * HZ
         or rpm.shape != (len(x), 2)
         or stride not in (10, HZ)
@@ -47,8 +64,9 @@ def windows(x: Tensor, rpm: Tensor, stride: int) -> Windows:
         raise ValueError("Expected complete 200 Hz windows")
     issue = torch.arange(HZ, len(x) - HZ, stride)
     series = x[issue[:, None] + torch.arange(-HZ, HZ + 1, 10), :6]
-    frames = x[issue[:, None] + torch.arange(1 - HZ, 1), 6:12].reshape(-1, 20, 10, 6)
-    instrument = torch.cat([frames.mean(2), frames.std(2, unbiased=False)], 2)
+    size = 8 if x.size(1) == 14 else 6
+    frames = x[issue[:, None] + torch.arange(1 - HZ, 1), 6 : 6 + size].reshape(-1, 20, 10, size)
+    instrument = summarize(frames)
     if x.size(1) == 15:
         ends = issue[:, None] + torch.arange(10 - HZ, 1, 10)
         instrument = torch.cat([instrument, x[ends, 12:]], 2)
@@ -87,7 +105,7 @@ def body_axis(r: Tensor, up: Tensor, index: int) -> Tensor:
 
 
 def aligned(
-    a: dict[str, np.ndarray], *, attitude: bool = False
+    a: dict[str, np.ndarray], *, attitude: bool = False, detailed: bool = False
 ) -> tuple[Tensor, Tensor, np.ndarray]:
     start, end = a["imu_clock"][0].min(), a["imu_clock"][0].max()
     grid = np.arange(start, end + 1, 5_000_000, dtype=np.int64)
@@ -103,6 +121,10 @@ def aligned(
     x = physical(rotate(o[:, :3]), r, imu, o.new_tensor([0.0, 0.0, 1.0]))
     if attitude:
         x = torch.cat([x, body_axis(r, o.new_tensor([0.0, 0.0, 1.0]), 0)], 1)
+    if detailed:
+        if attitude:
+            raise ValueError("Select a single sensor extension")
+        x = torch.cat([x, arrivals(indices["imu"]).expand(-1, 2)], 1)
     rpm = torch.from_numpy(a["rpm"][indices["rpm"]])
     effort = (rpm / 15000).square().mean(1)
     valid = torch.from_numpy(flags["rpm"])
@@ -123,7 +145,7 @@ def join(parts: dict[str, Windows]) -> Stream:
     )
 
 
-def euroc_imu(root: Path, name: str) -> Tensor:
+def euroc_imu(root: Path, name: str, *, detailed: bool = False) -> Tensor:
     if name not in TRAIN + VALIDATION + TEST:
         raise ValueError("Unknown EuRoC track")
     imu = root / "external/eth-imu"
@@ -133,10 +155,16 @@ def euroc_imu(root: Path, name: str) -> Tensor:
     path = imu / (name + ".csv")
     stamps = np.loadtxt(path, delimiter=",", skiprows=1, usecols=0, dtype=np.int64)
     raw = np.loadtxt(path, delimiter=",", skiprows=1, usecols=range(1, 7), dtype=np.float32)
-    return torch.from_numpy(raw[align(t, stamps)])
+    idx = align(t, stamps)
+    a = torch.from_numpy(raw[idx])
+    return torch.cat([a, arrivals(idx).expand(-1, 2)], 1) if detailed else a
 
 
-def collect(root: Path, *, attitude: bool = False) -> tuple[dict[str, Stream], dict]:
+def collect(
+    root: Path, *, attitude: bool = False, detailed: bool = False
+) -> tuple[dict[str, Stream], dict]:
+    if detailed and attitude:
+        raise ValueError("Select a single sensor extension")
     folder = root / "external/aiio11/raw"
     if digest(folder / "catalog.json") != CATALOG:
         raise ValueError("Unrecognized AI-IO catalog")
@@ -176,8 +204,10 @@ def collect(root: Path, *, attitude: bool = False) -> tuple[dict[str, Stream], d
     tracks = euroc(root, TRAIN + VALIDATION + TEST)
     axis = calibrate([(tracks[k].velocity, tracks[k].attitude) for k in TRAIN])
     for name, track in tracks.items():
-        signals = euroc_imu(root, name)
-        x = physical(track.velocity, track.attitude, signals, axis)
+        signals = euroc_imu(root, name, detailed=detailed)
+        x = physical(track.velocity, track.attitude, signals[:, :6], axis)
+        if detailed:
+            x = torch.cat([x, signals[:, 6:]], 1)
         if attitude:
             x = torch.cat([x, body_axis(track.attitude, axis, 2)], 1)
         role = "train" if name in TRAIN else "dev" if name in VALIDATION else "euroc"
@@ -192,7 +222,7 @@ def collect(root: Path, *, attitude: bool = False) -> tuple[dict[str, Stream], d
         if digest(f) != record["sha256"]:
             raise ValueError("Changed AI-IO flight")
         with np.load(f, allow_pickle=False) as d:
-            x, motor, ok = aligned({k: d[k] for k in d.files}, attitude=attitude)
+            x, motor, ok = aligned({k: d[k] for k in d.files}, attitude=attitude, detailed=detailed)
         parts = {
             f"{name}/{start}": windows(
                 x[start:end], motor[start:end], 10 if role == "train" else HZ

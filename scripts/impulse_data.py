@@ -13,7 +13,7 @@ from torch import Tensor
 
 from .aiio_field import latest
 from .dynamics_trial import Bank
-from .inertial_stream import Stream, Windows, join
+from .inertial_stream import Stream, Windows, arrivals, join, summarize
 from .public_flight import PLAN, SENSOR, TOPICS, hardware, selection, tracks
 from .recorded_eval import rotation_matrix
 from .recorded_words import digest
@@ -23,18 +23,23 @@ from .util_field import motion_keys
 SPEC = PLAN.with_name("flight-impulse.json")
 
 
-def imu_at(d: dict, q: dict, grid: np.ndarray) -> tuple[Tensor, np.ndarray]:
+def imu_at(
+    d: dict, q: dict, grid: np.ndarray, *, detailed: bool = False
+) -> tuple[Tensor, np.ndarray]:
     t = stamps(d)
     att = stamps(q)
     quat, ok = latest(att, att, grid, 100000)
     rot = rotation_matrix(torch.from_numpy(columns(q, [f"q[{i}]" for i in range(4)])).float())[quat]
     delta = d["accelerometer_timestamp_relative"].astype(np.int64)
     values = []
+    clock = []
     for key, source, clip in (
         ("gyro_rad", t, "gyro_clipping"),
         ("accelerometer_m_s2", t + delta, "accelerometer_clipping"),
     ):
         index, valid = latest(t, source, grid, 50000)
+        if detailed:
+            clock.append(arrivals(index))
         body = columns(d, [f"{key}[{i}]" for i in range(3)])[index]
         ok &= valid & (d[clip][index] == 0) & np.isfinite(body).all(1)
         if key == "accelerometer_m_s2":
@@ -43,10 +48,10 @@ def imu_at(d: dict, q: dict, grid: np.ndarray) -> tuple[Tensor, np.ndarray]:
         if key == "accelerometer_m_s2":
             ned[:, 2] += 9.81
         values.append(ned[:, [1, 2, 0]] * ned.new_tensor([1, -1, -1]))
-    return torch.cat(values, 1), ok
+    return torch.cat(values + clock, 1), ok
 
 
-def instrument_windows(path: Path) -> dict[str, Windows]:
+def instrument_windows(path: Path, *, detailed: bool = False) -> dict[str, Windows]:
     with np.load(path, allow_pickle=False) as f:
         a, q, land, status, d = [
             {key: f[f"{i}_{key}"] for key in keys.split()}
@@ -57,9 +62,8 @@ def instrument_windows(path: Path) -> dict[str, Windows]:
         # At a one-second stride each observed IMU prefix ends at its own forecast origin.
         count = (len(grid) - 21) // 20
         ticks = grid[0] + np.arange(1, 200 * count + 1, dtype=np.int64) * 5000
-        sensor, ok = imu_at(d, q, ticks)
-        frame = sensor.view(count, 20, 10, 6)
-        features = torch.cat([frame.mean(2), frame.std(2, unbiased=False)], 2)
+        sensor, ok = imu_at(d, q, ticks, detailed=detailed)
+        features = summarize(sensor.view(count, 20, 10, -1))
         series = samples[torch.arange(count)[:, None] * 20 + torch.arange(41)]
         valid = ok.reshape(count, 200).all(1)
         for i, j in np.flatnonzero(np.diff(np.r_[False, valid, False])).reshape(-1, 2):
@@ -76,18 +80,34 @@ def fresh(root: Path, other: list[Bank]) -> tuple[Stream, dict]:
     if digest(candidate) != policy["selection"]:
         raise ValueError("Changed transfer roster")
     plan = selection(root / "external/px4open23", reserve=candidate)
+    return measured(folder, plan, "transfer", other, count=32)
+
+
+def measured(
+    folder: Path,
+    plan: list[dict],
+    split: str,
+    other: list[Bank],
+    *,
+    count: int,
+    detailed: bool = False,
+) -> tuple[Stream, dict]:
+    if split not in ("train", "transfer"):
+        raise ValueError("Unknown cohort")
     seen = set().union(*(motion_keys(b) for b in other))
     parts = {}
     receipts: dict[str, dict] = {}
     for row in plan:
+        if row["partition"] != split:
+            continue
         key = sha256(row["log_id"].encode()).hexdigest()[:16]
-        path = folder / "transfer" / (key + ".npz")
+        path = folder / split / (key + ".npz")
         receipt = path.with_suffix(".json")
         entry = json.loads(receipt.read_bytes())
         if (
             entry["id"] != key
             or entry["source"] != "https://review.px4.io/plot_app?log=" + row["log_id"]
-            or entry["partition"] != "transfer"
+            or entry["partition"] != split
             or entry["group"] != row["group"]
             or key in receipts
         ):
@@ -106,7 +126,7 @@ def fresh(root: Path, other: list[Bank]) -> tuple[Stream, dict]:
         ):
             raise ValueError("Invalid payload")
         try:
-            kept = instrument_windows(path)
+            kept = instrument_windows(path, detailed=detailed)
         except ValueError as e:
             if str(e) not in ("Invalid orientation", "Invalid publication times"):
                 raise
@@ -124,6 +144,6 @@ def fresh(root: Path, other: list[Bank]) -> tuple[Stream, dict]:
         meta.update(
             n=len(b.flights), segments=len(kept), sha=entry["sha"], payload=entry["payload"]
         )
-    if len(receipts) != 32 or not parts:
+    if len(receipts) != count or not parts:
         raise ValueError("Missing reserved aircraft")
     return join(parts), receipts
