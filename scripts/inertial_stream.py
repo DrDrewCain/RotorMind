@@ -1,0 +1,177 @@
+"""Align physical instruments to measured velocity without filling future gaps."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+from typing import NamedTuple
+import json
+
+import numpy as np
+import torch
+from torch import Tensor
+from .aiio_field import RELEASE, latest, members
+from .dynamics_trial import Bank
+from .inertial_replay import HZ, align, audit
+from .recorded_eval import TRAIN, VALIDATION, TEST, rotation_matrix
+from .recorded_words import digest
+from .tilt_flight import calibrate
+from .tilt_trial import euroc
+from .util_field import motion_keys
+
+CATALOG = "6407bccaf140d38ab1d5a8ce3f468095c93e6fe1501a97c2547510a17d22fa67"
+FRESH = 75_000_000
+
+
+class Windows(NamedTuple):
+    series: Tensor
+    sensor: Tensor
+    rpm: Tensor
+
+
+def segments(ok: np.ndarray) -> Iterator[tuple[int, int]]:
+    if ok.ndim != 1 or ok.dtype != np.bool_:
+        raise ValueError("Expected a one-dimensional validity mask")
+    for a, b in np.flatnonzero(np.diff(np.r_[False, ok, False])).reshape(-1, 2):
+        if b - a >= 2 * HZ + 1:
+            yield int(a), int(b)
+
+
+def windows(x: Tensor, rpm: Tensor, stride: int) -> Windows:
+    if (
+        x.shape != (len(x), 12)
+        or len(x) <= 2 * HZ
+        or rpm.shape != (len(x), 2)
+        or stride not in (10, HZ)
+    ):
+        raise ValueError("Expected complete 200 Hz windows")
+    issue = torch.arange(HZ, len(x) - HZ, stride)
+    series = x[issue[:, None] + torch.arange(-HZ, HZ + 1, 10), :6]
+    frames = x[issue[:, None] + torch.arange(1 - HZ, 1), 6:].reshape(-1, 20, 10, 6)
+    instrument = torch.cat([frames.mean(2), frames.std(2, unbiased=False)], 2)
+    motor = rpm[issue[:, None] + torch.arange(0, HZ + 1, 50)]
+    return Windows(series, instrument, motor)
+
+
+def rotate(x: Tensor) -> Tensor:
+    return x[:, [0, 2, 1]] * x.new_tensor([1, 1, -1])
+
+
+def physical(v: Tensor, r: Tensor, imu: Tensor, axis: Tensor) -> Tensor:
+    """Express gyro and linear acceleration in the same east/up/south axes as v."""
+    if imu.shape != (len(v), 6) or r.shape != (len(v), 3, 3):
+        raise ValueError("Missing inertial measurements")
+    up = rotate(r @ axis)
+    gyro = rotate((r @ imu[:, :3, None]).squeeze(2))
+    force = rotate((r @ imu[:, 3:, None]).squeeze(2))
+    force[:, 1] -= 9.81
+    return torch.cat([v, up, gyro, force], 1)
+
+
+def aligned(a: dict[str, np.ndarray]) -> tuple[Tensor, Tensor, np.ndarray]:
+    start, end = a["imu_clock"][0].min(), a["imu_clock"][0].max()
+    grid = np.arange(start, end + 1, 5_000_000, dtype=np.int64)
+    indices = {}
+    flags = {}
+    for key in ["odom", "imu", "rpm"]:
+        log, stamp = a[key + "_clock"]
+        indices[key], flags[key] = latest(log, stamp, grid, FRESH)
+    ok = flags["odom"] & flags["imu"]
+    o = torch.from_numpy(a["odom"][indices["odom"]])
+    imu = torch.from_numpy(a["imu"][indices["imu"]])
+    r = rotation_matrix(o[:, 3:])
+    x = physical(rotate(o[:, :3]), r, imu, o.new_tensor([0.0, 0.0, 1.0]))
+    rpm = torch.from_numpy(a["rpm"][indices["rpm"]])
+    effort = (rpm / 15000).square().mean(1)
+    valid = torch.from_numpy(flags["rpm"])
+    return x, torch.stack([effort.masked_fill(~valid, 0), valid.float()], 1), ok
+
+
+class Stream(NamedTuple):
+    data: Windows
+    flights: list[str]
+
+
+def join(parts: dict[str, Windows]) -> Stream:
+    if not parts:
+        raise ValueError("No usable segments")
+    return Stream(
+        Windows(*(torch.cat(t) for t in zip(*parts.values(), strict=True))),
+        [name for name, w in parts.items() for _ in range(len(w.series))],
+    )
+
+
+def collect(root: Path) -> tuple[dict[str, Stream], dict]:
+    folder = root / "external/aiio11/raw"
+    if digest(folder / "catalog.json") != CATALOG:
+        raise ValueError("Unrecognized AI-IO catalog")
+    index = json.loads((folder / "catalog.json").read_bytes())
+    expected = members()
+    if index["archive"] != RELEASE or len(index["records"]) != len(expected):
+        raise ValueError("Incomplete input set")
+    imu = root / "external/eth-imu"
+    pins = audit(root / "euroc", imu)
+    used: set[bytes] = set()
+    receipts = {}
+    groups: dict[str, dict[str, Windows]] = {
+        k: {} for k in ["train", "dev", "euroc", "extra", "manual", "pattern"]
+    }
+
+    def register(key: str, role: str, parts: dict[str, Windows], valid: int, total: int) -> None:
+        if not parts and role != "extra":
+            raise ValueError("Empty held-out recording")
+        if any(k.partition("/")[0] != key for k in parts) or key in receipts:
+            raise ValueError("Duplicate ID")
+        keys = set().union(
+            *(motion_keys(Bank(t.series, torch.empty(0), [])) for t in parts.values())
+        )
+        if (parts and not keys) or used.intersection(keys):
+            raise ValueError("Overlapping or constant flight")
+        used.update(keys)
+        groups[role].update(parts)
+        receipts[key] = dict(
+            group=role,
+            total=total,
+            valid=valid,
+            segments=len(parts),
+            distinct=len(keys),
+            n=sum(len(w.series) for w in parts.values()),
+        )
+
+    tracks = euroc(root, TRAIN + VALIDATION + TEST)
+    axis = calibrate([(tracks[k].velocity, tracks[k].attitude) for k in TRAIN])
+    for name, track in tracks.items():
+        t = np.loadtxt(
+            root / "euroc" / (name + ".csv"), delimiter=",", skiprows=1, usecols=0, dtype=np.int64
+        )
+        path = imu / (name + ".csv")
+        stamps = np.loadtxt(path, delimiter=",", skiprows=1, usecols=0, dtype=np.int64)
+        raw = np.loadtxt(path, delimiter=",", skiprows=1, usecols=range(1, 7), dtype=np.float32)
+        signals = torch.from_numpy(raw[align(t, stamps)])
+        x = physical(track.velocity, track.attitude, signals, axis)
+        role = "train" if name in TRAIN else "dev" if name in VALIDATION else "euroc"
+        part = windows(x, torch.zeros(len(x), 2), 10 if role == "train" else HZ)
+        register(name, role, {name: part}, len(x), len(x))
+
+    for name, record in index["records"].items():
+        role = record["role"]
+        if expected.pop(record["file"]) != (name, role):
+            raise ValueError("Role mismatch")
+        f = folder / (name + ".npz")
+        if digest(f) != record["sha256"]:
+            raise ValueError("Changed AI-IO flight")
+        with np.load(f, allow_pickle=False) as d:
+            x, motor, ok = aligned({k: d[k] for k in d.files})
+        parts = {
+            f"{name}/{start}": windows(
+                x[start:end], motor[start:end], 10 if role == "train" else HZ
+            )
+            for start, end in segments(ok)
+        }
+        if role == "train":
+            role = "extra"
+        register(name, role, parts, int(ok.sum()), len(ok))
+    streams = {k: join(v) for k, v in groups.items()}
+    if [len(streams[k].flights) for k in ("train", "dev", "euroc")] != [13613, 200, 448]:
+        raise ValueError("Changed EuRoC cohort")
+    return streams, dict(eth=pins, aiio=CATALOG, flights=receipts, overlap=0, axis=axis.tolist())
