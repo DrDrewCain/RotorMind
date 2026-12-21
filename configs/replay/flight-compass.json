@@ -1,0 +1,8 @@
+{
+  "hypothesis": "Does enforcing consistency under quarter turns of the horizontal axes improve one-second route-free direction prediction on new aircraft?",
+  "reference": "5481571cda8a47c37a778ad03270079948e885e76202c3fef5738652a3a3be0c",
+  "selection": "0065ef0d70cef0a47b4b4f4a66b6625f3195cb8c5b264d2ac67f72b803b4f19c",
+  "protocol": "dc9a5f505995c7c05395b4638852e98d304ac96165cf7801aba69799946e4ff4",
+  "training": "Match flight-force.json learned arm initialization, seed, fixed encoder, 1040 updates, optimizer and clip order. Pool decoded logits, query, key and force features in the original frame before computing the objective. Normalize pooled queries and keys. One prediction per original window. Only measured velocity and body up through the issue time. No controls, position, routes, identities, time or future observations as input. Lock final weights before evaluation.",
+  "evaluation": "Compare trained against native and pooled reference using every original EuRoC and PX4Forecast test and development clock plus the next 24 public-flight.json transfer reservations, slots 71-76. No replacements. Apply flight-impulse.json thresholds for each split, require climb onset support in each, 95 percent clustered lower bound of 90 percent on the new sample, and verify delayed-feedback replay. The consistency diagnostic counts fixed forecasts changing physical direction under any of the four headings. No promotion."
+}

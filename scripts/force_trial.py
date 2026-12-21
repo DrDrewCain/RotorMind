@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -51,6 +52,7 @@ def train_arm(
     groups: list[Group],
     refs: list[Tensor],
     *,
+    factory: Callable[[], Force] | None = None,
     joint: Dynamics | None = None,
     series: list[Tensor] | None = None,
 ) -> dict:
@@ -66,14 +68,14 @@ def train_arm(
             draws.update(idx.numpy().tobytes())
         y = torch.cat([v[i] for v, i in zip(refs, clips, strict=True)]).flatten(0, 1)
         base, q, k, z = net.estimate(x, route)
-        return base, q, k, objective(z, y, x[:, 174:])
+        return base, q, k, objective(z, y, x[:, 174:185])
 
     head = fit(
         groups,
         "attention",
         folder,
         parent=parent,
-        initialize=lambda: Force(mode),
+        initialize=factory or (lambda: Force(mode)),
         seed=SEED,
         supervise=supervise,
         exposure=counts,
@@ -141,7 +143,7 @@ def models(out: Path, lock: dict) -> dict[str, Force]:
     return heads
 
 
-def assessment(root: Path, out: Path) -> dict[str, Bank]:
+def assessment_banks(root: Path, out: Path) -> tuple[dict[str, Bank], list[Bank]]:
     cfg = json.loads(SPEC.read_bytes())
     ext = root / "external"
     loc = ext / "force30"
@@ -164,7 +166,11 @@ def assessment(root: Path, out: Path) -> dict[str, Bank]:
     check_history(new)
     save(out, "independent", receipt)
     banks["independent"] = new._replace(command=torch.empty(0))
-    return banks
+    return banks, [*prior, new]
+
+
+def assessment(root: Path, out: Path) -> dict[str, Bank]:
+    return assessment_banks(root, out)[0]
 
 
 def errors(b: Bank, encoder: Dynamics, model: Force, rows: list[dict]) -> dict:
