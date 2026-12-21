@@ -178,7 +178,10 @@ def selection(
     next_sample: Path | None = None,
     later: tuple[Path, ...] = (),
     training_tail: Path | None = None,
+    position_tail: Path | None = None,
 ) -> list[dict]:
+    if position_tail is not None and training_tail is None:
+        raise ValueError("Check the earlier training vehicles first")
     if training_tail is not None and not later:
         raise ValueError("Check all reserved aircraft before extending training")
     if later and next_sample is None:
@@ -298,8 +301,9 @@ def selection(
                 or final != json.loads(sheet.read_bytes())
             ):
                 raise ValueError("Unexpected transfer selection")
-        if training_tail is not None:
-            g = "takeoff_landing"
+        for g, reservation in (("takeoff_landing", training_tail), ("position", position_tail)):
+            if reservation is None:
+                continue
             n = len(buckets[g])
             tail = [
                 dict(**buckets[g][i], group=g, slot=i, partition="train") for i in range(n - 24, n)
@@ -308,7 +312,7 @@ def selection(
             if (
                 len({p["vehicle"] for p in all_rows}) != len(all_rows)
                 or len({p["log_id"] for p in all_rows}) != len(all_rows)
-                or tail != json.loads(training_tail.read_bytes())
+                or tail != json.loads(reservation.read_bytes())
             ):
                 raise ValueError("Training aircraft overlap or roster changed")
         return final

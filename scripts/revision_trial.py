@@ -352,7 +352,7 @@ def replay(
     for key, group in state["scores"].items():
         counts[key] = len({f.split("/")[0] for f in banks[key].flights})
         ref = None
-        if key not in ("transfer", "px4", "departures", "fresh"):
+        if key not in ("transfer", "px4", "departures", "fresh", "unseen"):
             ref = aligned(
                 root / "harmonic36-01/phase" / (key + "-attention.jsonl"),
                 previous["progress"]["scores"][key]["phase"]["trace"],
@@ -367,7 +367,7 @@ def replay(
             climbs[key][name] = climb_breakdown(trace)
             timing[key][name] = late_groups(banks[key].series, trace)
         checks[key] = passes(
-            "transfer" if key in ("departures", "fresh") else key,
+            "transfer" if key in ("departures", "fresh", "unseen") else key,
             group,
             climbs[key],
             counts[key],

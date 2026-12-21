@@ -1,0 +1,13 @@
+{
+  "selection": "e7d0d02fb9b4dcbff17fbb0493e6e3a54e91ba5b28cd9f09e9833605bef91185",
+  "protocol": "cc994ea1fe785dd527262f005f1e2d11ea1af487bc0b8a31de786b45ddcc03ba",
+  "train": "f7abc8cbfac46d38f0c846cc2fd9d51ae7120b027f46346202f1dd2806629734",
+  "policy": "f581876053527dba8ce32c5a0762a8654e4d8bd27db9257815a1060599571453",
+  "reference": "7a84df5b35379f40f7861438fa90610f3d0bdac9a517762e6029af4726c57b77",
+  "airborne": "298ea53c461609cd8b33738d0fea963101a1d3533643eab615ff9d164cc4a8f0",
+  "traces": "9cc184c1da8dc9e5189b438057a0bf75f2004ac941de3b1741f088b045b7f4ec",
+  "source": "PX4 Flight Review CC BY. Reserve position slots 2969-2992 for additional training and 113-118 of each group for unseen testing. No replacement, original clocks and motion segments. Exclude prior PX4 selections and compare motion with all prior splits.",
+  "hypothesis": "Compute displacement by integrating past velocity in each signed direction. Use the prior 4, 16 and 64 seconds of each segment. Compare no added spatial information, observed travel extent, and a model with braking distances, prior reversals and their ages. No location, route, controller, filename, target or absolute time supplied to the model.",
+  "training": "Lock airborne sparse model and motion encoder. Same new head, seed 7156. 64 examples per training group per update, AdamW 0.001 cosine decay over 800 steps. Cross entropy on terminal direction plus 0.25 smooth L1 on the signed terminal velocity in asinh space, beta 0.2. Compare final weights only.",
+  "gate": "Same transfer and benchmark guardrails as flight-retune against phase, blind and extent. Require no regression versus joint and airborne where previously measured. Evaluate new aircraft separately in real time and adaptive mode, count changes and climbs explicitly. No promotion."
+}

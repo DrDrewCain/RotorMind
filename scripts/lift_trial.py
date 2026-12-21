@@ -133,7 +133,9 @@ def load_readers(
     return arms, lock
 
 
-def roster(ext: Path, cfg: dict, *, later: tuple[Path, ...] = ()) -> list[dict]:
+def roster(
+    ext: Path, cfg: dict, *, later: tuple[Path, ...] = (), position_tail: Path | None = None
+) -> list[dict]:
     for k in ("selection", "train", "protocol"):
         if digest(ext / "lift41" / (k + ".json")) != cfg[k]:
             raise ValueError("Modified reservation")
@@ -157,6 +159,7 @@ def roster(ext: Path, cfg: dict, *, later: tuple[Path, ...] = ()) -> list[dict]:
         )
         + later,
         training_tail=ext / "lift41/train.json",
+        position_tail=position_tail,
     )
 
 
