@@ -56,6 +56,36 @@ test("an aircraft on a helipad is drawn with every rotor on its hub",async()=>{
   assert.equal(group.children.length,0);
 });
 
+test("a small prop is dropped sooner than a large one",()=>{
+  const own=propLayer(T,new T.Group(),[{model:"bin",x:0,z:0,base:0,w:.15,d:.15,h:.25,yaw:0,files:{near:"bin",far:"bin"}},{model:"crane",x:0,z:0,base:0,w:14,d:1,h:8,yaw:0,files:{near:"crane",far:"crane"}}],
+    {load:async()=>{throw Error("no files");},scale:.25,now:(t=>()=>t+=1e4)(0)});
+  const wantedAt=x=>{own.focus([{x,y:0,z:0}]);return [...own.wanted];};
+  assert.deepEqual(wantedAt(20),["bin","crane"]);
+  assert.deepEqual(wantedAt(60),["crane"]);
+  assert.deepEqual(wantedAt(PROP_DRAW.far+1),[]);
+  own.release();
+});
+
+test("every roof unit in range is drawn, as its model or as a plain block",async()=>{
+  const own=propLayer(T,new T.Group(),site.props,{load:async file=>JSON.parse(readFileSync(new URL(file,models))),scale:site.city.scale,now:(t=>()=>t+=1e4)(0)});
+  const at={x:site.start[0],y:2,z:site.start[1]},gap=p=>Math.hypot(p.x-at.x,p.z-at.z);
+  const near=site.props.filter(p=>p.on==="plant"&&gap(p)<=PROP_DRAW.far);
+  const blocks=()=>own.group.getObjectByName("City roof units");
+  own.focus([at]);
+  assert.equal(blocks().count,near.length);
+  await settle();
+  own.focus([at]);
+  const spots=new Set(),matrix=new T.Matrix4(),spot=new T.Vector3();
+  for(const mesh of own.group.children.filter(m=>m.visible))for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,matrix);
+    spot.setFromMatrixPosition(matrix);
+    spots.add(spot.x.toFixed(2)+":"+spot.z.toFixed(2));
+  }
+  assert.ok(near.length>100&&blocks().count<near.length);
+  assert.ok(near.every(p=>spots.has(p.x.toFixed(2)+":"+p.z.toFixed(2))));
+  own.release();
+});
+
 test("each kind is capped in both tiers",()=>{
   const gaps=new Map(Array.from({length:200},(_,i)=>[{model:"a",i},i/4])),{near,far}=tiersFor(gaps).get("a");
   assert.deepEqual([near.length,far.length],[PROP_DRAW.nearCap,PROP_DRAW.farCap]);

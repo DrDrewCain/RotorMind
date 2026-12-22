@@ -1353,7 +1353,7 @@ export function buildCity(T,root,site){
   root.userData.waterTone=new T.Color(WATER).toArray();
   const triangles=buildingMeshes(T,group,area,area.hidden,materials,(f,x,z)=>lookupOf(site).card(f,x,z));
   const landmarks=drawLandmarks(T,group,site);
-  const props=site.props?.length?propLayer(T,group,site.props,{load:modelData,scale:area.scale}):null;
+  const props=site.props?.length?propLayer(T,group,site.props,{load:modelData,scale:area.scale,tints:PLANT}):null;
   elevated(T,group,area,materials.steel);
   embankments(T,group,area,materials.earth);
   const farTree=farTreeGeometry(T),farWood=farTreeGeometry(T,FAR_WOOD);
