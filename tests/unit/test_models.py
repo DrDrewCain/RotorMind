@@ -218,7 +218,8 @@ def test_parts_assemble_into_their_whole(whole: str) -> None:
 
 
 PEOPLE_GAIT = {"person_commuter": (20., 62., 16.), "person_student": (22., 64., 18.),
-               "person_elder": (15., 55., 12.), "person_shopper": (19., 60., 14.)}
+               "person_elder": (15., 55., 12.), "person_shopper": (19., 60., 14.),
+               "person_visitor": (18., 58., 14.), "person_teacher": (17., 58., 14.)}
 SWING_DEGREES = 160.
 LIFT_M = .02
 LIFT_START = 10.

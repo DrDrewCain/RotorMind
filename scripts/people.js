@@ -8,7 +8,9 @@ export const PEOPLE_KINDS=Object.freeze([
   Object.freeze({model:"person_commuter",A:20,K:62,B:16,hip:.954,Lt:.441,Ls:.4374,a:.0756,heel:-.072,toe:.218,D:.053,stride:1.2,pace:1,walk:Object.freeze([.837,1.44,.172])}),
   Object.freeze({model:"person_student",A:22,K:64,B:18,hip:.8904,Lt:.4116,Ls:.4082,a:.0706,heel:-.067,toe:.203,D:.06,stride:1.23,pace:1.08,walk:Object.freeze([.781,1.344,.149])}),
   Object.freeze({model:"person_elder",A:15,K:55,B:12,hip:.9222,Lt:.4263,Ls:.4228,a:.0731,heel:-.07,toe:.211,D:.029,stride:.88,pace:.74,walk:Object.freeze([.809,1.392,.192])}),
-  Object.freeze({model:"person_shopper",A:19,K:60,B:14,hip:.8586,Lt:.3969,Ls:.3937,a:.068,heel:-.065,toe:.196,D:.043,stride:1.03,pace:.9,walk:Object.freeze([.753,1.296,.158])})
+  Object.freeze({model:"person_shopper",A:19,K:60,B:14,hip:.8586,Lt:.3969,Ls:.3937,a:.068,heel:-.065,toe:.196,D:.043,stride:1.03,pace:.9,walk:Object.freeze([.753,1.296,.158])}),
+  Object.freeze({model:"person_visitor",A:18,K:58,B:14,hip:.9752,Lt:.4508,Ls:.4471,a:.0773,heel:-.074,toe:.223,D:.044,stride:1.11,pace:.95,walk:Object.freeze([.856,1.472,.18])}),
+  Object.freeze({model:"person_teacher",A:17,K:58,B:14,hip:.8798,Lt:.4067,Ls:.4034,a:.0697,heel:-.066,toe:.201,D:.035,stride:.947,pace:.88,walk:Object.freeze([.772,1.328,.163])})
 ]);
 
 export const PEOPLE_CLOTHES=Object.freeze([0x2b3a55,0x5d6532,0x8e3b2f,0x3d3f42,0x7a6248,0x2f4a3a,0x5e2433,0x4a5d7a,0x9a7b3e,0x6e6a62]);

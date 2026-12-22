@@ -463,6 +463,42 @@ def backpack(m: Model, b: Build, side: float) -> None:
         m.box((back - .01 * s, y0 * s, .806 * h), (torso_x(b, .8), y1 * s, .818 * h), POCKET, "fabric")
 
 
+def drape(m: Model, b: Build, rows: Sequence[Tuple[float, float, float]], color: str) -> None:
+    rings = [(level(f * b.height, x * unit(b), y * unit(b)), TORSO_CX * unit(b)) for f, x, y in rows]
+    ring_loft(m, kept(m, rings, (0, len(rings) - 1)), color, "fabric")
+
+
+def coat_tails(m: Model, b: Build, side: float) -> None:
+    drape(m, b, ((.31, .185, .172), (.34, .184, .171), (.42, .158, .168), (.5, .128, .165), (.56, .112, .158)), WHITE)
+    if m.far:
+        return
+    s, h = unit(b), b.height
+    drape(m, b, ((.592, .115, .16), (.612, .115, .16)), LEATHER)
+    m.box((.118 * s, -.026 * s, .588 * h), (.13 * s, .026 * s, .616 * h), CLASP, "metal", m.pick(.004, 0.))
+    for y in (-.05, .05):
+        collar = [(f * h, torso_x(b, f), (y - w) * s, (y + w) * s) for f, w in ((.7, .008), (.75, .03), (.8, .034), (.815, .02))]
+        ribbon(m, collar, .008 * s, TWEED, "fabric")
+
+
+def skirt(m: Model, b: Build, side: float) -> None:
+    drape(m, b, ((.325, .18, .17), (.34, .182, .172), (.42, .155, .166), (.5, .122, .155), (.575, .108, .146)), b.look.legs)
+
+
+def hair_bun(m: Model, b: Build) -> None:
+    short_hair(m, b)
+    s = head_unit(b)
+    m.sphere(((HEAD_CX - .1) * s, 0., .972 * b.height), .042 * s, b.look.hair, "fabric", 6 if m.far else detail(m, 16, 10))
+
+
+def shoulder_bag(m: Model, b: Build, side: float) -> None:
+    s, h, y = unit(b), b.height, -.185 * unit(b)
+    m.box((-.12 * s, y - .035 * s, .5 * h), (.1 * s, y + .03 * s, .61 * h), LEATHER, "plastic", m.pick(.015, .01))
+    if m.far:
+        return
+    strap = [(f * h, torso_x(b, f), (c - .014) * s, (c + .014) * s) for f, c in ((.61, -.125), (.68, -.06), (.74, .0), (.8, .06))]
+    ribbon(m, strap, .008 * s, LEATHER, "fabric")
+
+
 def zip_line(m: Model, b: Build, side: float) -> None:
     if m.far:
         return
@@ -645,6 +681,12 @@ BUILDS = (
     Build("shopper", 1.62, shoulder=.182, hip=.085, chest=.92, pelvis=1.02, depth=.95, limb=.94, spread=7.,
           sleeve=.6, hem=.47, cuff=.034, belly=.008, look=Look("#5e3b28", "#17120f", "#24262c", "#3a2a20", "#141210"),
           hair=long_hair, extras=(("body", scarf), ("arm_l", tote), ("shin_l", boot), ("shin_r", boot))),
+    Build("visitor", 1.84, shoulder=.21, hip=.086, chest=.98, pelvis=.98, depth=1., limb=1.02, spread=9., sleeve=1.,
+          hem=.5, cuff=.045, belly=0., look=Look("#d3a182", "#2c2420", "#2b2e35", "#2a1d15", "#141210"), hair=short_hair,
+          extras=(("body", coat_tails),)),
+    Build("teacher", 1.66, shoulder=.18, hip=.08, chest=.9, pelvis=.98, depth=.9, limb=.86, spread=9., sleeve=.6,
+          hem=.53, cuff=.034, belly=0., look=Look("#a8714e", "#3a2318", "#4b3a5a", "#231c1a", "#141210"), hair=hair_bun,
+          extras=(("body", skirt), ("body", shoulder_bag))),
 )
 
 SPECS = tuple(spec for b in BUILDS for spec in person_specs(b))
