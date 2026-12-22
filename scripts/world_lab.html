@@ -255,6 +255,7 @@ import {packagesFor} from "/flight.js";
 import {createPov} from "/pov.js";
 import {cityGround,GROUND_MODELS} from "/ground.js";
 import {senseGround} from "/fleet_sense.js";
+import {LOOK_STALL} from "/look_loop.js";
 import {groundBodies,cityBodies} from "/ground_bodies.js";
 import {PEOPLE_KINDS,PEOPLE_PARTS} from "/people.js";
 import {createObservatory} from "/observatory.js";
@@ -1168,6 +1169,7 @@ window.addEventListener("blur",()=>keys.clear());
 function stepRobot(dt) {
   const r = robotState;
   if(fleetWorld){
+    fleetWorld.offerWeather(world.weather);
     const {steps,alpha}=fleetWorld.advance(dt,flightRate);
     drone.draw(alpha,dt);
     if(!steps)ground?.tick(0);
@@ -1293,7 +1295,7 @@ function flightStatus(activity,detail=""){
   put("halt",drone?.stopped?"Resume":"Stop");
 }
 function initVehicle(){
-  drone?.dispose();drone=null;fleetWorld?.dispose();fleetWorld=null;ground=null;senses=null;
+  drone?.dispose();drone=null;fleetWorld?.dispose();fleetWorld=null;ground=null;senses=null;fleetModel?.restartLooks?.();
   fleetDistance=0;
   $("flightLabels").replaceChildren();
   $("flightLabels").classList.toggle("district",Boolean(site.district));
@@ -1336,7 +1338,7 @@ function initVehicle(){
     }
   };
   fleetWorld=worldModule.createWorld({T,site,assets:library.geometry,parent:scene,host,camera,view:{labelHost:$("flightLabels"),onFollow:()=>setCam("follow")},
-    hidden:()=>camMode==="robot",drones:agentCount,start:Date.now(),weather:world.weather,air:()=>world.weather?.air??null,
+    hidden:()=>camMode==="robot",drones:agentCount,start:Date.now(),weather:world.weather,
     bodies:groundBodies(()=>[siteRoot?.userData.motion?.bodies,ground?cityBodies(ground):null]),record,report:flightStatus,ledger,eyes,yaw:robotState.yaw});
   drone=droneModule.createDrone({T,block,cyl,scene,site,pose:robotState,asset:library.geometry.get("delivery_quad"),chargerAsset,count:agentCount,
     random:LW.rng(LW.hash(site.seed,"current")),record,report:flightStatus,core:fleetWorld.core});
@@ -1352,7 +1354,7 @@ function initVehicle(){
   });
   ground=fleetWorld.ground;
   senses=ground&&modelChoice.on?senseGround(ground,{clock:fleetWorld.time}):null;
-  if(senses)fleetWorld.onSecond(()=>senses?.tick());
+  if(senses)fleetWorld.onSecond(second=>{const sensed=senses?.tick()??null;fleetModel?.look?.(second,sensed);});
   const joined=fleetWorld.joined.filter(entry=>entry.accepted);
   if(joined.length)put("count",agentCount+(agentCount===1?" drone":" drones")+" · "+ground.tally(joined));
   joinDecisions();
@@ -2188,8 +2190,10 @@ lab.decisions=(limit=6)=>({...decisions.keeper.state(),kept:decisions.store.stat
 put("visionTitle",modelName);
 const modelStatus=()=>fleetModel?.status()??(modelChoice.on?statusOf("loading"):offStatus(modelChoice.reason));
 modelRunning=()=>isRunning(modelStatus());
-const machines=createMachines(modelStatus,{told:()=>live});
+const looksOf=id=>{const looks=fleetModel?.looks?.()??null;return looks?.machines.includes(id)?looks:null;};
+const machines=createMachines(modelStatus,{told:()=>live,looks:looksOf});
 lab.model=()=>fleetModel?{...fleetModel.status(),name:modelName}:null;
+lab.looks=()=>fleetModel?.looks?.()??null;
 lab.live=()=>live?.summary()??null;
 lab.vision=()=>live?.vision()??null;
 lab.senses=()=>senses?.summary()??null;
@@ -2218,7 +2222,7 @@ if(modelChoice.on&&droneModule&&!startGround)Promise.all([import("/fleet_inferen
   const pin=document.documentElement.dataset.corePin;
   const edge=!!pin||params.get("edge")==="1";
   const worker=pin?()=>new Worker("/minimac_worker.js",{type:"module",name:"minimac-edge:"+pin}):undefined;
-  fleetModel=m.startModel({edge,worker,hidden:()=>document.hidden,onChange:()=>{live?.pump();lab.observatory.refresh();}});
+  fleetModel=m.startModel({edge,worker,hidden:()=>document.hidden,stall:LOOK_STALL*flightRate,onChange:()=>{live?.pump();lab.observatory.refresh();}});
   const audio=document.documentElement.dataset.audio;
   if(audio)import("/spoken_command.js").then(mod=>{
     const cancel=mod.spokenCommand(fleetModel,audio,$("speak"),$("instruction"),$("notice"),$("voiceToggle"));

@@ -10,6 +10,8 @@ import {GROUND_MODELS} from "../../scripts/ground.js";
 import {cityRequest} from "../../scripts/city_layer.js";
 import {placeIndex} from "../../scripts/places.js";
 import {SENSE_FIELDS} from "../../scripts/rover_sense.js";
+import {senseGround,workerFields} from "../../scripts/fleet_sense.js";
+import {startModel} from "../../scripts/fleet_inference.js";
 import * as LW from "../../scripts/living_world.js";
 
 const json=path=>JSON.parse(readFileSync(new URL("../../"+path,import.meta.url)));
@@ -17,6 +19,9 @@ const manifest=json("assets/models/manifest.json");
 // Allow full-length city deliveries to finish before comparing the three playback rates.
 const seconds=300,start=Date.UTC(2026,11,16,15);
 const at=name=>SENSE_FIELDS.indexOf(name);
+const reading=(windSpeed,toward,temperature)=>({condition:"cloud",intensity:.4,wind:[toward[0]*windSpeed/3,toward[1]*windSpeed/3],visibility:.85,daylight:.7,wet:.1,readingRange:9,
+  air:{source:"simulated",observedAt:start,temperature,windSpeed,windGust:windSpeed*1.4,windToward:toward,rain:0,snow:.2,visibility:9000,thunder:false,freezing:temperature<=0,wet:.1,snowCover:.05}});
+const calm=reading(3,[.6,.8],8),breezy=reading(5,[-.8,.6],4);
 
 async function three(){
   const T=await import("../../data/robots-10/three.module.min.js");
@@ -54,8 +59,8 @@ function drawing(T,world){
   }finally{delete globalThis.document;}
 }
 
-function pageLoop(T,world,frames,rate,camera){
-  const drone=drawing(T,world),watch=watchWorld(world),target=seconds*STEPS_PER_SECOND;
+function pageLoop(T,world,frames,rate,camera,{weather=[]}={}){
+  const drone=drawing(T,world),watch=watchWorld(world),target=seconds*STEPS_PER_SECOND,changes=[...weather];
   const sim=()=>JSON.stringify(world.core.poses);
   const [x0,z0]=world.site.start,scale=world.site.city.scale;
   for(let k=0;world.count<target;k++){
@@ -63,6 +68,7 @@ function pageLoop(T,world,frames,rate,camera){
     camera.position.set(x0+Math.cos(turn)*reach,(20+380*(k%300)/300)*scale,z0+Math.sin(turn)*reach);
     camera.lookAt(x0+Math.cos(turn*3)*200*scale,0,z0);camera.updateMatrixWorld();
     if(k%400===0)world.ground.follow(k/400%world.ground.machines.length);
+    while(changes.length&&world.time()>=changes[0].at)world.offerWeather(changes.shift().reading);
     const {steps,alpha}=world.advance(dt,rate);
     const before=sim();
     drone.draw(alpha,dt);
@@ -114,18 +120,21 @@ test("a person's order is planned with twice the looks of a step until its plan 
 });
 
 test("one seeded Chicago episode with the page's own values gives the same rows, trips and tracks from the recorder with a still camera and from the page's frame loop with a roaming camera that follows one machine after another, at 120 Hz, at 60 Hz with rate 4 and under uneven frames at rate 2, and drawing never moves a machine",async()=>{
-  const kit=await three(),city=mappedCity();
-  const recorded=recordWorld(cityWorld(kit,city),{seconds});
+  const kit=await three(),city=mappedCity(),change=[{at:90.5,reading:breezy}];
+  const recorded=recordWorld(cityWorld(kit,city,{weather:calm}),{seconds,weather:change});
   const loops=[[[1/120],1],[[1/60],4],[[1/60,1/30,.1,.05,1/120,.2],2]].map(([frames,rate])=>{
     const camera=new kit.T.PerspectiveCamera(39,4/3,.1,4000);
-    return pageLoop(kit.T,cityWorld(kit,city,{},camera),frames,rate,camera);
+    return pageLoop(kit.T,cityWorld(kit,city,{weather:calm},camera),frames,rate,camera,{weather:change});
   });
   for(const page of loops){
     assert.deepEqual(page.header,recorded.header);
     assert.deepEqual(page.tables.ground,recorded.tables.ground);
     assert.deepEqual(page.tables.tracks,recorded.tables.tracks);
     assert.deepEqual(page.tables.trips,recorded.tables.trips);
+    assert.deepEqual(page.tables.weather,recorded.tables.weather);
   }
+  assert.deepEqual(recorded.header.world.weather,calm,"the weather at the start is in the header");
+  assert.deepEqual(recorded.tables.weather,[[91,breezy]],"a change offered at 90.5 s is taken and recorded at the next whole second");
   const {ground,tracks,trips}=recorded.tables;
   assert.deepEqual(Object.keys(ground),["R1","R2","R3","W1","W2"]);
   assert.deepEqual(Object.keys(tracks),["D1","D2","D3","D4","D5","D6","R1","R2","R3","W1","W2"]);
@@ -172,6 +181,53 @@ test("in Chicago a person's order to a flying drone is planned within half a sec
   world.dispose();
 });
 
+test("a weather reading is taken at the next whole fleet second, told with it as a copy, and an unchanged reading is not told",()=>{
+  const seed=11,site=prepareSite(expedition("camp",seed,"medium",LW.rng(seed),manifest,{}));
+  const offered=reading(5,[1,0],4),first=structuredClone(calm),told=[];
+  const world=createWorld({T:null,site,assets:new Map(),parent:null,host:{clientWidth:0,clientHeight:0},camera:null,start,weather:first});
+  world.onWeather((second,weather)=>told.push([second,weather]));
+  first.air.windSpeed=77;
+  world.run(20.3);
+  world.offerWeather(offered);
+  offered.air.windSpeed=99;
+  while(world.count<21*STEPS_PER_SECOND-1){world.step();assert.deepEqual(world.weather,calm,"nothing changes before the whole second");}
+  world.step();
+  const taken=reading(5,[1,0],4);
+  assert.deepEqual(world.weather,taken,"the reading as it was offered, not as it was changed afterwards");
+  world.weather.air.windSpeed=42;
+  assert.deepEqual(world.weather,taken,"nobody outside can change the world's weather by reference");
+  world.offerWeather(reading(5,[1,0],4));
+  world.run(25);
+  assert.deepEqual(told,[[21,taken]]);
+  assert.deepEqual(world.header.weather,calm);
+});
+
+test("the drones fly in the world's own weather, so a wind taken at a whole second moves them from then on and not before",()=>{
+  const seed=11,episode=change=>{
+    const site=prepareSite(expedition("camp",seed,"medium",LW.rng(seed),manifest,{}));
+    const world=createWorld({T:null,site,assets:new Map(),parent:null,host:{clientWidth:0,clientHeight:0},camera:null,start,weather:calm});
+    const charges=()=>world.core.poses.map((_,i)=>world.core.energy.charge(i));
+    world.run(20.3);
+    if(change)world.offerWeather(change);
+    world.run(21);
+    const before=charges(),air=world.core.energy.air;
+    world.run(40);
+    return {before,air,after:charges(),later:world.core.energy.air};
+  };
+  const still=episode(null),windy=episode(reading(9,[1,0],-5));
+  assert.deepEqual(windy.before,still.before);
+  assert.deepEqual([still.air,windy.air],[calm.air,calm.air]);
+  assert.deepEqual(windy.later,reading(9,[1,0],-5).air);
+  assert.notDeepEqual(windy.after,still.after);
+});
+
+test("the page offers its sky's weather to the world on every frame and hands the drones no other air",()=>{
+  const page=readFileSync(new URL("../../scripts/world_lab.html",import.meta.url),"utf8");
+  const call=page.slice(page.indexOf("worldModule.createWorld("),page.indexOf("});",page.indexOf("worldModule.createWorld(")));
+  assert.ok(call.includes("weather:world.weather")&&!call.includes("air:"),call);
+  assert.match(page,/fleetWorld\.offerWeather\(world\.weather\);\s*const \{steps,alpha\}=fleetWorld\.advance\(dt,flightRate\);/);
+});
+
 test("while drones scan, the world shows them the latest frame every six steps, whatever the frame rate",()=>{
   const seed=11,site=prepareSite(expedition("camp",seed,"medium",LW.rng(seed),manifest,{}));
   const seen=[];
@@ -185,14 +241,43 @@ test("while drones scan, the world shows them the latest frame every six steps, 
 });
 
 test("a reader refuses a record of another version, an unknown table or other fields, and accepts its own",()=>{
-  const header={world:{},seconds:1,scans:0,tables:TABLES},tables={ground:{},tracks:{},trips:[]};
+  const header={world:{},seconds:1,scans:0,tables:TABLES},tables={ground:{},tracks:{},trips:[],weather:[]};
   const record={format:"minimac-world-record",version:RECORD_VERSION,header,tables};
+  assert.equal(RECORD_VERSION,2);
   assert.ok(isWorldRecord(record));
-  assert.throws(()=>isWorldRecord({...record,version:RECORD_VERSION+1}),/version/);
+  for(const version of [1,RECORD_VERSION+1])assert.throws(()=>isWorldRecord({...record,version}),/version/);
   assert.throws(()=>isWorldRecord({...record,tables:{...tables,drones:{}}}),/unknown table drones/);
   assert.throws(()=>isWorldRecord({...record,header:{...header,tables:{...TABLES,ground:{...TABLES.ground,fields:[...TABLES.ground.fields,"extra"]}}}}),/fields/);
   assert.throws(()=>isWorldRecord({...record,header:{...header,tables:{...TABLES,trips:{...TABLES.trips,privileged:[]}}}}),/privileged/);
   assert.throws(()=>isWorldRecord({format:"other"}),/not a world record/);
+});
+
+test("a model that answers in 0.3 s of wall time is on time at rate 1 and late at rate 4, and the world's rows, tracks and trips are the same at both",async()=>{
+  const kit=await three(),city=mappedCity(),span=40,delay=.3;
+  const play=rate=>{
+    const world=cityWorld(kit,city),watch=watchWorld(world),due=[];
+    const worker={onmessage:null,onerror:null,terminate(){},postMessage(message){if(message.type==="predict")due.push({at:wall+delay,key:message.key,rows:message.rows.length});}};
+    let wall=0;
+    const model=startModel({worker:()=>worker,timer:()=>0,cancel:()=>{}});
+    worker.onmessage({data:{type:"ready",bytes:1,experts:0,expertTotal:101,world:{features:[...workerFields],outcomes:["seconds","energy"],latent:4}}});
+    const senses=senseGround(world.ground,{clock:world.time});
+    world.onSecond(()=>model.look(world.time(),senses.tick()));
+    while(world.count<span*STEPS_PER_SECOND){
+      wall+=1/60;
+      world.advance(1/60,rate);
+      while(due.length&&due[0].at<=wall){const {key,rows}=due.shift();worker.onmessage({data:{type:"predicted",key,outcomes:Array.from({length:rows},()=>[30,1])}});}
+    }
+    const record=watch.finish(span);
+    record.tables.trips=record.tables.trips.filter(trip=>trip[0]<=span);
+    world.dispose();
+    return {record,looks:model.looks()};
+  };
+  const slow=play(1),fast=play(4);
+  assert.deepEqual(fast.record,slow.record);
+  assert.ok(slow.looks.onTime>=span-2&&slow.looks.late===0,JSON.stringify(slow.looks));
+  assert.ok(fast.looks.onTime===0&&fast.looks.late>=span/3,JSON.stringify(fast.looks));
+  assert.equal(fast.looks.onTime+fast.looks.planner,span-1,"at rate 4 every second after the first look is left to the planner and counted");
+  assert.equal(slow.looks.machines.length,5);
 });
 
 for(const cityName of ["New York","Chicago"])test(cityName+" searches all parcel pads while deliveries keep moving",async()=>{
