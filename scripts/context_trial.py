@@ -3,7 +3,6 @@
 from __future__ import annotations
 import argparse
 import math
-import json
 from pathlib import Path
 import time
 from typing import NamedTuple

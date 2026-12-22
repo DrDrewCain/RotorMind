@@ -11,7 +11,7 @@ from torch import Tensor
 
 from .context_climb import compare_streams
 from .context_trial import progress
-from .dynamics_trial import Bank, Dynamics
+from .dynamics_trial import Dynamics
 from .envelope_trial import aligned
 from .flight_context import Context
 from .flight_impulse import change_target
