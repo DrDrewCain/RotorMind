@@ -128,6 +128,11 @@ test("aircraft wait on helipads with their rotors",()=>{
   }
 });
 
+test("a city of mostly pitched roofs still finds flat ones for its helipads",()=>{
+  const paris=prepareSite(citySite(readCity("paris"),{manifest,seed:7}),manifest);
+  assert.ok(paris.props.filter(p=>p.model==="craft_helipad").length>=12);
+});
+
 test("roof plant is drawn by models that fit the block they replace",()=>{
   const plant=dressed.city.world.plant,own=dressed.props.filter(p=>p.on==="plant");
   assert.equal(plant.length,bare.city.world.plant.length);

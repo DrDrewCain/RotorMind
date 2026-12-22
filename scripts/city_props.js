@@ -405,10 +405,10 @@ const HELD=new Set(["plaza","park","playground","works","yard","depot"]),TOWER=O
 
 function placeRule({model,on,cap,gap,lift=0,under=Infinity,whole=false},{shelf,spots,court,site,order}){
   const [w,d,h]=shelf(model).box.map(v=>v*site.city.scale),s=site.city.scale,placed=[];
-  const candidates=order(spots(on),cap*TRIES);
+  const candidates=order(whole?spots(on).filter(spot=>spot.whole):spots(on),cap*TRIES);
   for(const spot of candidates){
     if(placed.length>=cap)break;
-    if(spot.base>under*s||whole&&!spot.whole)continue;
+    if(spot.base>under*s)continue;
     const unit=unitAt(on,spot,{w,d,h},s,lift);
     unit.base=seatOf(on,unit,spot);
     if(crowdedBy(placed,unit,gap*s)||!court.fits(on,unit,spot))continue;
