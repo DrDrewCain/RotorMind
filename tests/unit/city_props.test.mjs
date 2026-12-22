@@ -102,3 +102,24 @@ test("aircraft wait on helipads with their rotors",()=>{
     assert.ok(c.rotor.hubs.length>0,c.model);
   }
 });
+
+test("roof plant is drawn by models that fit the block they replace",()=>{
+  const plant=dressed.city.world.plant,own=dressed.props.filter(p=>p.on==="plant");
+  assert.equal(plant.length,bare.city.world.plant.length);
+  assert.ok(own.length>0&&own.length===plant.filter(u=>u.model).length);
+  own.forEach((p,i)=>{
+    const u=plant.filter(q=>q.model)[i];
+    assert.ok(p.x===u.x&&p.z===u.z&&p.w<=u.w+1e-6&&p.d<=u.d+1e-6&&p.h<=u.h+1e-6,p.model);
+  });
+});
+
+test("wall parts back onto a wall and roof parts stand on a roof",()=>{
+  const {buildings,parts}=dressed.city,solids=[...buildings,...parts];
+  for(const p of standing.filter(q=>q.on==="wall")){
+    const nx=-Math.sin(p.yaw),nz=Math.cos(p.yaw),reach=p.d/2+.03;
+    assert.ok(solids.some(f=>insideRings(f.rings,p.x-nx*reach,p.z-nz*reach)),p.model+" hangs in the air");
+    assert.ok(!solids.some(f=>insideRings(f.rings,p.x+nx*p.d*.45,p.z+nz*p.d*.45)),p.model+" faces into a building");
+  }
+  for(const p of standing.filter(q=>q.on==="roof"))for(const [x,z] of unitRing(p))
+    assert.ok(solids.some(f=>Math.abs(f.h-p.base)<1e-6&&insideRings(f.rings,x,z)),p.model+" overhangs its roof");
+});

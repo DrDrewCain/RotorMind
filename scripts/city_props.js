@@ -7,9 +7,16 @@ const SPAN_M=Object.freeze([6.5,9.2]),ARM_OUT_M=1.1,FOOT_M=.7;
 const TRIES=60,NEAR_BIAS=[.35,1.3];
 
 const rule=(on,cap,gap,...models)=>models.map(model=>({model,on,cap,gap}));
+const wall=(lift,cap,gap,model)=>({model,on:"wall",cap,gap,lift});
 
 export const PROP_RULES=Object.freeze([
   ...rule("roof",26,60,"craft_helipad"),
+  ...rule("roof",30,60,"rooftop_water_tank"),
+  ...rule("roof",36,45,"rooftop_solar_array","rooftop_barrel_light"),
+  ...rule("roof",20,90,"rooftop_dish","rooftop_cell_panels","rooftop_garden"),
+  ...rule("roof",8,200,"rooftop_lattice_mast","rooftop_window_davit","rooftop_greenhouse","rooftop_beehives"),
+  {model:"rooftop_chimney_stack",on:"roof",cap:40,gap:25,under:18},
+  wall(2.4,60,14,"rooftop_shop_awning"),wall(3.4,24,45,"rooftop_fire_escape"),wall(3.8,60,12,"rooftop_balcony"),wall(3.2,24,30,"rooftop_bay_window"),
   ...rule("kerb",14,70,"craft_rover_six","craft_rover_barrel","craft_rover_tower","craft_robot_dog"),
   ...rule("kerb",10,90,"craft_rover_tracked","craft_cargo_pod"),
   ...rule("yard",8,60,"craft_warehouse_tug","craft_arm_rover","craft_shelf_lifter"),
@@ -34,7 +41,8 @@ export const PROP_RULES=Object.freeze([
 
 export const PAD_CRAFT=Object.freeze(["craft_cargo_helicopter","craft_tilt_rotor","craft_octo_coaxial","craft_fixed_wing","craft_tandem_copter",
   "craft_hexa_lifter","craft_tailsitter","craft_ducted_quad","craft_quad_courier"]);
-export const PLANT_MODELS=Object.freeze([]);
+export const PLANT_MODELS=Object.freeze(["rooftop_condensers","rooftop_turbine_vents","rooftop_pyramid_light","rooftop_air_handler",
+  "rooftop_cooling_tower","rooftop_stair_head","rooftop_lift_room","rooftop_chiller"]);
 
 function segmentsOf(lists){
   const cells=new Map();
@@ -104,6 +112,19 @@ function boundsOf(ring){
 }
 
 const heightOver=(world,ring)=>{const [x0,x1,z0,z1]=boundsOf(ring);return gridMax(world.heights,x0,x1,z0,z1);};
+
+function solidIndex(solids){
+  const cells=new Map(),cellOf=v=>Math.floor(v/SEGMENT_CELL);
+  for(const {rings} of solids){
+    const [x0,x1,z0,z1]=boundsOf(rings[0]);
+    for(let i=cellOf(x0);i<=cellOf(x1);i++)for(let j=cellOf(z0);j<=cellOf(z1);j++){
+      const key=i+":"+j;
+      if(!cells.has(key))cells.set(key,[]);
+      cells.get(key).push(rings);
+    }
+  }
+  return (x,z)=>(cells.get(cellOf(x)+":"+cellOf(z))??[]).some(rings=>insideRings(rings,x,z));
+}
 
 function kerbSpots(area){
   const s=area.scale,out=[];
@@ -248,6 +269,7 @@ function judge(site,kept){
   const roads=segmentsOf(area.roads.filter(r=>!r.t).map(r=>({line:r.line,half:r.w/2})));
   const paths=segmentsOf(area.paths.map(p=>({line:p.line,half:(p.w??2*s)/2})));
   const lanes=segmentsOf(area.waterways.map(w=>({line:w.line,half:0})));
+  const built=solidIndex([...area.buildings,...area.parts]);
   const outside=unit=>{
     const [a,b,c,d]=boundsOf(unitRing(unit));
     return a<x0+1||b>x1-1||c<z0+1||d>z1-1||kept.some(k=>a<k[1]&&b>k[0]&&c<k[3]&&d>k[2]);
@@ -263,7 +285,8 @@ function judge(site,kept){
   const walled=(unit,probes,spot)=>{
     if(spot.length<unit.w+.6*s||spot.top<unit.base+unit.h)return false;
     const out=unit.d/2+2.4*s,x=unit.x+spot.nx*out,z=unit.z+spot.nz*out;
-    return gridMax(world.heights,x-.1,x+.1,z-.1,z+.1)===0&&offRoad(probes)&&lineGap(roads,x+spot.nx*2*s,z+spot.nz*2*s)<WALL_REACH_M*s/2;
+    const face=probes.map(([a,b])=>[a+spot.nx*.05*unit.d,b+spot.nz*.05*unit.d]).filter(([a,b])=>(a-unit.x)*spot.nx+(b-unit.z)*spot.nz>-unit.d*.05);
+    return !face.some(([a,b])=>built(a,b))&&gridMax(world.heights,x-.1,x+.1,z-.1,z+.1)===0&&offRoad(probes)&&lineGap(roads,x+spot.nx*2*s,z+spot.nz*2*s)<WALL_REACH_M*s/2;
   };
   const footed=on=>unit=>heightOver(world,unitRing(unit))===0&&feetOf({...unit,on},s).every(foot=>land(foot,probesOf(foot)));
   const tests={arm:footed("arm"),span:footed("span"),roof:roofed,wall:walled,bank:afloat,open:afloat};
@@ -303,12 +326,13 @@ function crowdedBy(placed,{x,z},gap){
   return placed.some(p=>Math.hypot(p.x-x,p.z-z)<gap);
 }
 
-function placeRule({model,on,cap,gap,lift=0},{shelf,spots,court,site,order}){
+function placeRule({model,on,cap,gap,lift=0,under=Infinity},{shelf,spots,court,site,order}){
   const [w,d,h]=shelf(model).box.map(v=>v*site.city.scale),s=site.city.scale,placed=[];
   const candidates=order(spots(on));
   let tries=cap*TRIES;
   for(const spot of candidates){
     if(placed.length>=cap||!tries--)break;
+    if(spot.base>under*s)continue;
     const unit=unitAt(on,spot,{w,d,h},s,lift);
     if(crowdedBy(placed,unit,gap*s)||!court.fits(on,unit,spot))continue;
     if(on==="bank"||on==="open")unit.base=site.city.waterAt(unit.x,unit.z)??0;
