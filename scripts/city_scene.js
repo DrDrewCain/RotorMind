@@ -2,7 +2,7 @@ import {WORLD_SCALE,gridMax,drawnSolids,insideRings,elevatedRail,groundRail,rail
 import {facadeMaterial,STYLE_COLOURS} from "./city_facade.js";
 import {nearTreeGeometry,leafTexture,WOOD_TREE,HEDGE,LEAF_TINT,LEAF_VERTEX,LEAF_COLOUR,LEAF_NORMAL,LEAF_GLOW} from "./city_trees.js";
 import {parapetFor,kerbRuns,treePit} from "./city_near.js";
-import {materialSlots} from "./city_materials.js";
+import {materialSlots,paintRgb} from "./city_materials.js";
 import {carve,triangles,clipToBox,boxOf,edgeIndex,splitLine,channelCarving,DECK_DEPTH_METRES} from "./city_water.js";
 import {RISER_M} from "./city_levels.js";
 import {landmarksFor} from "./city_landmarks.js";
@@ -246,9 +246,10 @@ function shade(T,hex,seed,spread=.08){
 function namedColour(T,name){
   if(!name)return null;
   const text=String(name).trim().toLowerCase();
-  if(/^#[0-9a-f]{3}([0-9a-f]{3})?$/.test(text))return new T.Color(text);
-  const known=T.Color.NAMES[text.replace(/[\s_-]/g,"")];
-  return known===undefined?null:new T.Color(known);
+  const web=/^#[0-9a-f]{3}([0-9a-f]{3})?$/.test(text)?text:T.Color.NAMES[text.replace(/[\s_-]/g,"")];
+  if(web===undefined)return null;
+  const {r,g,b}=new T.Color(web).getRGB({},T.SRGBColorSpace);
+  return new T.Color().setRGB(...paintRgb([r,g,b]),T.SRGBColorSpace);
 }
 
 function buildingColour(T,b,scale){
