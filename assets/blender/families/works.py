@@ -268,7 +268,7 @@ def works(name: str, size: tuple[float, float, float], build: Build, variant: st
 SPECS = (
     works("works_tower_crane", (56.1, 4.4, 33.3), tower_crane), works("works_excavator", (6.88, 2.56, 3.16), excavator),
     works("works_scaffold", (6.24, 1.24, 6.4), scaffold, "site"), works("works_cabin", (6.1, 3.1, 2.92), cabin, "site"),
-    works("works_generator", (3.9, 1.56, 1.96), generator), works("works_mixer", (1.5, .98, 1.56), mixer),
+    works("works_generator", (3.9, 1.56, 1.96), generator), works("works_mixer", (1.36, .94, 1.55), mixer),
     works("works_skip", (3.74, 1.98, 1.62), skip, "site"), works("works_light_tower", (2., 1.9, 6.47), light_tower),
     works("works_roller", (3.3, 1.44, 2.72), roller),
 )
