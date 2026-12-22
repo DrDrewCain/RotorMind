@@ -298,7 +298,7 @@ def test_places_come_from_the_mapped_city_index() -> None:
     table = feed.city_table(ROOT / "assets" / "cities" / "index.json")
     index = json.loads((ROOT / "assets" / "cities" / "index.json").read_text())
     centres = {c["slug"]: tuple(c["center"]) for c in index["cities"]}
-    assert len(centres) == 36
+    assert len(centres) == 135
     assert set(table) == set(centres) | {"barcelona-piece-1", "london-piece-1", "new-york-piece-1", "paris-piece-1"}
     for slug in ("chicago-downtown", "kyiv", "tokyo", "sao-paulo"):
         assert table[slug] == centres[slug]
