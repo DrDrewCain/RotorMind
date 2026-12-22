@@ -156,6 +156,25 @@ test("come back, hold on, carry on and go charge do what the known orders do",as
   assert.ok(["to charger","queued","charging"].includes(s.drone.energy.drones[1]));
 });
 
+const fly=(s,seconds,done=()=>false)=>{for(let n=0;n<seconds*60&&!done();n++)s.drone.tick(1/60);};
+
+test("keep going leaves a trip alone while it is flown, and releases a drone that has arrived",async()=>{
+  for(const [sent,doing,label] of [["D3 go to north grove","I'm flying to north grove.","north grove"],["D3 come home","I'm flying home.","Home"]])for(const words of ["keep going","carry on","continue","proceed","go ahead"]){
+    const s=lab();
+    await s.hear(sent);
+    const {rows,said}=await s.hear("D3, "+words);
+    assert.deepEqual(rows,[],sent+", "+words);
+    assert.equal(said[0].text,"Nothing is holding me up. "+doing,sent+", "+words);
+    assert.equal(s.drone.errands.find(one=>one.index===2)?.label,label);
+  }
+  const s=lab(),errand=()=>s.drone.errands.find(one=>one.index===2);
+  await s.hear("D3 come home");
+  fly(s,120,()=>errand().arrived);
+  assert.equal(errand().arrived,true);
+  assert.equal((await s.hear("D3, keep going")).said[0].text,"I'm surveying with the fleet again because you asked.");
+  assert.equal(errand(),undefined);
+});
+
 test("orders the simulator already took reach it unchanged, and are answered",async()=>{
   for(const text of ["fly home","survey","find the red parcel","head to the red parcel","D3 go recharge","D5 come home","D2 stop","all drones recharge","up 2 m","go to north grove","stop"]){
     const s=lab(),plain=lab();

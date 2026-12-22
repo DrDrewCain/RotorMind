@@ -181,7 +181,8 @@ const ORDERS=Object.freeze({home:["come home","I'm flying home because you asked
 /** @param {Scene} scene @param {Vehicle} vehicle @returns {Omit<Plan,"by">} */
 function carryOn(scene,vehicle){
   if(scene.stopped)return {say:"The whole fleet is stopped, so I can't carry on alone. Say carry on without a name to start every drone again."};
-  if(vehicle.job&&["hold","home","typed"].includes(vehicle.job.kind))return {send:vehicle.id+" back to survey",say:"I'm "+orderWords(scene.order)+" with the fleet again because you asked."};
+  const job=vehicle.job;
+  if(job&&(job.kind==="hold"||job.arrived&&(job.kind==="home"||job.kind==="typed")))return {send:vehicle.id+" back to survey",say:"I'm "+orderWords(scene.order)+" with the fleet again because you asked."};
   return {say:"Nothing is holding me up. "+doingWords(scene,vehicle)};
 }
 
