@@ -18,6 +18,7 @@ function setup(t, {pending = false, hardware = false} = {}) {
   const permission = Promise.withResolvers();
   const requested = Promise.withResolvers();
   const bridge = Object.assign(new EventTarget(), {allowed: false});
+  const listening = [];
   let requests = 0, encodes = 0, port;
   class AudioContext {
     sampleRate = 16000;
@@ -50,8 +51,8 @@ function setup(t, {pending = false, hardware = false} = {}) {
   spokenCommand(core, "test", mic, field, notice, toggle, async () => () => {
     encodes++;
     return {command:"Fly home"};
-  });
-  return {mic, field, notice, toggle, track, window,
+  }, on => listening.push(on));
+  return {listening, mic, field, notice, toggle, track, window,
     requested: requested.promise, grant: () => permission.resolve(stream),
     counts: () => [requests, encodes],
     allow(value) {bridge.allowed = value; bridge.dispatchEvent(new Event("change"));},
@@ -132,4 +133,23 @@ test("typed instructions survive a voice shutdown", async t => {
   s.fill();
   assert.equal(s.field.value,"Survey");
   assert.deepEqual(s.counts(),[1,0]);
+});
+
+test("the page is told to stay silent before the microphone opens and is released on every way out", async t => {
+  const asked = setup(t, {pending:true});
+  asked.toggle.onclick();
+  const attempt = asked.mic.onclick();
+  await asked.requested;
+  assert.deepEqual(asked.listening, [true]);
+  asked.toggle.onclick();
+  assert.deepEqual(asked.listening, [true, false]);
+  asked.grant();
+  await attempt;
+  assert.equal(asked.listening.at(-1), false);
+  const heard = setup(t);
+  heard.toggle.onclick();
+  await heard.mic.onclick();
+  assert.equal(heard.listening.at(-1), true);
+  heard.fill();
+  assert.equal(heard.listening.at(-1), false);
 });

@@ -17,9 +17,9 @@ export async function prepare(core,sha){
 /**
  * @param {Core} core @param {string} sha @param {HTMLButtonElement} button
  * @param {HTMLInputElement} field @param {HTMLElement} notice @param {HTMLButtonElement} toggle
- * @param {typeof prepare} [prepareInput]
+ * @param {typeof prepare} [prepareInput] @param {(on:boolean)=>void} [onListening]
  */
-export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=prepare){
+export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=prepare,onListening=()=>{}){
   if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode)return;
   // A local kiosk may install this read-only bridge before the page starts.
   // Its physical switch can block voice, but can never initiate recording.
@@ -44,6 +44,7 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
     if(context)void context.close();context=undefined;
     button.setAttribute("aria-pressed","false");
     button.title="Speak a command";button.disabled=false;
+    onListening(false);
   }
   function cancel(){
     if(!context)return;
@@ -99,6 +100,7 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
     try{
       const ctx=new AudioContext({sampleRate:16000});
       context=ctx;
+      onListening(true);
       show("Preparing RotorMind’s audio input…");
       await ctx.resume();
       await ctx.audioWorklet.addModule("/command_mic.js");
