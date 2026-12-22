@@ -1383,6 +1383,18 @@ export function conflictAt(track,planned){
   return -1;
 }
 
+export function clearWays(ways,{prefix,frames},fixed){
+  const flown=data=>({data,top:-1,end:data.length/stride-1}),kept=[...ways];
+  const held=ways.map((data,k)=>data&&fixed(k)?flown(data):{data:prefix[k],top:-1,end:frames});
+  for(const [k,data] of ways.entries()){
+    if(!data||fixed(k))continue;
+    const way=flown(data);
+    if(conflictAt(way,held.filter((_,j)=>j!==k))<0)held[k]=way;
+    else kept[k]=null;
+  }
+  return kept;
+}
+
 function parkedAt(track,planned,n){
   const a=Math.min(n,track.end)*stride,mine=track.data;
   return planned.some(({data,end})=>n>=end&&tooClose(mine[a],mine[a+1],mine[a+2],data[end*stride],data[end*stride+1],data[end*stride+2]));
@@ -1892,6 +1904,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   const pinGap=1.3,standReach=[3,4.5,6,8],clickHold=6;
   const freed=new Set(),sentDuringStop=new Set(),windbound=new Set(),chargerOf=new Map(),said=new Map(),steppedAside=new Set(),widened=new Map(),capped=new Map(),grounded=new Map(),empty=new Set(),clearNear=new Map(),clearRings=20,belowTaken=new Map(),bodyLeaves=5,askEvery=1,stranded=new Set(),groundPauseMost=8*STAND_BY_S;
   let sinceBattery=0;
+  const liftedOff=new Set();
   const homes=poses.map(({x,y,z})=>({x,y,z}));
   const velocities=poses.map(()=>({x:0,y:0,z:0}));
   const checks=new Set(),inspected=new Set();
@@ -1936,7 +1949,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   }
   function descentsKept(tracks,previous){
     if(!previous)return tracks;
-    const downs=onwardWhere(previous.index,goesDown,previous.tracks);
+    const downs=onwardWhere(previous.index,k=>goesDown(k)||homeward(k),previous.tracks);
     return tracks.map((track,k)=>{
       if(!downs[k])return track;
       const down={data:downs[k],top:-1,end:framesOf(downs[k])};
@@ -2065,7 +2078,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   function brake(index){
     const {prefix,steps,label,announce}=state.pending;
     steps.return();
-    const stopping=stoppingPrefix(space,{tracks:prefix,index}),kept=keptDescents(stopping,onwardWhere(index,goesDown,prefix));
+    const stopping=stoppingPrefix(space,{tracks:prefix,index}),kept=keptDescents(stopping,keptWays(index,prefix,stopping));
     settle(kept.prefix,stopping.frames,label,announce,kept.onwards);
     state.clock-=index*flightStep;
   }
@@ -2424,8 +2437,9 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     if(leave.length||moves.length||taken||backToWork.length||back.length&&state.kind==="station"||checked&&stalled||windChanged)retask();
   }
   function tendBattery(){
+    for(const i of liftedOff)if(!waitsToCharge(i))liftedOff.delete(i);
     for(const [i,down] of grounded){
-      if(down.landed&&aloft(i))grounded.delete(i);
+      if(down.landed&&aloft(i)){grounded.delete(i);liftedOff.add(i);}
       else if(!down.landed&&!aloft(i))landed(i,down);
       else if(!down.landed&&asksNow(down.askAt))wayDown(i,down);
     }
@@ -2527,7 +2541,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   }
   function downWhileSearching(i,place,track,index,forced){
     const stopping=stoppingPrefix(space,{tracks:state.plan.tracks,index}),frames=stopping.frames;
-    const {prefix,onwards}=keptDescents(stopping,onwardWhere(index,k=>k!==i&&goesDown(k)).map((data,k)=>k===i?track.data:data));
+    const {prefix,onwards}=keptDescents(stopping,keptWays(index,state.plan.tracks,stopping,{i,data:track.data}));
     const whole=prefix.map((data,k)=>onwards[k]??{data,top:-1,end:frames});
     if(!forced&&conflictAt(whole[i],whole.filter((_,k)=>k!==i))>=0)return false;
     const {label,announce}=state.pending??{label:null,announce:false};
@@ -2539,6 +2553,17 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   }
   function goesDown(i){
     return empty.has(i)||grounded.get(i)?.landed===false;
+  }
+  function homeward(i){
+    const down=grounded.get(i);
+    if(!down&&!liftedOff.has(i))return false;
+    if(empty.has(i)||!waitsToCharge(i))return false;
+    return down?Boolean(down.landed)&&!standsStill(i):true;
+  }
+  function keptWays(index,tracks,stopping,own={i:-1,data:null}){
+    const fixed=k=>k===own.i||goesDown(k);
+    const ways=onwardWhere(index,k=>goesDown(k)||homeward(k),tracks).map((data,k)=>k===own.i?own.data:data);
+    return clearWays(ways,stopping,fixed);
   }
   function groundToSave(i,place){
     const down={place,landed:false,since:null,askAt:-Infinity,bay:energy.recharging(i)?pins.get(i):null};
