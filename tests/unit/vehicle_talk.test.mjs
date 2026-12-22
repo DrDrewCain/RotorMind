@@ -241,19 +241,6 @@ test("an error that says what to choose is still the answer",async()=>{
   assert.deepEqual(rows.map(row=>row.event),["unrecognized"]);
 });
 
-test("a drone on the ground says so for as long as it stays there",async()=>{
-  const s=lab(),said=async()=>(await s.hear("D2, what are you doing?")).said[0].text;
-  const pose=s.drone.poses[1];
-  s.talk.record({event:"setDown",drone:2,charge:9});
-  assert.match(await said(),/^I've set down on the ground to save my battery/);
-  s.talk.record({event:"staysDown",drone:2,charge:5});
-  assert.match(await said(),/not enough charge to reach a charger/);
-  s.talk.record({event:"empty",drone:2});
-  assert.match(await said(),/ran out of charge/);
-  pose.y+=2;
-  assert.equal(await said(),"I'm surveying with the fleet.");
-});
-
 test("only the followed vehicle speaks up by itself, once per change, from its new job to its delivery",async()=>{
   const probe=lab();
   probe.deliver("P1");

@@ -2637,6 +2637,15 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     energy.release(i);pins.set(i,here(i));
     log("staysDown",{drone:i+1,charge:Math.round(energy.charge(i))});
   }
+  function groundingOf(i){
+    if(empty.has(i))return aloft(i)?"sinking":"empty";
+    if(stranded.has(i))return "staysDown";
+    if(belowTaken.has(i))return "waitsBelow";
+    const down=grounded.get(i);
+    if(!down)return null;
+    if(!down.landed)return !aloft(i)?"setDown":down.since===null?"settingDown":"waitsBelow";
+    return aloft(i)?null:"setDown";
+  }
   function flightless(i){
     return empty.has(i)||stranded.has(i);
   }
@@ -2817,6 +2826,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   const fleetVehicles=poses.map((_,i)=>({id:"D"+(i+1),kind:"drone",air:true,speed:motion.cruise,payload:droneLift,range:energy?.range??Infinity,whPerKm:energy?.whPerKm,index:i,rangeKm:energy?energy.range/perMetre/1000:0,
     pose:()=>({x:poses[i].x,y:poses[i].y,z:poses[i].z,yaw:poses[i].yaw}),
     get standing(){return stopped()&&!excused(i);},
+    get grounding(){return groundingOf(i);},
     routeTo:(point,from,{payload,handling=false})=>{
       const at=from??poses[i];
       return droneRoute(i,point,at,payload,handling?winchDown+winchUp:0,routes.path(at,point));
