@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {expedition,vehicleCommand,worldRequest,understands} from "../../scripts/flight.js";
+import {expedition,labelCells,vehicleCommand,worldRequest,understands} from "../../scripts/flight.js";
 import {placeChargers} from "../../scripts/energy.js";
 import {placeDeliveryPoints,parcelKinds} from "../../scripts/delivery.js";
 import {createDrone} from "../../scripts/drone.js";
@@ -173,6 +173,51 @@ test("keep going leaves a trip alone while it is flown, and releases a drone tha
   assert.equal(errand().arrived,true);
   assert.equal((await s.hear("D3, keep going")).said[0].text,"I'm surveying with the fleet again because you asked.");
   assert.equal(errand(),undefined);
+});
+
+const blank=new Uint8ClampedArray(160*96*4);
+function labelled(id){
+  const pixels=new Uint8ClampedArray(160*96*4),cells=labelCells(id).map(colour=>[1,3,5].map(at=>parseInt(colour.slice(at,at+2),16)));
+  for(let y=0;y<36;y++)for(let x=0;x<36;x++)pixels.set([...cells[6*Math.floor(y/6)+Math.floor(x/6)],255],((30+y)*160+x+62)*4);
+  return pixels;
+}
+const doing=async(s,id)=>(await s.hear(id+", what are you doing?")).said[0].text;
+const settled=s=>s.rows.some(row=>row.event==="arrived"&&row.drone===undefined);
+const idle=s=>["D1","D2","D3","D4","D5","D6"].filter(id=>!s.drone.errands.some(one=>"D"+(one.index+1)===id)&&["working","charged"].includes(s.drone.energy.drones[Number(id.slice(1))-1]));
+
+test("once the fleet has flown home or to a place, its drones say they are there until the next order for all",async()=>{
+  for(const [command,going,there,all] of [["fly home","I'm flying home with the fleet.","I'm home, as the fleet was ordered.","We're home."],["go to north grove","I'm flying to north grove with the fleet.","I'm at north grove, as the fleet was ordered.","We're at north grove."]]){
+    const s=lab();
+    fly(s,8);
+    await s.hear(command);
+    const [first]=idle(s);
+    assert.equal(await doing(s,first),going);
+    assert.ok((fly(s,240,()=>settled(s)),settled(s)),command);
+    const [id]=idle(s);
+    assert.equal(await doing(s,id),there);
+    assert.ok((await s.hear("everyone, what are you doing?")).said[0].text.startsWith(all),(await s.hear("everyone, what are you doing?")).said[0].text);
+    await s.hear("survey");
+    fly(s,2);
+    assert.equal(await doing(s,idle(s)[0]),"I'm surveying with the fleet.");
+  }
+});
+
+test("a parcel that is found is said to be found and watched, and looked for again only once it is lost",async()=>{
+  const s=lab(),red=s.drone.core.packages.map(({color})=>color).find(([colour])=>colour==="red")[2];
+  const look=pixels=>{fly(s,240,()=>s.drone.scanning);assert.ok(s.drone.scanning);const seen=s.drone.cameraIndex;while(s.drone.scanning)s.drone.observe(s.drone.cameraIndex===seen?pixels:blank,160,96);};
+  await s.hear("find the red parcel");
+  assert.equal(await doing(s,idle(s)[0]),"I'm looking for the red parcel with the fleet.");
+  look(labelled(red));
+  const found=s.rows.find(row=>row.event==="confirmed"),watcher="D"+found.drone;
+  assert.equal(await doing(s,watcher),"I've found the red parcel, and I'm watching it.");
+  const other=idle(s).find(id=>id!==watcher);
+  assert.equal(await doing(s,other),"I'm with the fleet. Drone "+found.drone+" has found the red parcel and is watching it.");
+  assert.equal((await s.hear("everyone, what are you doing?")).said[0].text,"We've found the red parcel, and Drone "+found.drone+" is watching it. Name one vehicle to ask it more.");
+  while(!s.rows.some(row=>row.event==="lost"))look(blank);
+  assert.equal(await doing(s,other),"I'm looking for the red parcel with the fleet.");
+  look(labelled(red));
+  await s.hear("survey");
+  assert.equal(await doing(s,watcher),"I'm surveying with the fleet.");
 });
 
 test("orders the simulator already took reach it unchanged, and are answered",async()=>{

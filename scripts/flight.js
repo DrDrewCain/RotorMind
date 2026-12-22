@@ -2637,6 +2637,9 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     energy.release(i);pins.set(i,here(i));
     log("staysDown",{drone:i+1,charge:Math.round(energy.charge(i))});
   }
+  function onStation(i){
+    return order?.type==="fly"&&Boolean(slots?.[i])&&distance(poses[i],slots[i])<.05&&Math.abs(poses[i].y-slots[i].y)<.05;
+  }
   function groundingOf(i){
     if(empty.has(i))return aloft(i)?"sinking":"empty";
     if(stranded.has(i))return "staysDown";
@@ -2827,6 +2830,8 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
     pose:()=>({x:poses[i].x,y:poses[i].y,z:poses[i].z,yaw:poses[i].yaw}),
     get standing(){return stopped()&&!excused(i);},
     get grounding(){return groundingOf(i);},
+    get stationed(){return onStation(i);},
+    get watching(){return lock?.index===i;},
     routeTo:(point,from,{payload,handling=false})=>{
       const at=from??poses[i];
       return droneRoute(i,point,at,payload,handling?winchDown+winchUp:0,routes.path(at,point));

@@ -12,7 +12,7 @@ import {changeWords,fleetOrder,fleetWords,natural,planOf,vehicleOf} from "./vehi
 /** @typedef {import("./plain_command.js").PlainRequest} PlainRequest */
 /** @typedef {{x:number,z:number}} Spot */
 /** @typedef {{id:string,kind:string,from?:{name?:string,x:number,z:number}|null,to?:{name?:string}|null,status:string,vehicle:string|null}} Order */
-/** @typedef {{id:string,kind:string,charge?:number,busy:boolean,standing?:boolean,grounding?:Vehicle["down"],pose:()=>Spot}} FleetVehicle */
+/** @typedef {{id:string,kind:string,charge?:number,busy:boolean,standing?:boolean,grounding?:Vehicle["down"],stationed?:boolean,watching?:boolean,pose:()=>Spot}} FleetVehicle */
 /** @typedef {{index:number,id:string|null,label:string,arrived:boolean,kind:string,carrying:boolean,winch:{stage:string}|null}} Errand */
 /** @typedef {{x:number,z:number,color:readonly [string,number,number]}} Labelled */
 /**
@@ -83,7 +83,7 @@ export function createTalk({fleet,followed,watching,decisions,say,stuck=()=>null
     const job=jobOf(vehicle,handle,orders),{x,z}=vehicle.pose();
     const booked=drone?handle.errands.find(one=>one.index===index)?.id??null:orders.find(one=>one.vehicle===vehicle.id&&(one.status==="assigned"||one.status==="carrying"))?.id??null;
     const charging=power==="charging"||power==="to charger"||power==="queued";
-    return {id:vehicle.id,kind:vehicle.kind,charge:vehicle.charge??null,held:vehicle.standing??false,down:vehicle.grounding??null,power,stuck:drone?null:stuck(vehicle.id),busy:vehicle.busy,x,z,job,
+    return {id:vehicle.id,kind:vehicle.kind,charge:vehicle.charge??null,held:vehicle.standing??false,stationed:vehicle.stationed??false,watching:vehicle.watching??false,down:vehicle.grounding??null,power,stuck:drone?null:stuck(vehicle.id),busy:vehicle.busy,x,z,job,
       cause:causeOf(vehicle.id,charging,booked,job!==null)};
   }
   /** @param {Fleet} handle @returns {Scene} */

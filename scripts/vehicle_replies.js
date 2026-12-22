@@ -8,7 +8,7 @@ import {reasonFor,UNEXPLAINED} from "./decision_view.js";
 /** @typedef {{entry:Entry,earlier:Entry|null}} Decided */
 /** @typedef {{how:"asked"|"dispatched"|"battery"|"charge asked",label:string,charge:number|null,charger:string|null,decided:Decided|null}} Cause */
 /** @typedef {"settingDown"|"waitsBelow"|"setDown"|"staysDown"|"sinking"|"empty"} Grounding */
-/** @typedef {{id:string,kind:string,charge:number|null,held:boolean,down:Grounding|null,power:string|null,stuck:string|null,busy:boolean,x:number,z:number,job:Job|null,cause:Cause|null}} Vehicle */
+/** @typedef {{id:string,kind:string,charge:number|null,held:boolean,stationed:boolean,watching:boolean,down:Grounding|null,power:string|null,stuck:string|null,busy:boolean,x:number,z:number,job:Job|null,cause:Cause|null}} Vehicle */
 /** @typedef {{name:string,colour:string|null,x:number,z:number,ordered:boolean}} Parcel */
 /** @typedef {{vehicles:Vehicle[],followed:string|null,stopped:boolean,order:string|null,parcels:Parcel[],metresPerUnit:number}} Scene */
 /** @typedef {{by:string|null,say:string}} Reply */
@@ -49,6 +49,30 @@ export function orderWords(order){
   if(order==="Home")return "flying home";
   if(SEARCHED.test(order))return "looking for the "+order;
   return (RELATIVE.test(order)?"flying ":"flying to ")+natural(order);
+}
+
+/** @param {string} order */
+const placeWords=order=>order==="Home"?"home":RELATIVE.test(order)?"in place, "+natural(order)+" from where the order was given":"at "+natural(order);
+
+/** @param {Scene} scene */
+const watcherIn=scene=>scene.order!==null&&SEARCHED.test(scene.order)?scene.vehicles.find(one=>one.watching)??null:null;
+
+/** @param {Scene} scene @param {Vehicle} vehicle */
+function withFleet(scene,vehicle){
+  const watcher=watcherIn(scene);
+  if(watcher?.id===vehicle.id)return "I've found the "+scene.order+", and I'm watching it.";
+  if(watcher)return "I'm with the fleet. "+spokenId(watcher.id)+" has found the "+scene.order+" and is watching it.";
+  if(vehicle.stationed&&scene.order!==null)return "I'm "+placeWords(scene.order)+", as the fleet was ordered.";
+  return "I'm "+orderWords(scene.order)+" with the fleet.";
+}
+
+/** @param {Scene} scene */
+function fleetDoing(scene){
+  const watcher=watcherIn(scene),free=scene.vehicles.filter(one=>isDrone(one)&&!one.job&&!one.down&&!powerWords(one));
+  if(scene.stopped)return "The fleet is stopped.";
+  if(watcher)return "We've found the "+scene.order+", and "+spokenId(watcher.id)+" is watching it.";
+  if(scene.order!==null&&free.length>0&&free.every(one=>one.stationed))return "We're "+placeWords(scene.order)+".";
+  return "We're "+orderWords(scene.order)+".";
 }
 
 /** @param {string} label */
@@ -120,13 +144,13 @@ export function doingWords(scene,vehicle){
   if(charging)return charging;
   const job=vehicle.job;
   if(vehicle.held)return "The fleet is stopped, so I'm holding."+(job&&job.kind!=="hold"?" My job is still: "+job.label+".":"");
-  return job?droneJob(job):"I'm "+orderWords(scene.order)+" with the fleet.";
+  return job?droneJob(job):withFleet(scene,vehicle);
 }
 
 /** @param {Scene} scene @param {Vehicle} vehicle */
 function whereWords(scene,vehicle){
   if(vehicle.job||vehicle.down||powerWords(vehicle)||vehicle.held)return doingWords(scene,vehicle);
-  return isDrone(vehicle)?"I have no destination of my own. I'm "+orderWords(scene.order)+" with the fleet.":groundJob(vehicle);
+  return isDrone(vehicle)?"I have no destination of my own. "+withFleet(scene,vehicle):groundJob(vehicle);
 }
 
 /** @param {Scene} scene @param {Vehicle} vehicle */
@@ -182,12 +206,18 @@ function deliverWords(vehicle){
 /** @type {Readonly<Record<"home"|"stop"|"charge",readonly [string,string]>>} */
 const ORDERS=Object.freeze({home:["come home","I'm flying home because you asked."],stop:["stop","I'm holding here because you asked."],charge:["charge","I'm going to charge because you asked."]});
 
+/** @param {Scene} scene @param {Vehicle} vehicle */
+function rejoined(scene,vehicle){
+  if(vehicle.stationed||watcherIn(scene))return "I'm back with the fleet because you asked. "+withFleet(scene,vehicle);
+  return "I'm "+orderWords(scene.order)+" with the fleet again because you asked.";
+}
+
 /** @param {Scene} scene @param {Vehicle} vehicle @returns {Omit<Plan,"by">} */
 function carryOn(scene,vehicle){
   if(scene.stopped)return {say:"The whole fleet is stopped, so I can't carry on alone. Say carry on without a name to start every drone again."};
   if(vehicle.down)return {say:"I can't carry on yet. "+DOWN[vehicle.down]};
   const job=vehicle.job;
-  if(job&&(job.kind==="hold"||job.arrived&&(job.kind==="home"||job.kind==="typed")))return {send:vehicle.id+" back to survey",say:"I'm "+orderWords(scene.order)+" with the fleet again because you asked."};
+  if(job&&(job.kind==="hold"||job.arrived&&(job.kind==="home"||job.kind==="typed")))return {send:vehicle.id+" back to survey",say:rejoined(scene,vehicle)};
   return {say:"Nothing is holding me up. "+doingWords(scene,vehicle)};
 }
 
@@ -217,7 +247,7 @@ export function fleetOrder(request){
 export function planOf(scene,request){
   if(request.who==="all"){
     if(request.kind==="negated")return {by:null,say:"Nothing was changed."};
-    if(request.kind==="ask")return {by:null,say:scene.stopped?"The fleet is stopped.":"We're "+orderWords(scene.order)+". Name one vehicle to ask it more."};
+    if(request.kind==="ask")return {by:null,say:fleetDoing(scene)+(scene.stopped?"":" Name one vehicle to ask it more.")};
     return {by:null,say:"Name one drone for that, for example Drone 1."};
   }
   const id=request.who??scene.followed,vehicle=scene.vehicles.find(one=>one.id===id);
