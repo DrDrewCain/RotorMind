@@ -1,8 +1,8 @@
-import {seeded,insideRings,gridMax,fillRings,drawnSolids,footprintArea,unitRing} from "./city_layer.js";
+import {seeded,insideRings,gridAt,gridMax,fillRings,drawnSolids,signedArea,footprintArea,unitRing} from "./city_layer.js";
 import {rotorOf} from "./model_loader.js";
 
-const SEGMENT_CELL=8,SPOT_CELL=4,KEEP=Object.freeze({start:12,charger:4,point:4,crate:2,zone:1});
-const KERB=Object.freeze({step:7,setback:.5,least:5}),PATH_GAP_M=.3,ROAD_GAP_M=.25,ROOF_EDGE_M=.7,WALL_REACH_M=16,LANE_GAP_M=6;
+const SEGMENT_CELL=8,LINE_REACH=4,SPOT_CELL=4,KEEP=Object.freeze({start:12,charger:4,point:4,crate:2,zone:1});
+const KERB=Object.freeze({step:7,setback:.5,least:5}),PATH_GAP_M=.3,ROAD_GAP_M=.25,ROOF_EDGE_M=.7,WALL_REACH_M=16,HEADROOM_M=2.2,LANE_GAP_M=Object.freeze({river:14,other:6});
 const SPAN_M=Object.freeze([6.5,9.2]),ARM_OUT_M=1.1,FOOT_M=.7;
 const TRIES=60,NEAR_BIAS=[.35,1.3];
 
@@ -36,6 +36,20 @@ export const PROP_RULES=Object.freeze([
   ...rule("kerb",40,45,"street_slat_bench","street_litter_bin","street_flower_planter","street_bowl_planter"),
   ...rule("kerb",30,60,"street_hydrant","street_cycle_rack","street_chain_bollards","street_utility_cabinet"),
   ...rule("kerb",18,90,"street_post_box","street_phone_box","street_ev_charger","street_pay_station","street_finger_post","street_info_totem"),
+  ...rule("playground",16,14,"leisure_play_tower","leisure_swings","leisure_climbing_dome","leisure_roundabout","leisure_seesaw"),
+  ...rule("park",8,200,"leisure_gazebo"),
+  ...rule("park",30,18,"leisure_picnic_table"),
+  ...rule("park",12,60,"leisure_table_tennis"),
+  ...rule("bank",24,20,"leisure_rowing_boat"),
+  ...rule("bank",14,30,"leisure_canal_boat","leisure_motor_launch"),
+  ...rule("open",10,60,"leisure_sailing_yacht","leisure_pedal_boat"),
+  ...rule("open",8,120,"leisure_channel_buoy"),
+  ...rule("tower",4,90,"works_tower_crane"),
+  ...rule("works",10,30,"works_cabin","works_excavator","works_mixer","works_generator"),
+  ...rule("works",6,60,"works_roller","works_light_tower","works_skip"),
+  wall(0,12,90,"works_scaffold"),
+  ...rule("kerb",10,140,"works_skip","works_generator"),
+  ...rule("kerb",5,260,"works_light_tower","works_roller","works_mixer","works_excavator","works_cabin"),
   ...rule("kerb",12,120,"street_recycling_bank","street_drinking_fountain","street_clock")
 ]);
 
@@ -47,7 +61,7 @@ export const PLANT_MODELS=Object.freeze(["rooftop_condensers","rooftop_turbine_v
 function segmentsOf(lists){
   const cells=new Map();
   for(const {line,half} of lists)for(let i=1;i<line.length;i++){
-    const [ax,az]=line[i-1],[bx,bz]=line[i],pad=half+2,item=[ax,az,bx,bz,half];
+    const [ax,az]=line[i-1],[bx,bz]=line[i],pad=half+LINE_REACH,item=[ax,az,bx,bz,half];
     const i0=Math.floor((Math.min(ax,bx)-pad)/SEGMENT_CELL),i1=Math.floor((Math.max(ax,bx)+pad)/SEGMENT_CELL);
     const j0=Math.floor((Math.min(az,bz)-pad)/SEGMENT_CELL),j1=Math.floor((Math.max(az,bz)+pad)/SEGMENT_CELL);
     for(let a=i0;a<=i1;a++)for(let b=j0;b<=j1;b++){
@@ -60,7 +74,7 @@ function segmentsOf(lists){
 }
 
 function lineGap(cells,x,z){
-  let least=2;
+  let least=LINE_REACH;
   for(const [ax,az,bx,bz,half] of cells.get(Math.floor(x/SEGMENT_CELL)+":"+Math.floor(z/SEGMENT_CELL))??[]){
     const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));
     least=Math.min(least,Math.hypot(x-ax-t*dx,z-az-t*dz)-half);
@@ -211,13 +225,12 @@ function bankSpots(area){
   const s=area.scale,out=[];
   for(const {rings} of area.water){
     if(footprintArea(rings)<900*s*s)continue;
-    for(const ring of rings)for(let i=0;i<ring.length;i++){
+    for(const [k,ring] of rings.entries())for(let i=0,side=(signedArea(ring)>0)===(k===0)?1:-1;i<ring.length;i++){
       const [px,pz]=ring[i],[qx,qz]=ring[(i+1)%ring.length],length=Math.hypot(qx-px,qz-pz);
       if(length<8*s)continue;
       const ux=(qx-px)/length,uz=(qz-pz)/length;
       for(let at=length/2%(14*s)+2*s;at<length-3*s;at+=14*s){
-        const x=px+ux*at,z=pz+uz*at,side=insideRings(rings,x-uz*.1,z+ux*.1)?1:-1;
-        out.push({x,z,nx:-uz*side,nz:ux*side,rings});
+        out.push({x:px+ux*at,z:pz+uz*at,nx:-uz*side,nz:ux*side,rings});
       }
     }
   }
@@ -235,6 +248,7 @@ function settings(area,world,random){
     park:()=>groundSpots(of(area.green,"park","garden","grass"),random,500*m2),
     playground:()=>groundSpots(of(area.green,"playground"),random,60*m2),
     depot:()=>groundSpots(of(area.land,"railway"),random,200*m2),
+    tower:()=>made.get("works")??groundSpots(of(area.land,"construction"),random,150*m2),
     works:()=>groundSpots(of(area.land,"construction"),random,150*m2),
     yard:()=>groundSpots([...of(area.land,"industrial","commercial","retail","railway"),...of(area.surfaces,"plaza")],random,300*m2),
     open:()=>groundSpots(area.water.filter(w=>footprintArea(w.rings)>=6000*m2),random,1500*m2),
@@ -268,7 +282,7 @@ function judge(site,kept){
   const area=site.city,world=area.world,s=area.scale,[x0,x1,z0,z1]=area.extent,keeper=spotKeeper();
   const roads=segmentsOf(area.roads.filter(r=>!r.t).map(r=>({line:r.line,half:r.w/2})));
   const paths=segmentsOf(area.paths.map(p=>({line:p.line,half:(p.w??2*s)/2})));
-  const lanes=segmentsOf(area.waterways.map(w=>({line:w.line,half:0})));
+  const lanes=segmentsOf(area.waterways.map(w=>({line:w.line,half:(LANE_GAP_M[w.k]??LANE_GAP_M.other)*s})));
   const built=solidIndex([...area.buildings,...area.parts]);
   const outside=unit=>{
     const [a,b,c,d]=boundsOf(unitRing(unit));
@@ -278,25 +292,37 @@ function judge(site,kept){
   const land=(unit,probes)=>heightOver(world,unitRing(unit))===0&&offRoad(probes)&&probes.every(([x,z])=>
     lineGap(paths,x,z)>=PATH_GAP_M*s&&area.waterAt(x,z)===null&&insideRings([area.outline],x,z));
   const afloat=(unit,probes,spot)=>heightOver(world,unitRing(unit))===0&&offRoad(probes)&&probes.every(([x,z])=>
-    insideRings(spot.rings,x,z)&&lineGap(lanes,x,z)>=Math.min(1.9,LANE_GAP_M*s));
+    gridAt(world.water,x,z)&&lineGap(lanes,x,z)>=0)&&probes.every(([x,z])=>insideRings(spot.rings,x,z));
   const inside=(unit,spot,edge)=>probesOf({...unit,w:unit.w+2*edge,d:unit.d+2*edge}).every(([x,z])=>insideRings(spot.rings,x,z));
   const roofed=(unit,probes,spot)=>inside(unit,spot,ROOF_EDGE_M*s)&&!spot.rings.some(ring=>ring.some(([x,z])=>insideRings([unitRing(unit)],x,z)))
     &&Math.abs(heightOver(world,unitRing(unit))-spot.base)<1e-3;
   const walled=(unit,probes,spot)=>{
     if(spot.length<unit.w+.6*s||spot.top<unit.base+unit.h)return false;
+    if(unit.base<HEADROOM_M*s&&probes.some(([a,b])=>lineGap(paths,a,b)<PATH_GAP_M*s))return false;
     const out=unit.d/2+2.4*s,x=unit.x+spot.nx*out,z=unit.z+spot.nz*out;
     const face=probes.map(([a,b])=>[a+spot.nx*.05*unit.d,b+spot.nz*.05*unit.d]).filter(([a,b])=>(a-unit.x)*spot.nx+(b-unit.z)*spot.nz>-unit.d*.05);
     return !face.some(([a,b])=>built(a,b))&&gridMax(world.heights,x-.1,x+.1,z-.1,z+.1)===0&&offRoad(probes)&&lineGap(roads,x+spot.nx*2*s,z+spot.nz*2*s)<WALL_REACH_M*s/2;
   };
   const footed=on=>unit=>heightOver(world,unitRing(unit))===0&&feetOf({...unit,on},s).every(foot=>land(foot,probesOf(foot)));
-  const tests={arm:footed("arm"),span:footed("span"),roof:roofed,wall:walled,bank:afloat,open:afloat};
+  const towered=(unit,_,spot)=>{
+    const foot={...unit,w:TOWER.foot*s,d:TOWER.foot*s},probes=probesOf(foot);
+    return heightOver(world,unitRing(unit))<TOWER.jib*s&&land(foot,probes)&&probes.every(([x,z])=>insideRings(spot.rings,x,z));
+  };
+  const tests={tower:towered,arm:footed("arm"),span:footed("span"),roof:roofed,wall:walled,bank:afloat,open:afloat};
   const fits=(on,unit,spot)=>{
     if(outside(unit)||unit.base+unit.h>world.tallest)return false;
     const probes=probesOf(unit);
-    if(spot.rings&&on!=="roof"&&!probes.every(([x,z])=>insideRings(spot.rings,x,z)))return false;
+    if(HELD.has(on)&&!probes.every(([x,z])=>insideRings(spot.rings,x,z)))return false;
     return keeper.free(unit.x,unit.z,Math.hypot(unit.w,unit.d)/2)&&(tests[on]??land)(unit,probes,spot);
   };
   return {fits,take:unit=>keeper.add(unit.x,unit.z,Math.hypot(unit.w,unit.d)/2)};
+}
+
+function towerSolids(unit,s){
+  const parts=[{...unit,w:TOWER.foot*s,d:TOWER.foot*s}];
+  for(let u=TOWER.back+TOWER.slice/2;u<TOWER.out;u+=TOWER.slice)
+    parts.push({...unit,x:unit.x+u*s*Math.cos(unit.yaw),z:unit.z+u*s*Math.sin(unit.yaw),w:TOWER.slice*s,d:TOWER.depth*s,h:TOWER.top*s});
+  return parts;
 }
 
 function raise(world,unit){
@@ -326,18 +352,25 @@ function crowdedBy(placed,{x,z},gap){
   return placed.some(p=>Math.hypot(p.x-x,p.z-z)<gap);
 }
 
+function nearest(list,distanceOf,limit){
+  const far=Float64Array.from(list,distanceOf),edge=far.length>limit?far.slice().sort()[limit-1]:Infinity,kept=[];
+  for(let i=0;i<list.length;i++)if(far[i]<=edge)kept.push(i);
+  return kept.sort((a,b)=>far[a]-far[b]).slice(0,limit).map(i=>list[i]);
+}
+
+const HELD=new Set(["plaza","park","playground","works","yard","depot"]),TOWER=Object.freeze({foot:4.6,jib:26,back:-9,out:28,top:28.9,depth:1.5,slice:1});
+
 function placeRule({model,on,cap,gap,lift=0,under=Infinity},{shelf,spots,court,site,order}){
   const [w,d,h]=shelf(model).box.map(v=>v*site.city.scale),s=site.city.scale,placed=[];
-  const candidates=order(spots(on));
-  let tries=cap*TRIES;
+  const candidates=order(spots(on),cap*TRIES);
   for(const spot of candidates){
-    if(placed.length>=cap||!tries--)break;
+    if(placed.length>=cap)break;
     if(spot.base>under*s)continue;
     const unit=unitAt(on,spot,{w,d,h},s,lift);
     if(crowdedBy(placed,unit,gap*s)||!court.fits(on,unit,spot))continue;
     if(on==="bank"||on==="open")unit.base=site.city.waterAt(unit.x,unit.z)??0;
     court.take(unit);
-    raise(site.city.world,unit);
+    for(const solid of on==="tower"?towerSolids(unit,s):[unit])raise(site.city.world,solid);
     placed.push(propOf(model,shelf,{...unit,on}));
   }
   return placed;
@@ -372,7 +405,7 @@ export function placeProps(site,manifest){
   const shelf=modelShelf(manifest),rules=PROP_RULES.filter(r=>shelf(r.model));
   if(!rules.length)return site;
   const random=seeded((site.seed^0x70726f70)>>>0),[sx,sz]=site.start;
-  const order=list=>list.map(spot=>[Math.hypot(spot.x-sx,spot.z-sz)*(NEAR_BIAS[0]+NEAR_BIAS[1]*random()),spot]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]);
+  const order=(list,limit)=>nearest(list,spot=>Math.hypot(spot.x-sx,spot.z-sz)*(NEAR_BIAS[0]+NEAR_BIAS[1]*random()),limit);
   const spots=settings(site.city,site.city.world,random),court=judge(site,keptClear(site));
   const props=dressPlant(site,shelf,random);
   for(const r of rules)props.push(...placeRule(r,{shelf,spots,court,site,order}));

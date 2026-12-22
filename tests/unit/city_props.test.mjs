@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {citySite,gridMax,insideRings,unitRing} from "../../scripts/city_layer.js";
 import {placeChargers,placeDeliveryPoints} from "../../scripts/drone.js";
-import {PAD_CRAFT,PROP_RULES,feetOf,placeProps} from "../../scripts/city_props.js";
+import {PAD_CRAFT,PLANT_MODELS,PROP_RULES,feetOf,placeProps} from "../../scripts/city_props.js";
+import {STREET_MODELS} from "../../scripts/ground.js";
 import {prepareSite} from "../../scripts/world_setup.js";
 import {airspace} from "../../scripts/flight.js";
 import {readCity} from "./city_file.mjs";
@@ -71,7 +72,7 @@ test("every prop is part of the height map and of the flight solids",()=>{
 
 test("ground props stand off roads, paths and water",()=>{
   const {roads,paths,scale}=dressed.city;
-  const ground=standing.filter(q=>!["roof","pad","wall","bank","open"].includes(q.on)).flatMap(q=>["arm","span"].includes(q.on)?feetOf(q,scale).map(f=>({...f,model:q.model})):[q]);
+  const ground=standing.filter(q=>!["roof","pad","wall","bank","open","tower"].includes(q.on)).flatMap(q=>["arm","span"].includes(q.on)?feetOf(q,scale).map(f=>({...f,model:q.model})):[q]);
   assert.ok(ground.some(p=>p.on==="arm")&&ground.some(p=>p.on==="span"));
   for(const p of ground)for(const [x,z] of [...unitRing(p),[p.x,p.z]]){
     for(const r of roads)if(!r.t)assert.ok(lineGap(r.line,x,z)>r.w/2,p.model+" on "+(r.n??r.id));
@@ -81,8 +82,31 @@ test("ground props stand off roads, paths and water",()=>{
 });
 
 test("floating props stay in the water",()=>{
-  for(const p of standing.filter(q=>["bank","open"].includes(q.on)))for(const [x,z] of unitRing(p))
+  const afloat=standing.filter(q=>["bank","open"].includes(q.on));
+  assert.ok(new Set(afloat.map(p=>p.model)).size>=6);
+  for(const p of afloat)for(const [x,z] of unitRing(p))
     assert.ok(dressed.city.water.some(w=>insideRings(w.rings,x,z)),p.model+" is ashore");
+});
+
+test("a tower crane is solid along its mast and jib and nowhere else",()=>{
+  const {scale:s,solids}=dressed.city,cranes=standing.filter(p=>p.model==="works_tower_crane");
+  assert.ok(cranes.length>0);
+  for(const {x,z,yaw} of cranes){
+    const topAt=(along,aside)=>{
+      const px=x+(along*Math.cos(yaw)-aside*Math.sin(yaw))*s,pz=z+(along*Math.sin(yaw)+aside*Math.cos(yaw))*s;
+      return Math.max(0,...solids.filter(([a,b,w,d])=>Math.abs(px-a)<=w/2&&Math.abs(pz-b)<=d/2).map(b=>b[4]))/s;
+    };
+    assert.ok(topAt(0,0)>=33);
+    for(const along of [-8.5,8,18,27])assert.ok(topAt(along,0)>=28,"open air on the jib at "+along);
+    for(const [along,aside] of [[15,9],[15,-9],[-20,0],[-26,0]])assert.ok(topAt(along,aside)<28,"solid air at "+along+", "+aside);
+  }
+});
+
+test("every new model stands in the city, drives its streets or is named as gallery only",()=>{
+  const used=new Set([...PROP_RULES.map(r=>r.model),...PAD_CRAFT,...PLANT_MODELS,...STREET_MODELS]);
+  const made=manifest.models.filter(m=>["craft","traffic","street","rooftop","leisure","works"].includes(m.family)).map(m=>m.name).filter(n=>!n.startsWith("craft_rotor_"));
+  assert.ok(made.length>=100,String(made.length));
+  assert.deepEqual(made.filter(n=>!used.has(n)).sort(),["craft_airship","leisure_footbridge","rooftop_dormer"]);
 });
 
 test("each rule keeps to its cap and spacing",()=>{
