@@ -1,0 +1,34 @@
+{
+  "source": "https://github.com/Mercy2Green/UAV-Flight-Datatset/tree/02262cac38d514b79852abdecff4c3114329931b",
+  "credit": "Yu, Shen and Li, UAV-Flight-Datatset v1.0.0, 2023. Keep the source MIT license and citation with the original logs.",
+  "scope": "Fresh measurement replay. Native onboard estimates only. Logs from a single day with repeated aircraft cannot alone establish generalization to unseen vehicles. Never use controls, locations or missions as features. No promotion.",
+  "eligibility": "Audit all 20 files with pyulog 1.4.0. Exclude corruption, HIL, never airborne, invalid velocity. Split on invalid horizontal or vertical velocity, landing, estimator resets or gaps over 120 ms. Land status must be at most 1.1 s old. One second of velocity history at 20 Hz by last published sample, no interpolation. Mask orientation over 100 ms old. One-second steps starting one second after segment start, complete horizons only. Keep all segments and log exclusions. Compare moving windows to training. Reset state across segments. Each delayed label is observed once before the next prediction.",
+  "score": "Test the three frozen epoch-32 readouts once, repeat deterministically. Turn primary. Same 90% thresholds, controls and no-regression rule as turn-policy. Minimum 10 flight logs, 500 forecasts, 100 changes and 30 climbs. No claims of independent sessions for repeated flights of one aircraft. No adaptation across flights.",
+  "models": {
+    "sparse": "cfdec69207c423106826eb81dde9d196fbb9b37798037ff822f719dcac5dbbbf",
+    "expanded": "22bb584bbc77faefd937d230d60d762afbf98da16fc10894606eb49e6252febe",
+    "turn": "978f1a20f0863f747ba76844a52d811c0f9eaddc1a1968d9b499716c7f64ff92"
+  },
+  "files": {
+    "Large/log_81_2022-12-1-15-25-54.ulg": "18e726668d1786e291d15fe8c645193f2c9133a7f82bfbc768eaa4a69fb5a75d",
+    "Large/log_82_2022-12-1-15-26-52.ulg": "9823db2c0836fbb02d55aa31ffde60d301d2a941196baa9f0720435c2642f87c",
+    "Large/log_83_2022-12-1-15-28-30.ulg": "faa8e65309090f340c74f1b3b1a66cd73272c4f5d279ddbc616bc4493910527d",
+    "Large/log_84_2022-12-1-15-31-20.ulg": "3564d04dd6114a9d803de0dd63e47309c6e002fb071c5ac5c4aee746e60989ab",
+    "Large/log_85_2022-12-1-15-33-46.ulg": "ec9573dfd04ffcaab14a6540761880bd832dddb882f69929036fbbd6559edeac",
+    "Mediem/log_22_2022-12-1-15-00-12.ulg": "f008f930316bdef7670e1ddf9d5ce363146a03b80a247d4b346bd695e8ac4baa",
+    "Mediem/log_23_2022-12-1-15-00-22.ulg": "c499ec4af49423c1184c42a5e0cbe9e74166bd8132e4ec03edcf9766489e4910",
+    "Mediem/log_24_2022-12-1-15-02-52.ulg": "7d75eb80103c5c7b636ff76a77899fb03bed35a7a0d43a1f9d2d1e5968aa2ca9",
+    "Mediem/log_25_2022-12-1-15-10-34.ulg": "62fa3b4f48a38b1a39fa648f51974463589eee56b73835a1b62588111e74cbbd",
+    "Mediem/log_26_2022-12-1-15-15-38.ulg": "66b44a6187c1fb56e151e1f98cf75026eaea2dfb8192b4ba57e97b0461df4d7c",
+    "Mediem/log_27_2022-12-1-15-19-08.ulg": "36d39feca9c4d373322703cd97613d3cd915594de910206b4048105cf33f0a19",
+    "Mediem/log_28_2022-12-1-15-20-40.ulg": "6300c55f45e9fa7052f567c79c59e99d55b564d9f4eb8fd34726b921803876e2",
+    "Mediem/log_29_2022-12-1-15-41-02.ulg": "518dc5e6c3e62932d1995c37213cac0c899237bbdaa77cc1a4d1e54e56ca7ce0",
+    "Mediem/log_30_2022-12-1-15-41-16.ulg": "6efbb655d855f9ca83a684c5587d6d6a8579dcef15232c8b4464437109b5eebf",
+    "Mediem/log_31_2022-12-1-15-41-30.ulg": "9f0c70e3ff8d0966d414ff36082425774fa62d1777b50a1d2cc330a6a7035309",
+    "Mediem/log_32_2022-12-1-15-41-58.ulg": "5e9f7d9a67b8989016c25c236870d7e3a7d8d51a80f93fb18e5da66f98db1c64",
+    "Mediem/log_33_2022-12-1-15-42-54.ulg": "a909903c6246c2b61d57d1885d60c9f436ecbc3d92ab255bae2c92ddc9a95135",
+    "Mediem/log_34_2022-12-1-15-43-18.ulg": "2d2b321757c6a58e9e18b882bdfadc7c22e997768346cc6f8c8e2cafdb4ea975",
+    "small/log_58_2022-12-1-14-36-26.ulg": "fb38c1d93e2fdae707fa790f7abaf8ab2972dd4d9ecc45bc55a1fb3c8fa73c3d",
+    "small/log_59_2022-12-1-14-37-52.ulg": "86c0435e8a7866d41276c3f3e96296cb219ea36286e1eca31ae637c810db03c4"
+  }
+}

@@ -1,0 +1,6 @@
+{
+ "replay":"479568891cef088a6a63c9a3459199a56f24f582af07305e6ebe64b8d209bc85",
+ "training":"facc13bb60ab4547ac176c1cefa7ea8df5eb87b876b6cd6c4e8d001fe25c524e",
+ "design":"Retrospective test on the same locked central crops. Reproduce all 160 training steps, both ordered shadow updates, and parent and child predictions from photo-interior. No fitting or weight selection on test images. Report the same full 64-way banks and compare optimal one-to-one assignments for parent alone, interior alone, and equal-weight combination (primary). Standardize doubly centered scores within each face and bank to have equal RMS. No candidate IDs, order priors or labels at inference.",
+ "gate":"Count a match only if every maximum-weight assignment gives it to that row. Ties within 1e-8 count as failures. Check shuffled candidates for every face. Apply unchanged photo-stream thresholds to the combined fixed and adaptive readouts and require no adaptive regression. This is closed-set assignment only, not independent classification. Never replace earlier results or promote the candidate."
+}

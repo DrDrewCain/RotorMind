@@ -1,0 +1,11 @@
+{
+  "reference": "596abb4ff01f58590b2ce25c8e2b0513af7bab0d4605b94900e847982d8a3637",
+  "policy": "c633d1be6479df0ed20039eb4e150c7efa5c26663142160979db8a7fd0931117",
+  "prior": "fe7b30b891361e8742f56b92f05ff8b7a4544bbcc5597b12d5eb122f77acda8e",
+  "delft": "e97e3336848ed99b8e86e93809127ed8c0d67f4efb467e505fb7a73ccc92031e",
+  "chain": "5b4a9146cf4cc7bdc2cab906bc5509d1ceebc1c66f4f78fd508894d631e4ce2c",
+  "source": "https://github.com/idsia-robotics/nanodrone-sysid-benchmark/tree/2d921b57d166fe2debe08a5d39bd07297c5abc39/data",
+  "study": "Compare proportions of measured low-speed reversals. Reuse all 12 official training recordings from direction-chain. Three Melon and 61 Phantom records are overlap checks only. No Delft samples used for optimization. No independent-test claim.",
+  "method": "Same six groups and training settings as flight-delft. The seventh pool has 10640 slots. Control uses previous training sources. Full uses all official nano training windows. Quarter substitutes a fixed random 2660 matching slots with nano examples. All three models draw the same slots with replacement. Fractions describe the pool, not exact minibatch composition.",
+  "gate": "Quarter is the prespecified candidate. Use all flight-delft development gates, comparing against original and full. Lock all weights before replay. No tuning on original or independent tests. No promotion."
+}

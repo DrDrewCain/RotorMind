@@ -46,7 +46,9 @@ def mixed(wave: Tensor, snr: float, gen: torch.Generator) -> tuple[Tensor, Tenso
     return wave + noise, noise
 
 
-def clips(folder: Path, split: str, index: list[dict], seed: int) -> tuple[Tensor, ...]:
+def clips(
+    folder: Path, split: str, index: list[dict], seed: int, *, train_snr: tuple[float, float] = (0.0, 15.0)
+) -> tuple[Tensor, ...]:
     gen = torch.Generator().manual_seed(seed)
     clean, labels, noisy, signal, noise, human = [], [], [], [], [], []
     for row in index:
@@ -60,7 +62,10 @@ def clips(folder: Path, split: str, index: list[dict], seed: int) -> tuple[Tenso
             raise ValueError("Audio mismatch")
         wave = torch.from_numpy(from_pcm(data))
         clean_power = spectrum(wave)
-        snr = float(torch.rand((), generator=gen) * 15) if split == "train" else 5.0
+        snr = 5.0
+        if split == "train":
+            lo, hi = train_snr
+            snr = float(torch.rand((), generator=gen) * (hi - lo) + lo)
         mix, interference_wave = mixed(wave, snr, gen)
         mixture = spectrum(mix)
         frames = sample_frames(mixture)

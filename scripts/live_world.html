@@ -52,9 +52,12 @@ h1{font-size:18px}
 .gate p,#description,footer,.summary{line-height:1.5;color:var(--dim);font-size:13px}
 .gate b{display:block;font-size:14px;margin-bottom:5px;font-weight:560}
 .stamp{font:12px var(--num);color:#c8d6e4;border-top:1px solid var(--line);padding-top:13px;display:grid;grid-template-columns:auto auto;gap:7px}
-.stamp span:nth-child(even){text-align:right}
+.stamp > :nth-child(even){text-align:right}
 .stamp span:nth-child(odd){color:var(--dim)}
 #digest{color:var(--mint)}
+#replayNote{font-size:12px;line-height:1.55;text-align:left;color:#86ddcf;margin:5px 0 0;padding:2px 0;max-width:100%}
+#replayNote:hover{text-decoration:underline}
+#recipe{font-size:12px;margin:8px 0 0}#recipe:empty{display:none}.gate{min-width:0}.gatebody>div{min-width:0}#why{overflow-wrap:anywhere}
 .strip{padding:13px 20px;gap:12px;border-bottom:1px solid var(--line)}
 .sub{gap:9px;color:var(--dim);font-size:12px}
 .tab{font-size:12px;padding:6px 10px}
@@ -84,7 +87,7 @@ footer{gap:14px;margin-top:12px;font-size:12px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:1050px){.cards{grid-template-columns:minmax(0,1fr) 310px}.grid{grid-template-columns:1.7fr 1fr repeat(4,1fr) .8fr}.grid>*:last-child{display:none}.meta small{display:none}.tools{gap:12px}.brand span{font-size:13px}}
 @media(max-width:860px){.cards{grid-template-columns:1fr;gap:12px;margin-bottom:12px}.gate{display:grid;grid-template-columns:1.5fr 1fr;gap:8px 23px;align-items:center;padding:16px}.gate .flex{grid-column:1/-1}.gatebody{margin:0}#ring{height:72px;width:72px}.stamp{border:none;padding:0}.grid{grid-template-columns:1.8fr repeat(4,1fr) .75fr;gap:6px;padding:0 12px}.grid>*:nth-child(2){display:none}.brand span,#uptime,.sub span{display:none}.strip{padding:12px}.domain{font-size:13px;gap:6px}footer{display:block}}
-@media(max-width:610px){header{min-height:62px}.brand{font-size:16px;gap:6px}.brand svg{width:27px}.link{font-size:11px;padding:7px}.tools{gap:10px}.label{font-size:12px}.spot{padding:12px}.modes button{font-size:11px;padding:6px}.meta{font-size:11px;gap:9px}#big{font-size:27px}#diff{font-size:12px}#denom{font-size:10px}.gate{grid-template-columns:1fr}.stamp{display:flex;gap:5px;flex-wrap:wrap;font-size:11px}.stamp span:nth-child(2){margin-right:auto}.grid{grid-template-columns:1.85fr repeat(3,1fr);gap:4px;padding:0 8px;font-size:11px}.grid>*:nth-child(6),.grid>*:nth-child(7){display:none}.domain{font-size:12px;gap:4px}.domain svg{width:15px}.gatebody{gap:14px}.data{height:39px}h1,h2{font-size:15px}.metric{gap:7px}.summary{font-size:11px}#description{padding:12px}.grid>span:first-child{overflow-wrap:anywhere}}
+@media(max-width:610px){header{min-height:62px}.brand{font-size:16px;gap:6px}.brand svg{width:27px}.link{font-size:11px;padding:7px}.tools{gap:10px}.label{font-size:12px}.spot{padding:12px}.modes button{font-size:11px;padding:6px}.meta{font-size:11px;gap:9px}#big{font-size:27px}#diff{font-size:12px}#denom{font-size:10px}.gate{grid-template-columns:1fr}.stamp{gap:5px;font-size:11px;border-top:1px solid var(--line);padding-top:10px}.grid{grid-template-columns:1.85fr repeat(3,1fr);gap:4px;padding:0 8px;font-size:11px}.grid>*:nth-child(6),.grid>*:nth-child(7){display:none}.domain{font-size:12px;gap:4px}.domain svg{width:15px}.gatebody{gap:14px}.data{height:39px}h1,h2{font-size:15px}.metric{gap:7px}.summary{font-size:11px}#description{padding:12px}.grid>span:first-child{overflow-wrap:anywhere}}
 #coreLive{border-top:1px solid var(--line);display:flex;gap:7px 20px;align-items:center;justify-content:space-between;padding:10px 0;flex-wrap:wrap;font-size:12px;color:#b4c8dc}
 #coreLive strong{color:var(--mint);font-weight:550}
 #coreLive code{font-family:var(--num);color:#dce6fa;font-size:11px}
@@ -125,8 +128,16 @@ footer span{display:block}
 </section>
 <section class="gate">
 <div class="flex"><h2>End-to-end readiness</h2><span id="ready"></span></div>
-<div class="gatebody"><div id="ring"></div><div><b id="headline"></b><p id="why"></p></div></div>
-<div class="stamp"><span>Adapter step</span><span id="step"></span><span>Adapter hash</span><span id="digest"></span></div>
+<div class="gatebody"><div id="ring"></div><div><b id="headline"></b><p id="why"></p><button hidden type="button" id="replayNote" aria-label="Inspect the recorded flight replay"></button></div></div>
+<button type="button" class="tab" hidden id="retry">Reconnect now</button>
+<p hidden role="status" id="transition"></p>
+<div class="stamp" id="stamp">
+<span>Run started</span><time id="runStarted"></time>
+<span>Training step</span><span id="step"></span>
+<span>Last update</span><time id="lastUpdate"></time>
+<span id="adapterLabel">Saved adapter</span><span id="digest"></span>
+<span>Validated at <span id="validatedStep"></span></span><span id="validatedHash"></span>
+</div><p id="recipe"></p>
 </section>
 </div>
 <section>
@@ -150,8 +161,8 @@ const names={
  time:["Arrival time","orders","Delivered orders with duration estimates within 10% of elapsed time."],
  energy:["Energy use","orders","Delivered orders with energy estimates within 10% of consumption."],
  action:["Voice → parcel","requests","Recognize a spoken request and locate the correct slot from an earlier tag observation."],
- recorded:["Recorded flight","steps","EuRoC replay completed. Each one-second direction was scored before updating."],
- simulation:["Simulated flight","steps","Fresh simulator directions scored before each update. No route hints."],
+ recorded:["Recorded flight","steps","Separate motion predictor · EuRoC replay. Simulation updates cannot change past scores."],
+ simulation:["Simulated flight","steps","Separate motion predictor · One second ahead without route hints."],
  reject_unknown:["Unknown audio","clips","Fraction of noncommand clips correctly ignored."],
  reject_corrupt:["Corrupt tags","tags","Complement check on damaged tags. This check uses a fixed rule."]};
 for(const key of ["background","floor","wall","crate","dock"])names["recall_"+key]=[key[0].toUpperCase()+key.slice(1)+" recall","pixels","Correctly classified pixels among all "+key+" pixels."];
@@ -172,6 +183,7 @@ const fmt=n=>n==null?"—":n.toLocaleString("en-US"), rate=c=>c?.[1]?c[0]/c[1]:n
 const pct=v=>v==null?"—":(100*v).toFixed(2)+"%";
 const diff=(a,b)=>a==null||b==null?"—":(a>b?"+":"")+(100*(a-b)).toFixed(2)+" pp";
 const tone=(a,b=.9)=>a==null?"":a>=b?"high":"low";
+let connected=false,pending,timer,changedRun=false,outdated=false;
 let state,focusKey="action",fixed=false,guards=false;
 function graph(values,base,mini){
  const w=mini?150:Math.max(220,$("plot").clientWidth),h=mini?27:108,l=mini?2:39,r=w-7,t=mini?4:9,b=h-t;
@@ -203,6 +215,7 @@ function row(k){
  const live=motion?.window??state.window[k],trail=motion?.history??state.history.map(o=>o[k]).filter(Number.isFinite);
  return {motion,score,base,live,trail,a:rate(score),b:rate(base)};
 }
+function replayTotal(){return state.motion?.recorded?.expected??448}
 function detail(){
  const k=focusKey,{motion,score,base,live,trail,a,b}=row(k),[name,unit,explain]=names[k];
  const data=fixed?score:live,original=fixed?b:motion?rate(motion.originalWindow):rate(state.control[k]);
@@ -216,12 +229,27 @@ function detail(){
  const [tag,body]=[document.createElement("b"),document.createElement("span")];
  tag.textContent=name+"  ·  ";
  body.textContent=explain+" "+(motion?fmt(motion.helped)+" improved and "+fmt(motion.hurt)+" worsened vs original.":fmt(state.totals[k]?.[1])+" training "+unit+" scored. ")+(score?" "+fmt(score[0])+" of "+fmt(score[1])+" correct on "+(motion?"the full stream.":"validation."):"");
+ const split=(pairs)=>pairs.filter(([,v])=>v?.[1]).map(([label,v])=>label+" "+fmt(v[0])+"/"+fmt(v[1])).join(" · ");
+ const metrics=state.validation;
+ const info=k==="panorama"?split([["Sides",metrics.panorama_sides],["Up",metrics.panorama_up],["Down",metrics.panorama_down]]):
+ k==="action"?split([["Understood",metrics.action_heard],["Correct slot when understood",metrics.action_slot]]):
+ motion?.directions?split([["Climb",motion.directions.climb],["Descend",motion.directions.descend]]):"";
+ if(k==="recorded"&&score?.[1]===replayTotal()){
+   const shortfall=Math.max(0,Math.ceil(state.goal*score[1])-score[0]);
+   body.textContent+=" Training steps update the world model. This score stays fixed until a new flight evaluation.";
+   if(shortfall)body.textContent+=" A new replay needs "+fmt(shortfall)+" more correct predictions to pass.";
+ }
+ if(info)body.textContent+=" "+info+".";
+ if(motion?.directions){
+   const recalls=Object.values(motion.directions).filter(v=>v[1]>0).map(rate);
+   if(recalls.length)body.textContent+=" Mean recall across "+recalls.length+" directions "+pct(recalls.reduce((sum,r)=>sum+r,0)/recalls.length)+".";
+ }
  const start=state.checks[0];
  if(!motion&&start.step===0&&start.score[k])body.textContent+=" At the start of this run, "+pct(rate(start.score[k]))+" passed.";
  $("description").replaceChildren(tag,body);
  for(const id of ["recent","fixed"])$(id).setAttribute("aria-pressed",String((id==="fixed")===fixed));
 }
-const parts={sound:"Audio encoder",language:"Text adapter",keys:"Command vectors",charge:"Charge vector",camera:"Camera",visual:"Tag decoder",panorama:"Panorama",assignment:"Dispatch",calibration:"Time and energy",log_temperature:"Voice matching"};
+const parts={words:"Vocabulary",acoustic:"Spectrogram",sound:"Audio encoder",language:"Text adapter",keys:"Command vectors",charge:"Charge vector",camera:"Camera",visual:"Tag decoder",panorama:"Panorama",assignment:"Dispatch",calibration:"Time and energy",log_temperature:"Voice matching"};
 let scopeKey="";
 function scope(c){
  if(!c)return;
@@ -237,30 +265,71 @@ function scope(c){
  }
  set("scopeText","The current checkpoint has "+fmt(c.experts)+" experts. Each token uses one expert per layer. "+(c.coreTrainable?fmt(c.coreTrainable)+" core parameters and "+fmt(c.adapters)+" adapter parameters are eligible to learn. The breakdown above covers the adapters. Text and voice-to-parcel feedback reach the core on alternating steps.":"This run uses cached core outputs. Only the adapters above can learn.")+" The motion learner runs separately.");
 }
+function showFreshness(active){
+ set("adapterLabel",active?"Live adapter":"Saved adapter");
+ const at=state?.at;
+ const age=Math.max(0,Math.floor(Date.now()/1000-at));
+ const valid=Number.isFinite(at)&&at>0&&at<8640000000000;
+ const stamp=valid?new Date(at*1000):null;
+ const t=$("lastUpdate");
+ t.textContent=!stamp?"Unavailable":!age?"Just now":age<120?age+"s ago":age<7200?Math.floor(age/60)+" min ago":Math.floor(age/3600)+" h ago";
+ t.dateTime=stamp?.toISOString()??"";
+ t.title=stamp?.toLocaleString()??"";
+}
 function draw(){
- const s=state,stale=!s.at||Date.now()/1000-s.at>15;
- const active=s.phase==="Learning"&&!stale;
- set("status",s.error?"Failed · "+s.error:s.phase==="Learning"?(stale?"Stale feed":"Live training"):s.phase);
+ const s=state,lag=Date.now()/1000-s.at,stale=!s.at||lag>15;
+ // Older trainers only publish after validation. Infer an expected checkpoint
+ // from the previous two intervals without advancing the recorded step.
+ const interval=s.checked-s.checks?.at(-2)?.step;
+ const due=interval>0&&s.step+1===s.checked+interval;
+ const validating=s.phase==="Validating"&&Number.isInteger(s.pendingStep);
+ const waiting=lag<30&&(validating||(s.phase==="Learning"&&stale&&due));
+ const active=connected&&s.phase==="Learning"&&!stale;
+ showFreshness(active);
+ set("status",outdated?"Outdated response":!connected?"Disconnected":s.error?"Failed · "+s.error:
+  waiting?(validating?"Validating step "+fmt(s.pendingStep):"Waiting for checkpoint"):
+  s.phase==="Learning"||validating?(stale?"Stale feed":"Live training"):s.phase);
  $("status").classList.toggle("warn",!active);
- if(!s.gate){set("wait",$("status").textContent+"…");return}
+ if(!s.gate){$("board").hidden=true;$("wait").hidden=false;set("wait",$("status").textContent+"…");return}
  $("board").hidden=false;$("wait").hidden=true;
  scope(s.capacity);
  const core=s.coreUpdate;
  $("coreLive").hidden=!core?.step;
  if(core?.step){
   set("coreSource","Core step "+fmt(core.step)+" · "+core.source);
-  set("routed",fmt(core.experts)+" experts updated · "+fmt(core.seen)+" reached so far");
-  set("weightCount",fmt(core.changed)+" core weights changed this step");
+  set("routed",fmt(core.experts)+(core.experts===1?" expert":" experts")+" updated · "+fmt(core.seen)+" reached so far");
+  set("weightCount",fmt(core.changed)+(core.changed===1?" core weight":" core weights")+" changed this step");
   set("coreDigest","Verified at "+core.verifiedStep+" · "+core.initial.slice(0,7)+" → "+core.verified.slice(0,7));
   $("coreDigest").title=core.initial+" → "+core.verified;
  }
+ const start=new Date(s.started*1000);
+ $("runStarted").dateTime=start.toISOString();
+ $("runStarted").title=start.toLocaleString();
+ set("runStarted",start.toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}));
  const age=Math.max(0,Math.floor(s.at-s.started));
  set("uptime",[Math.floor(age/3600),Math.floor(age/60)%60,age%60].map(n=>String(n).padStart(2,"0")).join(":"));
- const g=s.gate,ready=g.ready&&active&&s.at-s.motionAt<15;
+ const motionFresh=Boolean(s.motionAt)&&Date.now()/1000-s.motionAt<15;
+ const unavailable=!connected||stale||validating;
+ for(const id of ["ring","stamp","recipe"])$(id).hidden=unavailable;
+ $("retry").hidden=!unavailable||(connected&&waiting);
+ $("transition").hidden=unavailable||!changedRun;
+ const g=s.gate,ready=g.ready&&active&&motionFresh;
  $("ring").innerHTML=ring(g.passed,g.required);
  set("ready",ready?"Eligible":"On hold");$("ready").className=ready?"high":"low";
- set("headline",ready?"Ready for testing":g.blocked.length?g.blocked.length+" checks remaining":"Waiting for live data");
- set("why","Every signal and guardrail must reach 90% before the full test.");
+ set("headline",!active?"Last saved scores":ready?"Ready for testing":g.blocked.length?g.blocked.length+(g.blocked.length===1?" check remaining":" checks remaining"):"Waiting for live data");
+ const failures=g.blocked.map(k=>names[k][0]+" "+(k==="simulation"&&!motionFresh?"stale":pct(row(k).a)));
+ set("why",outdated?"Earlier snapshot ignored. Reconnecting to the trainer…":connected&&waiting?"Scores will refresh when the next checkpoint arrives.":unavailable?"Last update "+$("lastUpdate").textContent+". Waiting for fresh training data.":failures.length?failures.join(" · ")+" · Target ≥90% each":"All 18 checks require 90% and a live feed.");
+ const [hits,total]=s.motion?.recorded?.score??[0,0];
+ const target=Math.ceil(total*s.goal);
+ $("replayNote").hidden=unavailable||!total||!g.blocked.includes("recorded");
+ const replay=total===replayTotal()?"Replay complete · "+fmt(hits)+" / "+fmt(total)+" correct · "+fmt(target)+" needed to pass":
+  total<replayTotal()?"Replay in progress · "+fmt(total)+" / "+fmt(replayTotal())+" scored":"Check replay size · "+fmt(total)+" scored";
+ set("replayNote",replay+" →");
+ const checkedHash=s.checkedDigest??s.checks.at(-1)?.digest;
+ set("validatedStep",fmt(s.checked));
+ set("validatedHash",checkedHash?.slice(0,14)??"—");$("validatedHash").title=checkedHash??"";
+ set("recipe",s.acousticPrior?"From core step "+fmt(s.parent.coreStep)+" · Local Whisper features · Panorama plane matching":"");
+ $("recipe").title=s.acousticPrior?fmt(s.acousticPrior.frozenParameters)+" frozen feature parameters · Projection "+s.acousticPrior.projection:"";
  set("step",fmt(s.step));set("digest",s.digest.slice(0,14));$("digest").title=s.digest;
  const keys=guards?s.guards:[...s.domains,"recorded","simulation"];
  set("tableTitle",guards?"Validation guardrails":"Training domains");
@@ -286,23 +355,77 @@ function draw(){
   cells[6].textContent=fmt(motion?.updates??s.updates[k]);
   const delta=motion?.delta??s.deltas[k];cells[7].textContent=delta==null?"—":delta.toExponential(2);
  }
- set("info",fmt(s.excluded)+" training orders excluded · "+fmt(s.excludedValidation)+" validation orders excluded · Flight rows use cumulative pre-update scores"+(!s.motionAt||s.at-s.motionAt>15?" · Motion feed stale":""));
+ set("info",fmt(s.excluded)+" training orders excluded · "+fmt(s.excludedValidation)+" validation orders excluded · Flight rows score a separate motion predictor before each update"+(!motionFresh?" · Motion feed stale":""));
  detail();
 }
+$("replayNote").onclick=()=>{
+ guards=false;focusKey="recorded";fixed=true;draw();
+ $("title").closest("section").scrollIntoView({block:"nearest"});
+};
 $("recent").onclick=()=>{fixed=false;detail()};
 $("fixed").onclick=()=>{fixed=true;detail()};
 $("toggle").onclick=()=>{guards=!guards;focusKey=guards?"recall_crate":"action";draw()};
 window.addEventListener("resize",()=>{if(state?.gate)detail()});
-async function update(){
- try{
-  const response=await fetch("/state.json",{cache:"no-store",signal:AbortSignal.timeout(4500)});
-  if(!response.ok)throw Error("Offline");
-  state=await response.json();draw();
- }catch(error){
-  set("status","Disconnected");$("status").classList.add("warn");set("ready","On hold");$("ready").className="low";
- }
- setTimeout(update,1000);
+function regressed(next){
+ // A new run supersedes every older checkpoint as soon as it starts preparing.
+ if(!Number.isFinite(next.started))return true;
+ if(!state)return false;
+ if(next.started!==state.started)return next.started<state.started;
+ if(!state.gate||!next.gate)return false;
+ return next.step<state.step||next.checked<state.checked||next.at<state.at;
 }
+async function update(){
+ clearTimeout(timer);
+ pending?.abort();
+ const request=new AbortController();
+ pending=request;
+ const cutoff=setTimeout(()=>request.abort(),4500);
+ try{
+  const response=await fetch("/state.json",{cache:"no-store",signal:request.signal});
+  if(!response.ok)throw Error("Offline");
+  const next=await response.json();
+  if(pending!==request)return;
+  outdated=regressed(next);
+  if(outdated){
+   connected=false;
+   if(state)draw();
+   else set("wait","Waiting for a dated trainer snapshot…");
+   return;
+  }
+  if(state?.gate&&next.started!==state.started){
+   changedRun=true;
+   set("transition","New run · Previous run last seen at step "+fmt(state.step)+".");
+  }
+  state=next;
+  connected=true;
+  draw();
+ }catch(error){
+  if(pending!==request)return;
+  connected=false;
+  outdated=false;
+  if(state?.gate)draw();
+  else{
+   set("status","Disconnected");$("status").classList.add("warn");
+   set("wait","Trainer unavailable. Retrying…");
+  }
+ }finally{
+  clearTimeout(cutoff);
+  if(pending===request){
+   pending=null;
+   timer=setTimeout(update,1000);
+  }
+ }
+}
+function reconnect(){
+ if(document.hidden)return;
+ if(state?.gate&&Date.now()/1000-state.at>15){connected=false;draw()}
+ update();
+}
+$("retry").onclick=reconnect;
+window.addEventListener("focus",reconnect);
+window.addEventListener("online",reconnect);
+document.addEventListener("visibilitychange",reconnect);
+window.addEventListener("pageshow",event=>{if(event.persisted)reconnect()});
 update();
 </script>
 </html>

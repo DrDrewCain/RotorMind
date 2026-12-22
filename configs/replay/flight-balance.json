@@ -1,0 +1,8 @@
+{
+  "question": "Can an online learner recover real changes without losing the benefits of adapting in steady flight?",
+  "source": "Retrospective diagnosis on the unchanged EuRoC and KIOS clocks. Reuse the locked supervised rollout model and match EVERY fixed prediction against the earlier traces. No future input, mission, position, clock or recording identity as features. Never promote from these replays.",
+  "model": "A shared readout scores all seven possible directions. Regress the residual between the observed one-hot outcome and the fixed one-second probability on signed velocity, recent changes, attitude, class type, present label and the four forecast probabilities, with ridge penalty 2. Maintain separate normal equations on steady and changed outcomes with exponential decay 0.995 per completed prediction. Uniform control adds the two equations. Balanced scales the more frequent group by the square root of (8 + less frequent mass) / (8 + more frequent mass). One pending forecast per segment, t-1 feedback only. Reset on gaps and aircraft changes.",
+  "gate": "Both fixed and balanced predictions must meet all original flight-rollout requirements for the two datasets. Adaptive predictions must also equal or exceed uniform and prior pooled predictions in overall and changed-direction accuracy. A new independent retest would still be required. Preserve all 448 and 26188 decisions respectively.",
+  "euroc": "a3edfc70c87487b50169370fb2206f3e7c9b55162db38a16360dbfaae360aa6b",
+  "kios": "8b49ba9560156badc72f52b3f68405efcf689322a06d24549c22f8f950e61ca0"
+}

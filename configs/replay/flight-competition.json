@@ -1,0 +1,10 @@
+{
+  "question": "Can learning signed velocity rankings before the winning direction changes recover climbs one second ahead?",
+  "design": "Keep the seven labels, frozen Dynamics encoder, IMU signals, 2 sparse experts, training-only rotor and velocity targets and pooled delayed adaptation of inertial-transfer. Add antisymmetric comparisons of every pair of directional features with their current signed velocity difference, including the 0.25 m/s hold threshold. Use the sum of log win probabilities divided by three as a residual logit. Control uses the same head without rank supervision. Candidate also minimizes 0.5 times the mean binary loss on the 21 unordered comparisons at four horizons. Ties follow directions().",
+  "train": "Same training-only EuRoC and AI-IO streams and seed 7141, 26 epochs x 40 updates x (80+80) windows. Identical minibatches, initialization, dropout and schedule. Lock final checkpoints before scoring. Do not select on validation.",
+  "audit": "For every new upward label at one second, change only vertical or only horizontal velocities to their observed outcomes. Report which replacements suffice. Diagnostic only, never input. Preserve all clocks and outcomes against the prior rotor traces. Require identical decisions when future labels and privileged sensors are removed and when truncating streams. No route, instruction, recording name, time index or cross-drone inputs.",
+  "gate": "All four sets are retrospective. Reuse flight-update fixed, adaptive, class, change, climb, support, interval and non-regression requirements including both this matched control and historical rotor. Require no accuracy loss versus prior learned updates either. A pass requires fresh independent verification before promotion.",
+  "previous": "92ece8cac83684fce7f574f724e684ea3153ad008fa4dc571c910b0296c25a26",
+  "rotor": "6ed7d71a90706418579c3e273e1055fb0f4e45ebcf69bf7aebc8ca9f09c55606",
+  "latent": "ed803184b571d69ce0418b54cfeecf5071ab7df614c0618c9db4134e9a2c24ab"
+}

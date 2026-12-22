@@ -1,0 +1,10 @@
+{
+  "utterances": "70965ab6950fa99f332a74c7f85c36aa7cadfd0746baa471a2b3af4296d04f0b",
+  "context": "d4b201ca927d704c0056dae3e682adf95e8c710137128fdee25e137c911c4211",
+  "projection": "da672aebb6b9984329f9600359cbef070104a678048f816765467208baa353c5",
+  "endpoint": "240f5027e0ef95471ba2b30327d82e02edfbd1539cc229fd951385ecfa9cc856",
+  "shift": "60c6a6726eeb2a5bcb02d57b7617fb59f95c37ac062b13e0bdb88936148a1d94",
+  "proposal": "Saved step 680 paired world model. For every recording use raw full utterance up to 5s, otherwise existing endpoint windows and unanimous voting. Compute confidence 0.8 for all decisions. Endpoint and word projections use the published endpoint windowing on all inputs. Reuse the same verified local speech encoder. Veto only. Single-word probability >=0.8 requires a matching stop, resume or survey from either word or endpoint expert and no conflict. Probability <=0.2 requires a matching direct projection and no conflict with the endpoint expert. Reject uncertain context.",
+  "protocol": "Run fixed and pre-update adaptive checks. After each complete 32-clip block take one SGD update of the last endpoint projection layer on 32 separate human training items without replacement from endpoint_voice.TRAIN, seed 721, learning rate 0.02, gradient clipping 1. Log fingerprints. No updates on evaluation clips, labels or speakers. Preserve all speech, rejection and parcel action counts on the 580 unchanged probes. Preserve every 704-clip retrospective paired prediction before veto. Reserve all new narratives exclusively for negative transfer, compare before and after. Report original duration and longer than five seconds separately.",
+  "gates": "Require 99 percent rejection pooled and per speaker on the novel narratives, 99 percent on each word-negative group, 90 percent per command with at least 100 human examples of each of 10 complete commands, 90 percent on speech and action, 99 percent on unknowns, and no regression against primary or fixed in adaptation. Prior Fluent music words are retrospective literal controls only. Missing commands fail. No actual order or promotion."
+}

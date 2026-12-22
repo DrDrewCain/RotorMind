@@ -36,6 +36,7 @@ def test_stream_separates_sources_and_incomplete_logs(tmp_path: Path) -> None:
     assert m.read() == {}
     first = dict(
         source=next(iter(TEST)),
+        t=2,
         actual="hold",
         predicted="hold",
         baseline="east",
@@ -57,6 +58,21 @@ def test_stream_separates_sources_and_incomplete_logs(tmp_path: Path) -> None:
         f.write(json.dumps(second) + "\n")
     with pytest.raises(ValueError, match="Discontinuous"):
         m.read()
+
+
+@pytest.mark.parametrize("clock", [2, 4, None, 3.0])
+def test_replay_rejects_duplicate_or_missing_tick(tmp_path: Path, clock: object) -> None:
+    log = tmp_path / "motion"
+    event = dict(source=TEST[0], actual="hold", predicted="hold", baseline="east",
+                 update=1, before="a", after="b", delta=0.0, t=2)
+    log.write_text(json.dumps(event) + "\n")
+    motion = Motion(log)
+    assert motion.read()["recorded"]["score"] == [1, 1]
+    with log.open("a") as f:
+        f.write(json.dumps(dict(event, update=2, before="b", after="c", t=clock)) + "\n")
+    with pytest.raises(ValueError, match="replay clock"):
+        motion.read()
+    assert motion.last == 1 and motion.rows["recorded"]["score"] == [1, 1]
 
 
 def test_no_cross_split_wordings() -> None:
@@ -224,6 +240,12 @@ def test_full_core_journal_replays_real_routing(tmp_path: Path, monkeypatch: pyt
     reloaded = world_core.CoreTrainer(tmp_path, src, out, live.journal, 2, final)
     assert reloaded.verify() == final and reloaded.revision == 2
     assert reloaded.journal.read_bytes() == live.journal.read_bytes()
+    coverage = world_core.WeightCoverage()
+    replay = world_core.restore(tmp_path, live.journal, 2, coverage=coverage)
+    assert world_core.weights_hash(replay) == final
+    stats = coverage.summary(replay)
+    assert 0 < stats["everChanged"] <= stats["total"] == model_capacity(parent)["total"]
+    assert 0 < stats["expertsChanged"] <= stats["expertsTotal"] == 6
     with pytest.raises(ValueError, match="Incomplete"):
         world_core.restore(tmp_path, live.journal, 3)
     rows = live.journal.read_text().splitlines()
@@ -247,3 +269,14 @@ def test_interrupt_waits_for_final_snapshot(tmp_path: Path, capsys: pytest.Captu
 
     assert json.loads((args.output / "state.json").read_text())["phase"] == "Stopped"
     assert "Waiting for the trainer" in capsys.readouterr().out
+
+
+def test_validation_holds_readiness_without_advancing_weights():
+    monitor = Monitor()
+    prior = dict(phase="Learning", at=123, step=19, digest="saved", gate={"ready": True})
+    monitor.data = prior
+    monitor.validating(20)
+    assert monitor.data == dict(
+        prior, phase="Validating", pendingStep=20, gate={"ready": False}
+    )
+    assert prior["gate"]["ready"]

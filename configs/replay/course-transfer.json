@@ -1,0 +1,5 @@
+{
+  "design":"Retrospective stress test of the unchanged trajectory-memory estimator. Remove every training flight sharing the test course before fitting normalization and retrieving trajectories. No course input to the estimator. Keep the same 6 test flights per controller, one-second anchors, all observations and adaptation rules. The other two courses supply 8 training flights per fold.",
+  "gate":"For each controller require 90% on overall accuracy, macro recall, changed decisions and climb recall for the pooled fixed and adaptive latent predictions. Also report per-course accuracy. Missing climb examples cannot establish a pass. Same test flights were evaluated earlier, so this cannot qualify as independent validation.",
+  "source":"https://github.com/tii-racing/drone-racing-dataset/releases/tag/v3.0.0"
+}

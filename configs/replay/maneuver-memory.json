@@ -1,0 +1,10 @@
+{
+  "question":"Do longer histories improve route-free forecasts for repeated missions, without biasing the score toward steady motion?",
+  "protocol":"Retrospective only. Same 448 EuRoC, 26188 KIOS, and all four UnCal sequences. Evaluate every tick including cold starts, with the historical model outputs locked. Keep the previous raw forecasts and their own scores intact. No clock, position, route, file ID, controls or later readings as features. Compare a 20 second history search with 360 seconds. Reset after every segment.",
+  "memory":"Keep at most 376 s of measured velocity at 10 Hz. Match in asinh velocity space at 0, 0.2, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 14 and 16 s before the issue. Use up to the longest complete common history leaving at least 3 s of delay. Search delays of 2 s and longer. Use the recorded continuation only when centered variation exceeds 0.01, mean squared vector distance is under 0.20 times variation and the closest neighbors within 25% plus 0.001 agree with at least 75% of votes. Otherwise retain the prior model.",
+  "feedback":"Compare to the frozen one-second direction with deterministic history and to the earlier balanced online update (UnCal uses signed-cycle). Tally wins and losses separately for suggestions to stay or to change. Apply a vote in adaptive mode if wins plus 2 exceed losses plus 1. Decay both by 0.98 per disagreement with the base learner. Only use the previous decision after its outcome arrives.",
+  "gate":"Require >=90% overall, macro, changed and climb recall with support, in both modes on each cohort. Retain original thresholds on raw model outputs, KIOS flight intervals and minimum support. Neither mode may regress versus the original, previous, shorter memory or persistence. No automatic promotion. Independent confirmation remains necessary.",
+  "balance":"299f4a91795bd08312414836d69bed1f2be8bfed6eeeae20d399427f78663fa2",
+  "cycle":"e8142a0282e8816d302acb7e63f61d76e981190331a4e711ac1279e83c33e057",
+  "periodic":"370682b1345ffc822afdefbbd82e36592e36f78302ed78dd99ce55c54411a2dd"
+}

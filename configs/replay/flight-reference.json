@@ -1,0 +1,8 @@
+{
+  "source": "ETH Zurich Autonomous Systems Lab, The EuRoC MAV Dataset, doi:10.3929/ethz-b-000690084",
+  "raw": "45aa6308dffcaeed40ca3046ae70571a2577fa9f61ab9e37453d1d51e05ca881",
+  "trial": "371f4c48bdf72be76142ca273d0b5d4f96726194eb543d942cb34047fbc00f80",
+  "task": "Retrospective label consistency only. The same tracker was used to build the reference. No independent verification credit, model input, label substitution, weight changes or gate changes. Pin all 448 predictions including unanswered tracking windows.",
+  "method": "Use the published marker offset and raw attitude for Vicon, reference attitude for Leica. Fit a constant clock offset from -500 to 500 ms in 5 ms increments by minimizing median marker position discrepancy, on each complete recording and separately on the first 30 s. No class labels. Compare with zero offset. Fit local linear velocity at the original target time within 80 ms for Vicon and 160 ms for Leica. Require coverage on both sides, at least four samples and no gap across the fit over 30 ms or 100 ms respectively. Keep missing data explicit.",
+  "stability": "Count reference winners that persist throughout 100 ms around the endpoint. Cross-check using position differences over 100 ms. Report errors where all available checks agree, plus a generous correction scenario in which every other failure is credited. This diagnostic is not an upper bound on model accuracy."
+}

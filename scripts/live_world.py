@@ -17,7 +17,10 @@ from typing import Iterable, TypedDict
 
 import torch
 
+from .seam_transfer import matcher, load_seam
+from .command_transfer import CommandEncoder, load_command
 from .live_sensors import LocalHandler
+from .live_transfer import AcousticPrior, bound_updates
 from .recorded_eval import TEST
 from .world_adapter import (
     feedback,
@@ -32,6 +35,8 @@ from .world_adapter import (
 )
 from .world_batches import Inputs, remember, validation
 from .world_core import CoreTrainer
+from .world_audio import AcousticEncoder, load_patch
+from .world_intent import WIDTH, fit as fit_intent
 from .world_spatial import load as load_spatial
 
 GUARDS = (
@@ -44,6 +49,9 @@ GUARDS = (
     "reject_corrupt",
 )
 MOTION = ("recorded", "simulation")
+# Scoring starts at t=2 after the history window and the first delayed label.
+REPLAY_LENGTHS = {"MH_05_difficult": 110, "V2_01_easy": 111, "V2_02_medium": 114, "V2_03_difficult": 113}
+REPLAY_TOTAL = sum(REPLAY_LENGTHS.values())
 BRANCH = {
     "action": "log_temperature",
     "speech": "sound",
@@ -73,9 +81,17 @@ def gate(values: Counts) -> dict:
     blocked = []
     for key in required:
         a, b = values.get(key, (0, 0))
-        if b <= 0 or a > b or a / b < GOAL or (key == "recorded" and b < 448) or (key == "simulation" and b < 120):
+        if (
+            b <= 0
+            or a > b
+            or a / b < GOAL
+            or (key == "recorded" and b < REPLAY_TOTAL)
+            or (key == "simulation" and b < 120)
+        ):
             blocked.append(key)
-    return dict(required=len(required), passed=len(required) - len(blocked), blocked=blocked, ready=not blocked)
+    return dict(
+        required=len(required), passed=len(required) - len(blocked), blocked=blocked, ready=not blocked
+    )
 
 
 class FlightStats(TypedDict):
@@ -93,12 +109,14 @@ class Motion:
     def __init__(self, path: Path):
         self.path = path
         self.offset = 0
+        self.recorded: Counter[str] = Counter()
         self.digest = ""
         self.modified = 0.0
         self.last = 0
         self.rows: dict[str, FlightStats] = {
             k: FlightStats(score=[0, 0], base=[0, 0], helped=0, hurt=0, updates=0, delta=0.0) for k in MOTION
         }
+        self.directions: dict[str, dict[str, list[int]]] = {k: {} for k in MOTION}
         self.windows: dict[str, deque[int]] = {k: deque(maxlen=120) for k in MOTION}
         self.original: dict[str, deque[int]] = {k: deque(maxlen=120) for k in MOTION}
         self.cumulative: dict[str, deque[float]] = {k: deque(maxlen=100) for k in MOTION}
@@ -119,10 +137,12 @@ class Motion:
                 event = json.loads(line)
                 if event["update"] != self.last + 1 or (self.last and event["before"] != self.digest):
                     raise ValueError("Discontinuous motion log")
-                self.last = event["update"]
-                self.digest = event["after"]
                 name = event["source"]
                 if name in TEST:
+                    tick = event.get("t")
+                    count = self.recorded[name]
+                    if type(tick) is not int or tick != 2 + count or count >= REPLAY_LENGTHS[name]:
+                        raise ValueError("Invalid recorded replay clock")
                     key = "recorded"
                 elif re.fullmatch(r"(camp|canyon|valley|coast|fields|spider)-[0-9]+", name):
                     key = "simulation"
@@ -130,6 +150,9 @@ class Motion:
                     raise ValueError("Unrecognized motion source")
                 ok = int(event["predicted"] == event["actual"])
                 base = int(event["baseline"] == event["actual"])
+                entry = self.directions[key].setdefault(event["actual"], [0, 0])
+                entry[0] += ok
+                entry[1] += 1
                 r = self.rows[key]
                 r["score"][0] += ok
                 r["score"][1] += 1
@@ -143,11 +166,17 @@ class Motion:
                 self.original[key].append(base)
                 self.cumulative[key].append(r["score"][0] / r["score"][1])
                 self.history[key].append(sum(self.windows[key]) / len(self.windows[key]))
+                self.last = event["update"]
+                self.digest = event["after"]
+                if key == "recorded":
+                    self.recorded[name] += 1
                 self.offset = stream.tell()
                 self.modified = self.path.stat().st_mtime
         return {
             k: dict(
                 **r,
+                expected=REPLAY_TOTAL if k == "recorded" else None,
+                directions={name: list(count) for name, count in self.directions[k].items()},
                 window=[sum(self.windows[k]), len(self.windows[k])],
                 history=list(self.history[k]),
                 originalWindow=[sum(self.original[k]), len(self.original[k])],
@@ -161,7 +190,11 @@ class Motion:
 def capacity(core: dict, model: torch.nn.Module) -> dict:
     """Count parameter slots exactly once. RotorMind Q8 uses top-one SwiGLU routing."""
     experts = core["experts"]
-    if core["format"] != "minimac-13-q8-v1" or len(experts) != 16 or any(type(n) != int or n < 1 for n in experts):
+    if (
+        core["format"] != "minimac-13-q8-v1"
+        or len(experts) != 16
+        or any(type(n) != int or n < 1 for n in experts)
+    ):
         raise ValueError("Unsupported core routing layout")
     by_branch: Counter[str] = Counter()
     for name, weight in model.named_parameters():
@@ -182,7 +215,31 @@ def capacity(core: dict, model: torch.nn.Module) -> dict:
     )
 
 
-def initialize(inputs: Inputs, initial: Path | None, spatial: Path | None) -> tuple[Online, dict]:
+def restore_sensors(model: WorldAdapter, state: dict[str, torch.Tensor]) -> None:
+    # Existing digests include module registration order. Older saves use both
+    # words-first and acoustic-first ordering, even for identical tensors.
+    names = dict.fromkeys(k.split(".")[1] for k in state if k.startswith("semantic."))
+    for name in names:
+        if name == "acoustic":
+            model.semantic.acoustic = AcousticEncoder()
+        elif name == "words":
+            model.semantic.words = torch.nn.Linear(WIDTH, 3, bias=False)
+        elif name == "command":
+            model.semantic.command = CommandEncoder()
+    if any(k.startswith("seam.") for k in state):
+        model.seam = matcher()
+
+
+def initialize(
+    inputs: Inputs,
+    initial: Path | None,
+    spatial: Path | None,
+    refine: Path | None = None,
+    command: Path | None = None,
+    seam: Path | None = None,
+    *,
+    with_prior: bool = False,
+) -> tuple[Online, dict]:
     model = WorldAdapter(inputs)
     context = load_spatial(model.camera, spatial) if spatial else None
     source = {}
@@ -195,11 +252,17 @@ def initialize(inputs: Inputs, initial: Path | None, spatial: Path | None) -> tu
             or record["digest"] != state_digest(record["model"])
         ):
             raise ValueError("Different core, corpus or damaged candidate")
+        if record.get("acousticPrior") and not with_prior:
+            raise ValueError("This checkpoint requires its acoustic prior")
         state = record["model"]
         if context is None and any(k.startswith("camera.spatial.") for k in state):
             context = Spatial()
             context.load_state_dict(
-                {k.removeprefix("camera.spatial."): v for k, v in state.items() if k.startswith("camera.spatial.")}
+                {
+                    k.removeprefix("camera.spatial."): v
+                    for k, v in state.items()
+                    if k.startswith("camera.spatial.")
+                }
             )
         source = dict(
             step=record["step"],
@@ -208,6 +271,8 @@ def initialize(inputs: Inputs, initial: Path | None, spatial: Path | None) -> tu
             coreStep=record.get("coreStep", 0),
             coreHash=record.get("coreHash", ""),
         )
+        if record.get("acousticPrior"):
+            source["acousticPrior"] = record["acousticPrior"]
     online = Online(model, context)
     if state is not None:
         # A qualifying new camera was measured with its own unmodified base.
@@ -216,11 +281,32 @@ def initialize(inputs: Inputs, initial: Path | None, spatial: Path | None) -> tu
                 **{k: v for k, v in state.items() if not k.startswith("camera.")},
                 **{"camera." + k: v for k, v in model.camera.state_dict().items()},
             }
+        if "semantic.words.weight" in state:
+            if refine is not None:
+                raise ValueError("Refinements already attached to this checkpoint")
+            inputs.refine = True
+        restore_sensors(model, state)
         model.load_state_dict(state)
         online.digest = fingerprint(model)
-        online.camera_anchor = (
-            [p.detach().clone() for p in model.camera.parameters()] if context is not None else []
-        )
+        if context is not None:
+            online.limits.clear()
+            online.limit_drift(list(model.camera.parameters()), 0.025)
+    if refine is not None:
+        model.semantic.acoustic = load_patch(refine, inputs.text["manifest"])
+        model.semantic.words = fit_intent()
+        inputs.refine = True
+    if command is not None:
+        if model.semantic.command is not None or not inputs.refine:
+            raise ValueError("A command patch requires an acoustic refinement and may only be applied once")
+        model.semantic.command = load_command(command, inputs.text["manifest"])
+    if seam is not None:
+        if model.seam is not None or not inputs.refine:
+            raise ValueError("A seam patch requires multiscale refinement and may only be applied once")
+        model.seam = load_seam(seam, inputs.train_cities, inputs.test_cities)
+    inputs.seam = model.seam is not None
+    if inputs.refine:
+        model.multiscale = True
+        online.reset_optimizer()
     return online, source
 
 
@@ -236,6 +322,14 @@ class Monitor:
         self.excluded = 0
         self.capacity: dict = {}
         self.source: dict = {}
+        self.acoustic_prior: dict | None = None
+
+    def validating(self, step: int) -> None:
+        """Keep the last completed snapshot intact until validation and saving finish."""
+        pending = dict(self.data, phase="Validating", pendingStep=step)
+        if "gate" in pending:
+            pending["gate"] = dict(pending["gate"], ready=False)
+        self.data = pending
 
     def observe(self, event: dict) -> None:
         self.recent.append(event)
@@ -272,6 +366,8 @@ class Monitor:
             validation=score,
             baseline=base,
             checked=self.checks[-1]["step"],
+            checkedDigest=self.checks[-1]["digest"],
+            acousticPrior=self.acoustic_prior,
             checks=list(self.checks),
             motion=flights,
             motionStep=motion.last,
@@ -299,7 +395,32 @@ def run(args: argparse.Namespace, monitor: Monitor, stop: threading.Event) -> No
     torch.manual_seed(834)
     torch.set_num_threads(2)
     inputs = Inputs(args.root, args.frames)
-    online, monitor.source = initialize(inputs, args.initial, args.spatial)
+    online, monitor.source = initialize(
+        inputs,
+        args.initial,
+        args.spatial,
+        args.refine,
+        args.command,
+        args.seam,
+        with_prior=args.audio_transfer is not None,
+    )
+    prior_audio = None
+    if args.audio_transfer is not None:
+        from .command_transfer import check_split
+
+        check_split([r for rows in inputs.audio.values() for r in rows])
+        previous = monitor.source.get("acousticPrior")
+        prior_audio = AcousticPrior(
+            args.audio_transfer,
+            args.audio_encoder,
+            args.audio_device,
+            previous["source"] if previous else monitor.source,
+        )
+        if previous and previous != prior_audio.identity:
+            raise ValueError("Acoustic prior differs from the saved checkpoint")
+        monitor.acoustic_prior = prior_audio.identity
+        inputs.capture_audio = True
+        bound_updates(online)
     monitor.capacity = capacity(inputs.core, online.model)
     prior_steps = monitor.source.get("coreStep", 0)
     if prior_steps and not args.core:
@@ -324,6 +445,8 @@ def run(args: argparse.Namespace, monitor: Monitor, stop: threading.Event) -> No
         start = max(start, monitor.source["start"] + 8 * (monitor.source["step"] + INTERVAL))
     monitor.data = dict(monitor.data, phase="Measuring baseline")
     probes, excluded = validation(inputs)
+    # Cache only immutable waveform features. Re-evaluate the trainable heads and MoE on every check.
+    fixed_audio = [prior_audio.features(b) if prior_audio else None for b in probes]
     with torch.no_grad():
         base = combine(feedback(online.original(b), b)[0] for b in probes)
     score = base
@@ -333,7 +456,10 @@ def run(args: argparse.Namespace, monitor: Monitor, stop: threading.Event) -> No
             step = online.revision
             end = stop.is_set() or (args.steps and step >= args.steps)
             if step % INTERVAL == 0 or end:
-                score = combine(online.compare(b)[0] for b in probes)
+                monitor.validating(step)
+                score = combine(
+                    online.compare(b, audio_prior=z)[0] for b, z in zip(probes, fixed_audio, strict=True)
+                )
                 monitor.checks.append(dict(step=step, score=score, digest=online.digest))
                 temp = args.output / "candidate.tmp"
                 torch.save(
@@ -342,6 +468,7 @@ def run(args: argparse.Namespace, monitor: Monitor, stop: threading.Event) -> No
                         coreStep=online.core.revision if online.core else 0,
                         coreHash=online.core.verify() if online.core else "",
                         parent=monitor.source,
+                        acousticPrior=monitor.acoustic_prior,
                         capacity=monitor.capacity,
                         optim=online.optim.state_dict(),
                         manifest=inputs.text["manifest"],
@@ -365,7 +492,8 @@ def run(args: argparse.Namespace, monitor: Monitor, stop: threading.Event) -> No
             batch, meta = inputs.training(step, start + step * 8)
             batch.update(prior)
             prior = remember(batch)
-            event = dict(**online.update(batch), **meta, at=time.time())
+            evidence = prior_audio.features(batch) if prior_audio else None
+            event = dict(**online.update(batch, audio_prior=evidence), **meta, at=time.time())
             if online.core:
                 event["core"] = online.core.stats
             events.write(json.dumps(event, allow_nan=False) + "\n")
@@ -419,6 +547,9 @@ if __name__ == "__main__":
     parser.add_argument("--frames", type=Path, required=True)
     parser.add_argument("--motion", type=Path, required=True)
     parser.add_argument("--initial", type=Path, help="Warm start from an isolated local checkpoint")
+    parser.add_argument(
+        "--refine", type=Path, help="Attach a local audio patch, vocabulary and multiscale panorama scoring"
+    )
     parser.add_argument("--spatial", type=Path, help="Attach a qualified camera context module")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
@@ -428,7 +559,14 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=7482)
     parser.add_argument("--steps", type=int, default=0)
     parser.add_argument("--pause", type=float, default=0.4)
+    parser.add_argument("--command", type=Path, help="Optional command encoder checkpoint")
+    parser.add_argument("--seam", type=Path, help="Optional closed-bank cubemap matcher checkpoint")
+    parser.add_argument("--audio-transfer", type=Path, help="Verified voice_experiment output directory")
+    parser.add_argument("--audio-encoder", type=Path, help="Local base.en weights for shadow evaluation")
+    parser.add_argument("--audio-device", choices=("cpu", "mps", "cuda"), default="cpu")
     args = parser.parse_args()
+    if (args.audio_transfer is None) != (args.audio_encoder is None):
+        parser.error("--audio-transfer and --audio-encoder must be supplied together")
     if args.steps < 0 or not math.isfinite(args.pause) or not 0 <= args.pause <= 60:
         parser.error("Expected nonnegative steps and a delay between 0 and 60 seconds")
     serve(args)

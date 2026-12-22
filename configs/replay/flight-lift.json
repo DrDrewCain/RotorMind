@@ -1,0 +1,10 @@
+{
+  "selection": "5491e74d5e306cfbb88ad1ba7298457b003ed2d66c0c48b3a1ce3849d351bf11",
+  "train": "0d392c35422a697091ab9fd8e466ec586ded52243d09c48fbb5c7d32c9525189",
+  "protocol": "7b68c10890145fbc416b61efc9dedba07616f543b9f8f07c8812617762db178b",
+  "policy": "114d6df2ffa2f4898e315f8402933c6241ec43ce11957358411755fccba6590a",
+  "reference": "1cd9688ad2ae88c2a90300e3734a0155377480a05fe9a1ec648d63dadaaa50e3",
+  "traces": "d1fe7ec8c7403012130f16b296ad577d1101af2292ad615f94e340fda4b6f644",
+  "training": "Keep phase and spatial frozen. Three identical residual heads over phase signals, spatial memory, and 16 s vertical and stillness features, seed 7154. 800 AdamW steps, cosine from 0.001, 64 draws per group from the four original training sources plus public PX4 training slots 1-14, 23-28 and last 24 takeoff_landing aircraft. Airborne uses original flight segmentation. Armed and event add preflight and landing before disarm. Event weights climb starts by 1 + min(8, 2 seconds / cluster duration), grouping positive issues up to 1 s apart. Terminal cross entropy only. Compare final models.",
+  "gate": "Original matched 1 Hz fixed and pre-update adaptive tests. Require the prior gates against phase, airborne and armed as well as no regression against spatial on all shared sets. Apply transfer gate separately to new aircraft airborne and armed. No pooling, no promotions."
+}

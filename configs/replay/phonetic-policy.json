@@ -1,0 +1,5 @@
+{
+ "question":"Can the existing local LibriSpeech CTC reference confirm the entire proposed command with less loss than the unsuccessful token decoder? Retrospective only. The same controls and coverage limits apply.",
+ "protocol":"Veto on disagreement with the same full phrase vocabulary. Collapse adjacent repeated CTC symbols before dropping blanks. Use the existing 0.8 geometric mean of non-blank letter peak probabilities. Decoder sees only the waveform. Never add or replace commands. Count recordings longer than 5 seconds as strict misses. Use all 6523 decisions in the same order across the same recordings. No training or deployment.",
+ "acceptance":"No wrong activations, no losses of valid commands, at least 90% on each of ten intents with 100 utterances and 10 speakers per intent, and at least 99% rejection per negative group. Record any failed condition."
+}

@@ -1,0 +1,16 @@
+{
+  "status": "Retrospective replay. No new independent test and no promotion.",
+  "checkpoint_manifest": "b2c1cabce14b1ee2d6b9dde5a1beb8c2e9f967e29dbd63098c52fd62d6b72f21",
+  "reference": "4e182581da7746e6b05552ef87ad5499c611dc591907330d5795a85ce982b79d",
+  "model": "rotor",
+  "clock": "Unchanged 1 s, 448 EuRoC and 1144 AI-IO forecasts. Reset at every segment. Only previous predictions receive feedback.",
+  "experts": ["locked", "lag-one gradient", "signed cycle", "direction transitions"],
+  "prior": [0.55, 0.15, 0.15, 0.15],
+  "decay": 0.97,
+  "rate": 0.6,
+  "min_likelihood": 0.0001,
+  "cycle_mass": 0.8,
+  "pseudo_count": 4,
+  "controls": "Locked forecasts, original adaptive, static weights on the same adaptive experts. Report 95% paired intervals by recording.",
+  "threshold": "Both locked and dynamic forecasts must pass 90% overall, macro recall, changes and climbs. Dynamic accuracy and mean negative log likelihood must each match or beat all controls on both cohorts. An independent retest remains necessary."
+}

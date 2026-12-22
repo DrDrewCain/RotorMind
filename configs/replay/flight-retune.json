@@ -1,0 +1,9 @@
+{
+  "selection": "edeec503003f5ec11b0a425ec9d7ef850d0f6737030a955f6e097bb308cbf737",
+  "protocol": "d6b0ec15c29cace683a6af1b51eee3a3a462d83f77d926205709531cc44573cf",
+  "policy": "50db0ea5aef7e26003863435b40d370db70d07ac64cc0340159deb623f4481f6",
+  "reference": "7a84df5b35379f40f7861438fa90610f3d0bdac9a517762e6029af4726c57b77",
+  "traces": "298ea53c461609cd8b33738d0fea963101a1d3533643eab615ff9d164cc4a8f0",
+  "training": "From the airborne checkpoint, update the final lift reader alone (locked) or also the shared motion encoder (direct and joint). Seed 7155, 64 draws per group from the four original sources and airborne PX4, cosine AdamW 800 steps at 0.0005 head and 0.0002 encoder. Terminal cross entropy. Joint adds half the sum of smooth L1 (beta 0.2) to the frozen next-second latent and four asinh velocity targets from a zero-command rollout. Final weights only.",
+  "gate": "Repeat original 1 Hz fixed and pre-update tests. Joint must pass every prior gate against phase, locked and direct and match or exceed the previous airborne reader on shared recordings. Test 24 new aircraft separately. Preserve prior two PX4 clocks. No promotion."
+}

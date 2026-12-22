@@ -1,0 +1,10 @@
+{
+  "reference": "c436830ccac4e88554341044b27b1f5542135e9bf264247ebc521fbd1a6ce200",
+  "traces": "d7ae6e264c4f7e3188a05a4452e47d8899567431191185fb111873d7f4d1c30e",
+  "policy": "a86fbc600608d23677b427a1a1a53f4e3a37c499f1913d3894ce3bac1f4dff08",
+  "selection": "e28d490285d0c855770d86414b7a144448eba0f902a1447b3c2608f2f71154a5",
+  "protocol": "f776e5f7b7ea094dfa29e4d5a4a23350a5c9a5e05de298691566c07880860799",
+  "hypothesis": "Earlier passages at similar relative positions may predict an upcoming turn, including on reverse passes. Integrate observed velocities only. Match complete histories 2 to 96 s ago at 4 Hz using current and two earlier velocity samples. The velocity control ignores displacement. The spatial model includes relative 3D distance. Summarize exits separately for travel in each direction, with a blind control receiving zeros. Reset memory between flights and at gaps. No route, pilot, position, clock or ID input.",
+  "training": "Fixed phase parent and three equal-capacity shared residual readers. Seed 7153, four real training sources and 64 windows per source per step, 800 AdamW steps from 0.001 with cosine schedule. Train on terminal direction cross entropy. Preserve phase outputs on shorter horizons. Use final weights only and compare with phase. Keep the past-forecast feedback rule unchanged.",
+  "gate": "All EuRoC, TII, UnCal and PX4Forecast splits and clocks from flight-request. New PX4 Flight Review transfer only, 24 aircraft reserved at slots 95 through 100 under the prior public-flight rules. Require original flight-impulse gate against phase and both controls in both modes per group. Require at least one climb start and minimum 249/448 original, 51/57 vertical. New transfer requires 10 vehicles, 500 decisions, 100 changes, 30 climbs, 10 starts, 95% grouped lower bound at least 90%. No deployment."
+}
