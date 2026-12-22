@@ -1,11 +1,12 @@
 import test from "node:test";
+import {STREET_MODELS} from "../../scripts/ground.js";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import * as T from "../../data/robots-10/three.module.min.js";
 import {geometry as modelBuffers} from "../../scripts/model_loader.js";
 import {lampKinds,lampGlow,LAMP} from "../../scripts/field_detail.js";
 
-const VEHICLES=["city_hatchback","city_taxi","city_van","city_truck","city_bus"];
+const VEHICLES=[...new Set(["city_hatchback","city_taxi","city_van","city_truck","city_bus",...STREET_MODELS])];
 const hex=(r,g,b)=>"#"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("");
 
 function vehicle(name,tier=""){

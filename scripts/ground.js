@@ -1336,16 +1336,30 @@ export function groundAhead(camera,dir,out){
 }
 
 const STREET=Object.freeze({radius:160,eyeline:1,frame:1.15,apron:1.4,carHalf:1.45,walkHalf:.6,tilt:.05,ahead:24,reach:240,poles:64,refresh:.5,reachM:1.2,headUp:2.9,headOut:.4,head:1.25,stride:1.4,
-  cars:Object.freeze({hatchback:"city_hatchback",taxi:"city_taxi",van:"city_van",truck:"city_truck",bus:"city_bus"})});
+  cars:Object.freeze({hatchback:Object.freeze(["city_hatchback","traffic_saloon","traffic_suv","traffic_estate","traffic_micro","traffic_roadster"]),
+    taxi:Object.freeze(["city_taxi","traffic_cab","city_taxi"]),van:Object.freeze(["city_van","traffic_parcel_van","traffic_minibus","traffic_pickup","traffic_ambulance"]),
+    truck:Object.freeze(["city_truck","traffic_refuse_truck","traffic_fire_engine","traffic_tipper"]),bus:Object.freeze(["city_bus","traffic_double_decker"])})});
+
+export const streetModelsFor=kind=>STREET.cars[kind]??[];
+export const STREET_MODELS=Object.freeze([...new Set(Object.values(STREET.cars).flat())]);
+
+function fleetsOf(cars,assets){
+  const fleets=new Map(),seen=new Map();
+  for(const car of cars){
+    const held=streetModelsFor(car.kind).filter((name,i)=>i===0||assets.get(name)),turn=seen.get(car.kind)??0,model=held[turn%held.length];
+    seen.set(car.kind,turn+1);
+    if(!fleets.has(model))fleets.set(model,[]);
+    fleets.get(model).push(car);
+  }
+  return [...fleets];
+}
 
 export function streetLayer(T,{parent,life,assets,solid,scale}){
   const kit=actorKit(T,assets),size=scale;
   parent.add(kit.group);
   kit.group.name="Street life";
-  const kinds=[...new Set(life.cars.map(c=>c.kind))];
-  const fleets=kinds.map(kind=>{
-    const cars=life.cars.filter(c=>c.kind===kind);
-    const mesh=kit.batch("Mapped street "+kind,STREET.cars[kind],cars.length,actorMaterial(T,{lamps:true}));
+  const fleets=fleetsOf(life.cars,assets).map(([model,cars])=>{
+    const mesh=kit.batch("Mapped street "+model,model,cars.length,actorMaterial(T,{lamps:true}));
     kit.paint(mesh,cars.map(c=>CAR[c.paint%CAR.length]));
     return {mesh,cars};
   }).filter(f=>f.mesh);

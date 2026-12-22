@@ -271,7 +271,7 @@ import {groundDetail,inventoryFor,fieldMotion,floorMotion} from "/field_detail.j
 import {placeIndex} from "/places.js";
 import {packagesFor} from "/flight.js";
 import {createPov} from "/pov.js";
-import {cityGround,GROUND_MODELS} from "/ground.js";
+import {cityGround,GROUND_MODELS,STREET_MODELS} from "/ground.js";
 import {senseGround} from "/fleet_sense.js";
 import {LOOK_STALL} from "/look_loop.js";
 import {groundBodies,cityBodies} from "/ground_bodies.js";
@@ -852,7 +852,7 @@ function modelGeometry(data) {
 
 const MOVERS={
   city:["chicago_l_car","chicago_tour_boat","chicago_water_taxi","city_tour_boat","city_hatchback","city_taxi","city_van","city_truck","city_bus","city_pedestrian","city_signal","city_lamp",
-    "city_mast","city_steam","city_fan","city_fan_rotor",...GROUND_MODELS,
+    "city_mast","city_steam","city_fan","city_fan_rotor",...STREET_MODELS,...GROUND_MODELS,
     ...PEOPLE_KINDS.flatMap(p=>[p.model,...PEOPLE_PARTS.map(part=>p.model+"_"+part)])],
   floor:["floor_forklift","floor_tugger","floor_cart","floor_agv","floor_worker","floor_scrubber","floor_trolley",
     "floor_fan","floor_fan_blades","floor_stacklight","floor_wrapper","floor_wrapper_load","floor_conveyor","floor_tote",
