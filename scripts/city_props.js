@@ -3,6 +3,7 @@ import {rotorOf} from "./model_loader.js";
 
 const SEGMENT_CELL=8,SPOT_CELL=4,KEEP=Object.freeze({start:12,charger:4,point:4,crate:2,zone:1});
 const KERB=Object.freeze({step:7,setback:.5,least:5}),PATH_GAP_M=.3,ROAD_GAP_M=.25,ROOF_EDGE_M=.7,WALL_REACH_M=16,LANE_GAP_M=6;
+const SPAN_M=Object.freeze([6.5,9.2]),ARM_OUT_M=1.1,FOOT_M=.7;
 const TRIES=60,NEAR_BIAS=[.35,1.3];
 
 const rule=(on,cap,gap,...models)=>models.map(model=>({model,on,cap,gap}));
@@ -11,7 +12,24 @@ export const PROP_RULES=Object.freeze([
   ...rule("roof",26,60,"craft_helipad"),
   ...rule("kerb",14,70,"craft_rover_six","craft_rover_barrel","craft_rover_tower","craft_robot_dog"),
   ...rule("kerb",10,90,"craft_rover_tracked","craft_cargo_pod"),
-  ...rule("yard",8,60,"craft_warehouse_tug","craft_arm_rover","craft_shelf_lifter")
+  ...rule("yard",8,60,"craft_warehouse_tug","craft_arm_rover","craft_shelf_lifter"),
+  ...rule("kerb",30,35,"traffic_bicycle","traffic_moped"),
+  ...rule("kerb",16,60,"traffic_cargo_bike","traffic_motorbike"),
+  ...rule("kerb",8,120,"traffic_food_truck","traffic_sweeper"),
+  ...rule("yard",6,120,"traffic_tanker"),
+  ...rule("depot",6,16,"traffic_tram"),
+  ...rule("plaza",6,150,"street_fountain","street_statue"),
+  ...rule("plaza",10,60,"street_flagpole","street_ring_bench","street_kiosk"),
+  ...rule("plaza",16,14,"street_market_stall"),
+  ...rule("plaza",28,8,"street_cafe_set","street_parasol_table"),
+  ...rule("arm",16,120,"street_signal_mast"),
+  ...rule("span",8,260,"street_sign_gantry"),
+  ...rule("kerb",24,90,"street_bus_shelter"),
+  ...rule("kerb",10,160,"street_parcel_lockers"),
+  ...rule("kerb",40,45,"street_slat_bench","street_litter_bin","street_flower_planter","street_bowl_planter"),
+  ...rule("kerb",30,60,"street_hydrant","street_cycle_rack","street_chain_bollards","street_utility_cabinet"),
+  ...rule("kerb",18,90,"street_post_box","street_phone_box","street_ev_charger","street_pay_station","street_finger_post","street_info_totem"),
+  ...rule("kerb",12,120,"street_recycling_bank","street_drinking_fountain","street_clock")
 ]);
 
 export const PAD_CRAFT=Object.freeze(["craft_cargo_helicopter","craft_tilt_rotor","craft_octo_coaxial","craft_fixed_wing","craft_tandem_copter",
@@ -104,6 +122,23 @@ function kerbSpots(area){
   return out;
 }
 
+function spanSpots(area){
+  const s=area.scale,out=[];
+  for(const r of area.roads){
+    if(r.t||r.b||r.w<SPAN_M[0]*s||r.w>SPAN_M[1]*s)continue;
+    for(let i=1;i<r.line.length;i++){
+      const [px,pz]=r.line[i-1],[qx,qz]=r.line[i],length=Math.hypot(qx-px,qz-pz);
+      if(length>=16*s)out.push({x:(px+qx)/2,z:(pz+qz)/2,turn:Math.atan2(qz-pz,qx-px)+Math.PI/2});
+    }
+  }
+  return out;
+}
+
+export function feetOf({on,x,z,yaw,w,...unit},scale){
+  const foot=u=>({...unit,on,yaw,w:FOOT_M*scale,d:FOOT_M*scale,x:x+u*Math.cos(yaw),z:z+u*Math.sin(yaw)}),end=w/2-FOOT_M*scale/2;
+  return on==="span"?[foot(-end),foot(end)]:[foot(-end)];
+}
+
 function groundSpots(patches,random,each){
   return patches.flatMap(({rings})=>{
     const [x0,x1,z0,z1]=boundsOf(rings[0]),count=Math.min(24,Math.max(2,Math.round(footprintArea(rings)/each))),out=[];
@@ -173,9 +208,12 @@ function settings(area,world,random){
   const solids=[...outlines,...parts],m2=s*s,made=new Map();
   const makers={
     kerb:()=>kerbSpots(area),
+    arm:()=>kerbSpots(area),
+    span:()=>spanSpots(area),
     plaza:()=>groundSpots(of(area.surfaces,"plaza"),random,120*m2),
     park:()=>groundSpots(of(area.green,"park","garden","grass"),random,500*m2),
     playground:()=>groundSpots(of(area.green,"playground"),random,60*m2),
+    depot:()=>groundSpots(of(area.land,"railway"),random,200*m2),
     works:()=>groundSpots(of(area.land,"construction"),random,150*m2),
     yard:()=>groundSpots([...of(area.land,"industrial","commercial","retail","railway"),...of(area.surfaces,"plaza")],random,300*m2),
     open:()=>groundSpots(area.water.filter(w=>footprintArea(w.rings)>=6000*m2),random,1500*m2),
@@ -195,6 +233,10 @@ function unitAt(on,spot,{w,d,h},s,lift){
   if(on==="kerb"){
     const reach=KERB.setback*s+d/2;
     return {x:spot.x+spot.nx*reach,z:spot.z+spot.nz*reach,yaw:facing(spot.nx,spot.nz),w,d,h,base:0};
+  }
+  if(on==="arm"){
+    const reach=ARM_OUT_M*s-w/2;
+    return {x:spot.x+spot.nx*reach,z:spot.z+spot.nz*reach,yaw:Math.atan2(-spot.nz,-spot.nx),w,d,h,base:0};
   }
   if(on==="bank")return {x:spot.x+spot.nx*(d/2+.6*s),z:spot.z+spot.nz*(d/2+.6*s),yaw:facing(spot.nx,spot.nz),w,d,h,base:0};
   if(on==="wall")return {x:spot.x+spot.nx*d/2,z:spot.z+spot.nz*d/2,yaw:facing(-spot.nx,-spot.nz),w,d,h,base:lift*s};
@@ -223,7 +265,8 @@ function judge(site,kept){
     const out=unit.d/2+2.4*s,x=unit.x+spot.nx*out,z=unit.z+spot.nz*out;
     return gridMax(world.heights,x-.1,x+.1,z-.1,z+.1)===0&&offRoad(probes)&&lineGap(roads,x+spot.nx*2*s,z+spot.nz*2*s)<WALL_REACH_M*s/2;
   };
-  const tests={roof:roofed,wall:walled,bank:afloat,open:afloat};
+  const footed=on=>unit=>heightOver(world,unitRing(unit))===0&&feetOf({...unit,on},s).every(foot=>land(foot,probesOf(foot)));
+  const tests={arm:footed("arm"),span:footed("span"),roof:roofed,wall:walled,bank:afloat,open:afloat};
   const fits=(on,unit,spot)=>{
     if(outside(unit)||unit.base+unit.h>world.tallest)return false;
     const probes=probesOf(unit);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {citySite,gridMax,insideRings,unitRing} from "../../scripts/city_layer.js";
 import {placeChargers,placeDeliveryPoints} from "../../scripts/drone.js";
-import {PAD_CRAFT,PROP_RULES,placeProps} from "../../scripts/city_props.js";
+import {PAD_CRAFT,PROP_RULES,feetOf,placeProps} from "../../scripts/city_props.js";
 import {prepareSite} from "../../scripts/world_setup.js";
 import {airspace} from "../../scripts/flight.js";
 import {readCity} from "./city_file.mjs";
@@ -71,7 +71,9 @@ test("every prop is part of the height map and of the flight solids",()=>{
 
 test("ground props stand off roads, paths and water",()=>{
   const {roads,paths,scale}=dressed.city;
-  for(const p of standing.filter(q=>!["roof","pad","wall","bank","open"].includes(q.on)))for(const [x,z] of [...unitRing(p),[p.x,p.z]]){
+  const ground=standing.filter(q=>!["roof","pad","wall","bank","open"].includes(q.on)).flatMap(q=>["arm","span"].includes(q.on)?feetOf(q,scale).map(f=>({...f,model:q.model})):[q]);
+  assert.ok(ground.some(p=>p.on==="arm")&&ground.some(p=>p.on==="span"));
+  for(const p of ground)for(const [x,z] of [...unitRing(p),[p.x,p.z]]){
     for(const r of roads)if(!r.t)assert.ok(lineGap(r.line,x,z)>r.w/2,p.model+" on "+(r.n??r.id));
     for(const way of paths)assert.ok(lineGap(way.line,x,z)>(way.w??2*scale)/2,p.model+" on a path");
     assert.equal(dressed.city.waterAt(x,z),null,p.model+" in the water");
