@@ -281,6 +281,11 @@ export function command(space,pose,raw) {
 }
 
 
+export function understands(space,pose,raw){
+  try{command(space,pose,raw);return true;}
+  catch{return false;}
+}
+
 export const regions = {coast:"Beacon Isles", canyon:"Copper Basin", camp:"Pine Crossing",city:"City blocks",
   valley:"River Valley", spider:"Silkwood", fields:"Farmland · simulation", synevyr:"Lake Synevyr"};
 
