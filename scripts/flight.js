@@ -1383,6 +1383,18 @@ export function conflictAt(track,planned){
   return -1;
 }
 
+export function clearWays(ways,{prefix,frames},fixed){
+  const flown=data=>({data,top:-1,end:data.length/stride-1}),kept=[...ways];
+  const held=ways.map((data,k)=>data&&fixed(k)?flown(data):{data:prefix[k],top:-1,end:frames});
+  for(const [k,data] of ways.entries()){
+    if(!data||fixed(k))continue;
+    const way=flown(data);
+    if(conflictAt(way,held.filter((_,j)=>j!==k))<0)held[k]=way;
+    else kept[k]=null;
+  }
+  return kept;
+}
+
 function parkedAt(track,planned,n){
   const a=Math.min(n,track.end)*stride,mine=track.data;
   return planned.some(({data,end})=>n>=end&&tooClose(mine[a],mine[a+1],mine[a+2],data[end*stride],data[end*stride+1],data[end*stride+2]));
@@ -2551,14 +2563,7 @@ export function createFleet(space,poses,record,report,{energy=null,ledger=null,a
   function keptWays(index,tracks,stopping,own={i:-1,data:null}){
     const fixed=k=>k===own.i||goesDown(k);
     const ways=onwardWhere(index,k=>goesDown(k)||homeward(k),tracks).map((data,k)=>k===own.i?own.data:data);
-    const held=ways.map((data,k)=>data&&fixed(k)?{data,top:-1,end:framesOf(data)}:{data:stopping.prefix[k],top:-1,end:stopping.frames});
-    for(const [k,data] of ways.entries()){
-      if(!data||fixed(k))continue;
-      const way={data,top:-1,end:framesOf(data)};
-      if(conflictAt(way,held.filter((_,j)=>j!==k))<0)held[k]=way;
-      else ways[k]=null;
-    }
-    return ways;
+    return clearWays(ways,stopping,fixed);
   }
   function groundToSave(i,place){
     const down={place,landed:false,since:null,askAt:-Infinity,bay:energy.recharging(i)?pins.get(i):null};
