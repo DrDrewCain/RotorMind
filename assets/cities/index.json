@@ -1575,7 +1575,9 @@
   {
    "slug": "bruges",
    "name": "Bruges",
-   "aliases": [],
+   "aliases": [
+    "Brugge"
+   ],
    "center": [
     51.209,
     3.225
@@ -2383,7 +2385,9 @@
   {
    "slug": "cologne",
    "name": "Cologne",
-   "aliases": [],
+   "aliases": [
+    "Köln"
+   ],
    "center": [
     50.938,
     6.957
@@ -3160,7 +3164,9 @@
   {
    "slug": "frankfurt",
    "name": "Frankfurt",
-   "aliases": [],
+   "aliases": [
+    "Frankfurt am Main"
+   ],
    "center": [
     50.112,
     8.679
@@ -8554,7 +8560,9 @@
   {
    "slug": "seville",
    "name": "Seville",
-   "aliases": [],
+   "aliases": [
+    "Sevilla"
+   ],
    "center": [
     37.388,
     -5.994

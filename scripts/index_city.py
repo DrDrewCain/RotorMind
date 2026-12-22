@@ -76,6 +76,10 @@ NAMES = {
     "tokyo": "Tokyo", "toronto": "Toronto", "vancouver": "Vancouver", "washington": "Washington, D.C.",
 }
 ALIASES = {
+    "bruges": ["Brugge"],
+    "cologne": ["Köln"],
+    "frankfurt": ["Frankfurt am Main"],
+    "seville": ["Sevilla"],
     "chicago-downtown": ["Chicago Loop", "The Loop"], "new-york": ["New York City", "NYC", "Manhattan"],
     "washington": ["Washington", "Washington DC", "DC"], "los-angeles": ["LA"], "san-francisco": ["SF"],
     "sao-paulo": ["Sao Paulo"], "mexico-city": ["Ciudad de México", "CDMX"], "kyiv": ["Kiev"],
