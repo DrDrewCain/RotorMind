@@ -1,5 +1,6 @@
 import {seeded,insideRings,gridAt,gridMax,fillRings,drawnSolids,signedArea,footprintArea,unitRing} from "./city_layer.js";
 import {rotorOf} from "./model_loader.js";
+import {roofHeight,ROOF_COVERS} from "./city_roofs.js";
 
 const SEGMENT_CELL=8,LINE_REACH=4,SPOT_CELL=4,KEEP=Object.freeze({start:12,charger:4,point:4,crate:2,zone:1});
 const KERB=Object.freeze({step:7,setback:.5,least:5}),PATH_GAP_M=.3,ROAD_GAP_M=.25,ROOF_EDGE_M=.7,WALL_REACH_M=16,HEADROOM_M=2.2,LANE_GAP_M=Object.freeze({river:14,other:6});
@@ -10,7 +11,7 @@ const rule=(on,cap,gap,...models)=>models.map(model=>({model,on,cap,gap}));
 const wall=(lift,cap,gap,model)=>({model,on:"wall",cap,gap,lift});
 
 export const PROP_RULES=Object.freeze([
-  ...rule("roof",26,60,"craft_helipad"),
+  {model:"craft_helipad",on:"roof",cap:26,gap:60,whole:true},
   ...rule("roof",30,60,"rooftop_water_tank"),
   ...rule("roof",36,45,"rooftop_solar_array","rooftop_barrel_light"),
   ...rule("roof",20,90,"rooftop_dish","rooftop_cell_panels","rooftop_garden"),
@@ -50,7 +51,9 @@ export const PROP_RULES=Object.freeze([
   wall(0,12,90,"works_scaffold"),
   ...rule("kerb",10,140,"works_skip","works_generator"),
   ...rule("kerb",5,260,"works_light_tower","works_roller","works_mixer","works_excavator","works_cabin"),
-  ...rule("kerb",12,120,"street_recycling_bank","street_drinking_fountain","street_clock")
+  ...rule("kerb",12,120,"street_recycling_bank","street_drinking_fountain","street_clock"),
+  {model:"rooftop_dormer",on:"slope",cap:60,gap:5},
+  {model:"rooftop_chimney_stack",on:"ridge",cap:60,gap:18}
 ]);
 
 export const PAD_CRAFT=Object.freeze(["craft_cargo_helicopter","craft_tilt_rotor","craft_octo_coaxial","craft_fixed_wing","craft_tandem_copter",
@@ -194,17 +197,45 @@ function longestEdge(ring){
   return best[1];
 }
 
+const DORMER=Object.freeze({front:1.05,back:1.66,wall:1.25,ridge:1.86,tail:2.05,side:.85});
 const flat=f=>!f.rs||f.rs==="flat";
 
+const topOf=f=>f.roof?f.roof.deck:flat(f)?f.rings:null;
+
 function roofSpots(solids,random,scale){
-  return solids.filter(f=>flat(f)&&f.h>=5*scale&&footprintArea(f.rings)>=40*scale*scale).flatMap(f=>{
-    const [x0,x1,z0,z1]=boundsOf(f.rings[0]),yaw=longestEdge(f.rings[0]),out=[];
+  return solids.filter(f=>topOf(f)&&f.h>=5*scale&&footprintArea(topOf(f))>=40*scale*scale).flatMap(f=>{
+    const rings=topOf(f),[x0,x1,z0,z1]=boundsOf(rings[0]),yaw=longestEdge(rings[0]),out=[];
     for(let k=0;k<12&&out.length<4;k++){
       const x=k?x0+random()*(x1-x0):(x0+x1)/2,z=k?z0+random()*(z1-z0):(z0+z1)/2;
-      if(insideRings(f.rings,x,z))out.push({x,z,turn:yaw+Math.floor(random()*2)*Math.PI,rings:f.rings,base:f.h});
+      if(insideRings(rings,x,z))out.push({x,z,turn:yaw+Math.floor(random()*2)*Math.PI,rings,base:f.h,whole:!f.roof});
     }
     return out;
   });
+}
+
+function slopeSpots(solids,scale){
+  return solids.filter(f=>f.roof&&ROOF_COVERS[f.roof.cover]==="tile"&&f.roof.top-f.roof.eave>=2*scale).flatMap(({roof})=>roof.walls.flatMap(({from:[px,pz],to:[qx,qz]})=>{
+    const length=Math.hypot(qx-px,qz-pz),ux=(qx-px)/length,uz=(qz-pz)/length,count=Math.floor((length-1.5*scale)/(4*scale)),out=[];
+    for(let k=0;k<count;k++){
+      const at=length*(k+.5)/count,x=px+ux*at+uz*DORMER.back*scale,z=pz+uz*at-ux*DORMER.back*scale;
+      const foot=roofHeight(roof,x-uz*DORMER.front*scale,z+ux*DORMER.front*scale);
+      if(foot!==null)out.push({x,z,turn:facing(uz,-ux),roof,base:foot-.05*scale});
+    }
+    return out;
+  }));
+}
+
+function ridgeSpots(solids,scale){
+  return solids.filter(f=>f.roof&&!f.roof.deck&&f.roof.kind!=="dome"&&f.h>=5*scale&&footprintArea(f.rings)>=40*scale*scale).map(({roof})=>{
+    const yaw=longestEdge(roof.rings[0]),[mx,mz]=roof.rings[0].reduce(([a,b],[x,z],_,l)=>[a+x/l.length,b+z/l.length],[0,0]);
+    const reach=.15*Math.max(...roof.walls.map(({from,to})=>Math.hypot(to[0]-from[0],to[1]-from[1])));
+    return {x:mx+Math.cos(yaw)*reach,z:mz+Math.sin(yaw)*reach,turn:yaw+Math.PI/2,roof,base:0};
+  });
+}
+
+function seatOf(on,unit,{roof}){
+  if(on!=="ridge")return unit.base;
+  return Math.min(...unitRing(unit).map(([x,z])=>roofHeight(roof,x,z)??-Infinity))-.01;
 }
 
 function wallSpots(solids,scale){
@@ -215,7 +246,7 @@ function wallSpots(solids,scale){
       if(length<4.5*scale)continue;
       const x=(px+qx)/2,z=(pz+qz)/2,ux=(qx-px)/length,uz=(qz-pz)/length;
       const side=insideRings(f.rings,x-uz*.05,z+ux*.05)?-1:1;
-      out.push({x,z,nx:-uz*side,nz:ux*side,length,top:f.h});
+      out.push({x,z,nx:-uz*side,nz:ux*side,length,top:f.roof?.eave??f.h});
     }
     return out;
   });
@@ -254,6 +285,8 @@ function settings(area,world,random){
     open:()=>groundSpots(area.water.filter(w=>footprintArea(w.rings)>=6000*m2),random,1500*m2),
     bank:()=>bankSpots(area),
     roof:()=>roofSpots(solids,random,s),
+    slope:()=>slopeSpots(solids,s),
+    ridge:()=>ridgeSpots(solids,s),
     wall:()=>wallSpots(solids,s)
   };
   return on=>{
@@ -283,7 +316,7 @@ function judge(site,kept){
   const roads=segmentsOf(area.roads.filter(r=>!r.t).map(r=>({line:r.line,half:r.w/2})));
   const paths=segmentsOf(area.paths.map(p=>({line:p.line,half:(p.w??2*s)/2})));
   const lanes=segmentsOf(area.waterways.map(w=>({line:w.line,half:(LANE_GAP_M[w.k]??LANE_GAP_M.other)*s})));
-  const built=solidIndex([...area.buildings,...area.parts]);
+  const built=solidIndex([...area.buildings,...area.parts]),{outlines,parts}=drawnSolids(area,area.hidden),sloped=solidIndex([...outlines,...parts].filter(f=>f.roof));
   const outside=unit=>{
     const [a,b,c,d]=boundsOf(unitRing(unit));
     return a<x0+1||b>x1-1||c<z0+1||d>z1-1||kept.some(k=>a<k[1]&&b>k[0]&&c<k[3]&&d>k[2]);
@@ -295,7 +328,17 @@ function judge(site,kept){
     gridAt(world.water,x,z)&&lineGap(lanes,x,z)>=0)&&probes.every(([x,z])=>insideRings(spot.rings,x,z));
   const inside=(unit,spot,edge)=>probesOf({...unit,w:unit.w+2*edge,d:unit.d+2*edge}).every(([x,z])=>insideRings(spot.rings,x,z));
   const roofed=(unit,probes,spot)=>inside(unit,spot,ROOF_EDGE_M*s)&&!spot.rings.some(ring=>ring.some(([x,z])=>insideRings([unitRing(unit)],x,z)))
+    &&!(spot.whole&&probes.some(([x,z])=>sloped(x,z)))
     &&Math.abs(heightOver(world,unitRing(unit))-spot.base)<1e-3;
+  const clearOver=(unit,roof)=>heightOver(world,unitRing(unit))<=roof.top+1e-3;
+  const seated=(unit,probes,{roof})=>probes.every(([x,z])=>roofHeight(roof,x,z)!==null)&&clearOver(unit,roof)
+    &&probes.every(([x,z])=>roofHeight(roof,x,z)<=unit.base+1.4*s);
+  const dormered=(unit,probes,{roof})=>{
+    const c=Math.cos(unit.yaw),n=Math.sin(unit.yaw),over=(u,v)=>(roofHeight(roof,unit.x+(u*c-v*n)*s,unit.z+(u*n+v*c)*s)??-Infinity)-unit.base;
+    const {front,wall,ridge,tail,side}=DORMER;
+    return probes.every(([x,z])=>roofHeight(roof,x,z)!==null)&&unit.base+unit.h<=roof.top&&clearOver(unit,roof)&&over(0,-tail)>=ridge*s
+      &&[-side,side].every(u=>over(u,front)>=0&&over(u,front)<.2*s&&over(u,-front)>=wall*s);
+  };
   const walled=(unit,probes,spot)=>{
     if(spot.length<unit.w+.6*s||spot.top<unit.base+unit.h)return false;
     if(unit.base<HEADROOM_M*s&&probes.some(([a,b])=>lineGap(paths,a,b)<PATH_GAP_M*s))return false;
@@ -308,7 +351,7 @@ function judge(site,kept){
     const foot={...unit,w:TOWER.foot*s,d:TOWER.foot*s},probes=probesOf(foot);
     return heightOver(world,unitRing(unit))<TOWER.jib*s&&land(foot,probes)&&probes.every(([x,z])=>insideRings(spot.rings,x,z));
   };
-  const tests={tower:towered,arm:footed("arm"),span:footed("span"),roof:roofed,wall:walled,bank:afloat,open:afloat};
+  const tests={tower:towered,arm:footed("arm"),span:footed("span"),roof:roofed,slope:dormered,ridge:seated,wall:walled,bank:afloat,open:afloat};
   const fits=(on,unit,spot)=>{
     if(outside(unit)||unit.base+unit.h>world.tallest)return false;
     const probes=probesOf(unit);
@@ -360,13 +403,14 @@ function nearest(list,distanceOf,limit){
 
 const HELD=new Set(["plaza","park","playground","works","yard","depot"]),TOWER=Object.freeze({foot:4.6,jib:26,back:-9,out:28,top:28.9,depth:1.5,slice:1});
 
-function placeRule({model,on,cap,gap,lift=0,under=Infinity},{shelf,spots,court,site,order}){
+function placeRule({model,on,cap,gap,lift=0,under=Infinity,whole=false},{shelf,spots,court,site,order}){
   const [w,d,h]=shelf(model).box.map(v=>v*site.city.scale),s=site.city.scale,placed=[];
   const candidates=order(spots(on),cap*TRIES);
   for(const spot of candidates){
     if(placed.length>=cap)break;
-    if(spot.base>under*s)continue;
+    if(spot.base>under*s||whole&&!spot.whole)continue;
     const unit=unitAt(on,spot,{w,d,h},s,lift);
+    unit.base=seatOf(on,unit,spot);
     if(crowdedBy(placed,unit,gap*s)||!court.fits(on,unit,spot))continue;
     if(on==="bank"||on==="open")unit.base=site.city.waterAt(unit.x,unit.z)??0;
     court.take(unit);

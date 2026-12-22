@@ -275,6 +275,14 @@ function centreOf(ring){
   return [sx/ring.length,sz/ring.length];
 }
 
+const WEATHER=[[.2,1],[.65,1.35],[.3,1.05]],MAPPED_SHARE=.45;
+
+function coverColour(T,f){
+  const own=shade(T,f.roof.colour,textSeed(f.id)+7,.14),mapped=namedColour(T,f.rc),colour=mapped?own.lerp(mapped,MAPPED_SHARE):own;
+  const [fade,lift]=WEATHER[f.roof.cover],grey=.2126*colour.r+.7152*colour.g+.0722*colour.b;
+  return colour.setRGB(...[colour.r,colour.g,colour.b].map(v=>(v+(grey-v)*fade)*lift));
+}
+
 function markFrom(s,facade,top){
   while(s.top.length<s.position.length/3){s.facade.push(...facade);s.top.push(top);}
 }
@@ -296,7 +304,7 @@ function slopeInto(s,{ring,plane:[a,b,k]},color,scale){
 }
 
 function pitchedInto(T,s,f,scale,facade){
-  const {roof}=f,wall=buildingColour(T,f,scale),cover=namedColour(T,f.rc)??shade(T,roof.colour,textSeed(f.id)+7,.12),before=s.position.length/9;
+  const {roof}=f,wall=buildingColour(T,f,scale),cover=coverColour(T,f),before=s.position.length/9;
   const [floor,bay,,mark]=facade,plain=[floor,bay,0,mark];
   if(roof.eave>f.mh+1e-6)for(const ring of roof.rings)walls(s,ring,f.mh,roof.eave,wall,scale);
   if(f.mh>.05)flat(T,s,roof.rings,f.mh,wall,scale,-1);

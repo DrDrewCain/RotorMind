@@ -8,7 +8,7 @@ import {railBanks as banksFor,bankSurface as surfaceOf,bankFootprints,railSpans 
 
 export const WORLD_SCALE=.25;
 export const GRID_CELL=.5;
-const ROOF_STEP=.25;
+export const ROOF_STEP=.25;
 export const CITY_CREDIT="© OpenStreetMap contributors, ODbL 1.0";
 
 const ROW_SPACING_M=8,ROW_CLEAR_M=4,HEDGE_METRES=1.6,HEDGE_HALF_M=.45;
@@ -458,16 +458,18 @@ function seatedOn(rings,unit,edge){
 }
 
 function plantOn(f,scale){
-  const metres=footprintArea(f.rings)/(scale*scale);
-  if(metres<PLANT_MIN_M2||f.h/scale<PLANT_MIN_METRES||f.roof||(f.rs&&f.rs!=="flat"))return [];
-  const random=seeded(textSeed(f.id)),yaw=longestEdgeYaw(f.rings[0]);
-  const xs=f.rings[0].map(p=>p[0]),zs=f.rings[0].map(p=>p[1]);
+  const top=f.roof?f.roof.deck:f.rs&&f.rs!=="flat"?null:f.rings;
+  if(!top)return [];
+  const metres=footprintArea(top)/(scale*scale);
+  if(metres<PLANT_MIN_M2||f.h/scale<PLANT_MIN_METRES)return [];
+  const random=seeded(textSeed(f.id)),yaw=longestEdgeYaw(top[0]);
+  const xs=top[0].map(p=>p[0]),zs=top[0].map(p=>p[1]);
   const [x0,x1,z0,z1]=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
   const count=Math.min(PLANT_MAX,Math.max(1,Math.round(metres/PLANT_M2_EACH))),units=[];
   for(let tries=0;tries<count*24&&units.length<count;tries++){
     const unit={x:x0+random()*(x1-x0),z:z0+random()*(z1-z0),yaw,base:f.h,of:f.id,
       w:(2.4+2.2*random())*scale,d:(1.8+1.4*random())*scale,h:(1.6+1.4*random())*scale};
-    if(!seatedOn(f.rings,unit,PLANT_EDGE_M*scale))continue;
+    if(!seatedOn(top,unit,PLANT_EDGE_M*scale))continue;
     if(units.some(u=>Math.hypot(u.x-unit.x,u.z-unit.z)<(Math.max(u.w,u.d)+Math.max(unit.w,unit.d))/2+.2))continue;
     units.push(unit);
   }

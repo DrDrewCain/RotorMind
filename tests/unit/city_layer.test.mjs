@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {gunzipSync} from "node:zlib";
 import {decodeLine,decodePolygon,signedArea,frameAt,insideRings,cityArea,cityWorld,drawnSolids,createGrid,fillRings,
-  gridAt,gridMax,gridBoxes,unitRing,WORLD_SCALE,GRID_CELL} from "../../scripts/city_layer.js";
+  gridAt,gridMax,gridBoxes,unitRing,WORLD_SCALE,GRID_CELL,ROOF_STEP} from "../../scripts/city_layer.js";
+import {roofHeight} from "../../scripts/city_roofs.js";
 import {landmarksFor} from "../../scripts/city_landmarks.js";
 import {readCity} from "./city_file.mjs";
 
@@ -111,7 +112,7 @@ test("merged boxes cover exactly the filled cells",()=>{
   }
 });
 
-test("the Loop height grid agrees with exact point-in-polygon heights, differing only at footprint edges",()=>{
+test("the Loop height grid agrees with exact roof heights, differing only at footprint edges and up a slope within a cell",()=>{
   const world=cityWorld(loop,{trees:false,rail:false,furniture:false});
   const {outlines,parts}=drawnSolids(loop);
   const solids=[...outlines,...parts].map(f=>({...f,box:f.rings[0].reduce(([a,b,c,d],[x,z])=>[Math.min(a,x),Math.max(b,x),Math.min(c,z),Math.max(d,z)],[Infinity,-Infinity,Infinity,-Infinity])}));
@@ -122,21 +123,24 @@ test("the Loop height grid agrees with exact point-in-polygon heights, differing
   }));
   const random=seeded(2026);
   const [x0,x1,z0,z1]=loop.extent;
-  let samples=0,differ=0,edge=0;
+  const heightAt=(f,x,z)=>f.roof?roofHeight(f.roof,x,z)??0:f.h,rises=f=>ROOF_STEP+GRID_CELL*Math.max(...f.roof.faces.map(({plane:[a,b]})=>Math.abs(a)+Math.abs(b)));
+  let samples=0,differ=0,edge=0,sloped=0;
   const reach=GRID_CELL*Math.SQRT2+1e-6;
   while(samples<4000){
     const x=x0+random()*(x1-x0),z=z0+random()*(z1-z0);
     samples++;
-    const exact=solids.reduce((h,f)=>f.box[0]<=x&&x<=f.box[1]&&f.box[2]<=z&&z<=f.box[3]&&insideRings(f.rings,x,z)?Math.max(h,f.h):h,0);
+    const exact=solids.reduce((h,f)=>f.box[0]<=x&&x<=f.box[1]&&f.box[2]<=z&&z<=f.box[3]&&insideRings(f.rings,x,z)?Math.max(h,heightAt(f,x,z)):h,0);
     const grid=gridAt(world.heights,x,z);
     assert.ok(grid>=exact-1e-4,"grid below a building at "+x+","+z);
     if(Math.abs(grid-exact)<=1e-4)continue;
+    if(solids.some(f=>f.roof&&insideRings(f.rings,x,z)&&grid<=f.h+1e-4&&grid-heightAt(f,x,z)<=rises(f)+1e-4)){sloped++;continue;}
     differ++;
-    const cause=solids.find(f=>Math.abs(f.h-grid)<=1e-4&&f.box[0]-reach<=x&&x<=f.box[1]+reach&&f.box[2]-reach<=z&&z<=f.box[3]+reach&&nearEdge(f,x,z,reach));
+    const cause=solids.find(f=>(f.roof?grid<=f.h+1e-4&&grid>=f.roof.eave-1e-4:Math.abs(f.h-grid)<=1e-4)&&f.box[0]-reach<=x&&x<=f.box[1]+reach&&f.box[2]-reach<=z&&z<=f.box[3]+reach&&nearEdge(f,x,z,reach));
     assert.ok(cause,"grid differs away from any footprint edge at "+x+","+z);
     edge++;
   }
   console.log("height grid: cell "+GRID_CELL+" units ("+GRID_CELL/WORLD_SCALE+" m), "+samples+" random points, "+differ+" differ ("+(100*differ/samples).toFixed(2)+"%), all within one cell diagonal of a footprint edge");
+  assert.ok(sloped>0);
   assert.equal(edge,differ);
   assert.ok(differ/samples<.05);
 });
