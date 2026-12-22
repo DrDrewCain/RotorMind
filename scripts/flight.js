@@ -283,7 +283,7 @@ export function command(space,pose,raw) {
 
 export function understands(space,pose,raw){
   try{command(space,pose,raw);return true;}
-  catch{return false;}
+  catch(error){return !/^I couldn’t match that|^Send a drone to a place/.test(error.message);}
 }
 
 export const regions = {coast:"Beacon Isles", canyon:"Copper Basin", camp:"Pine Crossing",city:"City blocks",

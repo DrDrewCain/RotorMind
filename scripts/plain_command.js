@@ -71,10 +71,12 @@ function idOf(name){
   return prefix+(/^\d+$/.test(number)?Number(number):NUMBERS.indexOf(number)+1);
 }
 
+const VERB=/^to (?=(?:go|fly|head|come|get|fetch|collect|grab|find|pick|take|bring|deliver|stop|hold|wait|carry|keep|continue|charge|recharge|return|move|travel|drive|walk)\b)/;
+
 /** @param {string} text @returns {{who:string|null,rest:string}} */
 function addressedIn(text){
   const found=text.match(CALLED)?.groups;
-  if(found?.name&&found.rest)return {who:idOf(found.name),rest:withoutFiller(found.rest.replace(/^to (?!the |a |my )/,""))};
+  if(found?.name&&found.rest)return {who:idOf(found.name),rest:withoutFiller(found.rest.replace(VERB,""))};
   const last=text.match(CALLED_LAST)?.groups;
   if(last?.name&&last.rest&&bodyOf(withoutFiller(last.rest)))return {who:idOf(last.name),rest:withoutFiller(last.rest)};
   return {who:null,rest:text};
@@ -117,17 +119,17 @@ export function withoutPoliteness(raw){
 
 /** @typedef {{request:PlainRequest,again:null}|{request:null,again:string}} Reading */
 
-/** @param {string} raw @returns {PlainRequest|null} */
-export function answeredFirst(raw){
+/** @param {string} raw @param {(text:string)=>boolean} isPlace @returns {PlainRequest|null} */
+export function answeredFirst(raw,isPlace){
   const request=plainCommand(raw);
-  return request&&movesNothing(request)?request:null;
+  return request&&movesNothing(request)&&!isPlace(raw)?request:null;
 }
 
-/** @param {string} raw @param {(text:string)=>boolean} known @returns {Reading|null} */
-export function readAfter(raw,known){
+/** @param {string} raw @param {(text:string)=>boolean} known @param {(text:string)=>boolean} addressed @returns {Reading|null} */
+export function readAfter(raw,known,addressed){
   if(known(raw))return null;
   const request=plainCommand(raw);
   if(request)return {request,again:null};
   const again=withoutPoliteness(raw);
-  return again===null?null:{request:null,again};
+  return again===null||addressed(raw)&&!addressed(again)?null:{request:null,again};
 }

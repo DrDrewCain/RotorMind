@@ -1453,9 +1453,7 @@ function sendCommand(text){
   return !error||acceptedCommand;
 }
 function sendAloud(text,by){
-  const sent=talk.answering(by,()=>sendCommand(text),()=>$("notice").hidden?null:$("notice").textContent);
-  if(sent)$("notice").hidden=true;
-  return sent;
+  return talk.answering(by,()=>sendCommand(text),()=>$("notice").hidden?null:$("notice").textContent);
 }
 function clearInstruction(done){
   const input=$("instruction");
@@ -1502,7 +1500,7 @@ async function switchWorld(request){
   }
 }
 async function obeyText(text){
-  const first=answeredFirst(text);
+  const first=answeredFirst(text,words=>Boolean(site.city?.place(words,drone.focus,null)?.exact));
   if(first){clearInstruction(talk.follow(first));return;}
   const addressed=droneModule.vehicleCommand(text),by=addressed&&addressed.drones!=="all"?"D"+(addressed.drones[0]+1):null;
   const where=addressed?.place&&addressed.drones!=="all"?site.city?.place(addressed.place,drone.focus,null):null;
@@ -1514,7 +1512,7 @@ async function obeyText(text){
   };
   const known=words=>droneModule.understands(drone.space,drone.poses[0],words);
   const otherwise=async()=>{
-    const reading=readAfter(text,known);
+    const reading=readAfter(text,known,words=>droneModule.vehicleCommand(words)!==null);
     if(!reading){clearInstruction(sendAloud(text,by));return;}
     if(reading.again!==null){await obeyText(reading.again);return;}
     trackRobot=true;

@@ -7,7 +7,7 @@ import {reasonFor,UNEXPLAINED} from "./decision_view.js";
 /** @typedef {{kind:string,label:string,arrived:boolean,carrying:boolean,winch:"pickup"|"drop"|null,from:string|null,to:string|null}} Job */
 /** @typedef {{entry:Entry,earlier:Entry|null}} Decided */
 /** @typedef {{how:"asked"|"dispatched"|"battery"|"charge asked",label:string,charge:number|null,charger:string|null,decided:Decided|null}} Cause */
-/** @typedef {{id:string,kind:string,charge:number|null,held:boolean,power:string|null,stuck:string|null,busy:boolean,x:number,z:number,job:Job|null,cause:Cause|null}} Vehicle */
+/** @typedef {{id:string,kind:string,charge:number|null,held:boolean,down:"setDown"|"staysDown"|"empty"|null,power:string|null,stuck:string|null,busy:boolean,x:number,z:number,job:Job|null,cause:Cause|null}} Vehicle */
 /** @typedef {{name:string,colour:string|null,x:number,z:number,ordered:boolean}} Parcel */
 /** @typedef {{vehicles:Vehicle[],followed:string|null,stopped:boolean,order:string|null,parcels:Parcel[],metresPerUnit:number}} Scene */
 /** @typedef {{by:string|null,say:string}} Reply */
@@ -104,9 +104,14 @@ function powerWords(vehicle){
   return null;
 }
 
+/** @type {Readonly<Record<"setDown"|"staysDown"|"empty",string>>} */
+const DOWN=Object.freeze({setDown:"I've set down on the ground to save my battery until my way to a charger is clear.",
+  staysDown:"I'm staying on the ground. I have not enough charge to reach a charger.",empty:"I'm on the ground. I ran out of charge."});
+
 /** @param {Scene} scene @param {Vehicle} vehicle */
 export function doingWords(scene,vehicle){
   if(!isDrone(vehicle))return groundJob(vehicle);
+  if(vehicle.down)return DOWN[vehicle.down];
   const charging=powerWords(vehicle);
   if(charging)return charging;
   const job=vehicle.job;
@@ -116,15 +121,16 @@ export function doingWords(scene,vehicle){
 
 /** @param {Scene} scene @param {Vehicle} vehicle */
 function whereWords(scene,vehicle){
-  if(vehicle.job||powerWords(vehicle)||vehicle.held)return doingWords(scene,vehicle);
+  if(vehicle.job||vehicle.down||powerWords(vehicle)||vehicle.held)return doingWords(scene,vehicle);
   return isDrone(vehicle)?"I have no destination of my own. I'm "+orderWords(scene.order)+" with the fleet.":groundJob(vehicle);
 }
 
 /** @param {Scene} scene @param {Vehicle} vehicle */
 function whyWords(scene,vehicle){
   const cause=vehicle.cause?causeWords(vehicle.cause):null;
+  if(vehicle.down)return DOWN[vehicle.down]+(cause?" Before that: "+cause:"");
   if(vehicle.held)return "The fleet is stopped, so I'm holding."+(cause?" Before that: "+cause:"");
-  if(vehicle.job||powerWords(vehicle))return cause??UNEXPLAINED;
+  if(vehicle.job||vehicle.down||powerWords(vehicle))return cause??UNEXPLAINED;
   if(cause)return doingWords(scene,vehicle)+" My last job was: "+cause;
   return doingWords(scene,vehicle)+" "+UNEXPLAINED;
 }
@@ -235,8 +241,7 @@ export function changeWords(row,decided){
   if(row.event==="failed")return "I could not finish my job: "+label+"."+because(why);
   if(row.event==="released")return "I gave my job back: "+label+"."+(why?because(why):" I had not reached the pickup in time.");
   if(row.event==="cancelled")return "Called off: "+label+"."+because(why);
-  if(row.event==="staysDown")return "I'm at "+String(row.charge)+" percent and staying on the ground. That is not enough to reach a charger.";
-  if(row.event==="empty")return "I ran out of charge and came down where I was.";
+  if(row.event==="setDown"||row.event==="staysDown"||row.event==="empty")return DOWN[row.event];
   return null;
 }
 

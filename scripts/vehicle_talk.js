@@ -12,7 +12,7 @@ import {changeWords,fleetOrder,fleetWords,natural,planOf,vehicleOf} from "./vehi
 /** @typedef {import("./plain_command.js").PlainRequest} PlainRequest */
 /** @typedef {{x:number,z:number}} Spot */
 /** @typedef {{id:string,kind:string,from?:{name?:string,x:number,z:number}|null,to?:{name?:string}|null,status:string,vehicle:string|null}} Order */
-/** @typedef {{id:string,kind:string,charge?:number,busy:boolean,standing?:boolean,pose:()=>Spot}} FleetVehicle */
+/** @typedef {{id:string,kind:string,charge?:number,busy:boolean,standing?:boolean,pose:()=>Spot&{y:number}}} FleetVehicle */
 /** @typedef {{index:number,id:string|null,label:string,arrived:boolean,kind:string,carrying:boolean,winch:{stage:string}|null}} Errand */
 /** @typedef {{x:number,z:number,color:readonly [string,number,number]}} Labelled */
 /**
@@ -46,6 +46,8 @@ const forWholeFleet=(row,drones)=>row.event==="command"&&!row.id&&row.agents===d
 export function createTalk({fleet,followed,watching,decisions,say,stuck=()=>null,scale=()=>1,later=queueMicrotask}){
   /** @type {Map<string,{sent:Kept|null,charge:Kept|null,last:Kept}>} */
   const causes=new Map();
+  /** @type {Map<string,{how:"setDown"|"staysDown"|"empty",y:number}>} */
+  const downs=new Map();
   /** @type {string|null} */
   let order=null;
   /** @type {Heard|null} */
@@ -80,10 +82,10 @@ export function createTalk({fleet,followed,watching,decisions,say,stuck=()=>null
   /** @param {FleetVehicle} vehicle @param {Fleet} handle @param {Order[]} orders @returns {Vehicle} */
   function vehicleIn(vehicle,handle,orders){
     const drone=vehicle.kind==="drone",index=drone?Number(vehicle.id.slice(1))-1:-1,power=drone?handle.energy.drones[index]??null:null;
-    const job=jobOf(vehicle,handle,orders),{x,z}=vehicle.pose();
+    const job=jobOf(vehicle,handle,orders),{x,y,z}=vehicle.pose(),down=downs.get(vehicle.id);
     const booked=drone?handle.errands.find(one=>one.index===index)?.id??null:orders.find(one=>one.vehicle===vehicle.id&&(one.status==="assigned"||one.status==="carrying"))?.id??null;
     const charging=power==="charging"||power==="to charger"||power==="queued";
-    return {id:vehicle.id,kind:vehicle.kind,charge:vehicle.charge??null,held:vehicle.standing??false,power,stuck:drone?null:stuck(vehicle.id),busy:vehicle.busy,x,z,job,
+    return {id:vehicle.id,kind:vehicle.kind,charge:vehicle.charge??null,held:vehicle.standing??false,down:down&&Math.abs(down.y-y)<.05?down.how:null,power,stuck:drone?null:stuck(vehicle.id),busy:vehicle.busy,x,z,job,
       cause:causeOf(vehicle.id,charging,booked,job!==null)};
   }
   /** @param {Fleet} handle @returns {Scene} */
@@ -134,7 +136,7 @@ export function createTalk({fleet,followed,watching,decisions,say,stuck=()=>null
     if(words.length)speak(id,words.join(" "));
   }
   return {
-    reset(){causes.clear();order=null;changes=[];},
+    reset(){causes.clear();downs.clear();order=null;changes=[];},
     /** @param {Row} row */
     record(row){
       const id=vehicleOf(row),kept=causeIn(row),handle=fleet();
@@ -143,6 +145,8 @@ export function createTalk({fleet,followed,watching,decisions,say,stuck=()=>null
         causes.set(id,{sent:row.event==="dispatch"?kept:known?.sent??null,charge:row.event==="charge"?kept:known?.charge??null,last:kept});
       }
       if(row.event==="command"&&!row.id&&(!handle||forWholeFleet(row,handle.poses.length)))order=text(row.command);
+      const pose=handle?.vehicles.find(one=>one.id===id)?.pose();
+      if(id!==null&&pose&&(row.event==="setDown"||row.event==="staysDown"||row.event==="empty"))downs.set(id,{how:row.event,y:pose.y});
       if(heard){heard.rows.push(row);return;}
       if(id===null)return;
       changes.push(row);

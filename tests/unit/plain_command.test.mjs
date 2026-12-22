@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {existsSync,readFileSync} from "node:fs";
+import {existsSync,readFileSync,readdirSync} from "node:fs";
 import {gunzipSync} from "node:zlib";
-import {plainCommand,movesNothing,withoutPoliteness} from "../../scripts/plain_command.js";
+import {plainCommand,movesNothing,withoutPoliteness,answeredFirst} from "../../scripts/plain_command.js";
 import {expedition,regions,worldRequest,command,airspace,packagesFor,understands} from "../../scripts/flight.js";
 import {INTENTS} from "../../scripts/audio_intents.js";
 import {placeIndex} from "../../scripts/places.js";
@@ -81,6 +81,19 @@ test("no place, zone, tag, region or world phrase is read as a question or a ref
     return [regions[kind],...site.zones.map(zone=>zone.name),...site.tags];
   });
   for(const name of [...names,...INTENTS,"a large spider biome","show me a forest","a warehouse","real Ukraine","a canyon"])for(const text of [name,"go to "+name,"D3 go to "+name])assert.equal(plainCommand(text.replaceAll("_"," "))?.kind==="ask"||plainCommand(text)?.kind==="negated",false,text);
+});
+
+test("no name on any mapped city is taken as a question or a refusal, since a place named in full comes first",()=>{
+  const folder=new URL("../../assets/cities/",import.meta.url),names=new Set();
+  const gather=value=>{
+    if(Array.isArray(value)){value.forEach(gather);return;}
+    if(typeof value==="string"){if(/\p{L}{2}/u.test(value))names.add(value);return;}
+    if(value&&typeof value==="object")Object.values(value).forEach(gather);
+  };
+  for(const file of readdirSync(folder).filter(name=>name.endsWith(".json.gz")))gather(JSON.parse(gunzipSync(readFileSync(new URL(file,folder)))));
+  assert.ok(names.size>5000,"only "+names.size+" names");
+  assert.deepEqual([...names].filter(name=>answeredFirst(name,words=>names.has(words))),[]);
+  assert.deepEqual([...names].filter(name=>answeredFirst(name,()=>false)).sort(),["Don't waste your youth growing up","Not Out Of The Woods Yet"]);
 });
 
 const places=new URL("../../assets/places.json",import.meta.url);

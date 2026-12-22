@@ -179,6 +179,38 @@ test("a refusal is spoken in the fleet's own words, as shown in the notice",asyn
   assert.match((await s.hear("could you go to the north grove please")).said[0].text,/^We're flying to north grove because you asked\.$/);
 });
 
+test("an order for a drone never rebuilds the world, however it ends",async()=>{
+  for(const text of ["send D3 to depot","D3 to city hall","all drones to lake","D3 to drop point"]){
+    const s=lab(),old=lab().drone.send(text),{rows,notice}=await s.hear(text);
+    assert.deepEqual(s.worlds,[],text);
+    assert.equal(notice,old,text);
+    assert.deepEqual(moved(rows),[],text);
+  }
+});
+
+test("an error that says what to choose is still the answer",async()=>{
+  const s=lab();
+  s.site.tags[0]=s.site.tags[1]="box";
+  assert.match((await s.hear("fly to the box")).notice,/^Choose box 1–\d+ or nearest box$/);
+  s.drone.space.pads.length=0;
+  const {notice,rows}=await s.hear("find the red parcel");
+  assert.equal(notice,"That parcel is absent from this site");
+  assert.deepEqual(rows.map(row=>row.event),["unrecognized"]);
+});
+
+test("a drone on the ground says so for as long as it stays there",async()=>{
+  const s=lab(),said=async()=>(await s.hear("D2, what are you doing?")).said[0].text;
+  const pose=s.drone.poses[1];
+  s.talk.record({event:"setDown",drone:2,charge:9});
+  assert.match(await said(),/^I've set down on the ground to save my battery/);
+  s.talk.record({event:"staysDown",drone:2,charge:5});
+  assert.match(await said(),/not enough charge to reach a charger/);
+  s.talk.record({event:"empty",drone:2});
+  assert.match(await said(),/ran out of charge/);
+  pose.y+=2;
+  assert.equal(await said(),"I'm surveying with the fleet.");
+});
+
 test("only the followed vehicle speaks up by itself, once per change, from its new job to its delivery",async()=>{
   const probe=lab();
   probe.deliver("P1");
