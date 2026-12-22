@@ -275,13 +275,48 @@ function centreOf(ring){
   return [sx/ring.length,sz/ring.length];
 }
 
+function markFrom(s,facade,top){
+  while(s.top.length<s.position.length/3){s.facade.push(...facade);s.top.push(top);}
+}
+
+function gableInto(s,{from,to,tops},base,color,scale){
+  const dx=to[0]-from[0],dz=to[1]-from[1],length=Math.hypot(dx,dz),n=[-dz/length,0,dx/length];
+  const put=([t,y])=>vertex(s,from[0]+dx*t,y,from[1]+dz*t,...n,color,t*length/scale,y/scale);
+  for(let i=1;i<tops.length;i++){
+    const [a,b]=[tops[i-1],tops[i]],foot=[[a[0],base],[b[0],base]];
+    if(b[1]>base+1e-6)for(const p of [foot[0],foot[1],b])put(p);
+    if(a[1]>base+1e-6)for(const p of [foot[0],b,a])put(p);
+  }
+}
+
+function slopeInto(s,{ring,plane:[a,b,k]},color,scale){
+  const steep=Math.hypot(a,b),size=Math.hypot(steep,1),level=steep<1e-9,[ux,uz]=level?[1,0]:[-b/steep,a/steep],[dx,dz]=level?[0,1]:[a/steep,b/steep];
+  const put=([x,z])=>vertex(s,x,a*x+b*z+k,z,-a/size,1/size,-b/size,color,(x*ux+z*uz)/scale,(x*dx+z*dz)*size/scale);
+  for(let i=2;i<ring.length;i++)for(const p of [ring[0],ring[i-1],ring[i]])put(p);
+}
+
+function pitchedInto(T,s,f,scale,facade){
+  const {roof}=f,wall=buildingColour(T,f,scale),cover=namedColour(T,f.rc)??shade(T,roof.colour,textSeed(f.id)+7,.12),before=s.position.length/9;
+  const [floor,bay,,mark]=facade,plain=[floor,bay,0,mark];
+  if(roof.eave>f.mh+1e-6)for(const ring of roof.rings)walls(s,ring,f.mh,roof.eave,wall,scale);
+  if(f.mh>.05)flat(T,s,roof.rings,f.mh,wall,scale,-1);
+  markFrom(s,facade,roof.eave/scale);
+  for(const side of roof.walls)gableInto(s,side,roof.eave,wall,scale);
+  if(roof.deck)flat(T,s,roof.deck,roof.top,roofColour(T,{...f,rc:undefined}),scale);
+  markFrom(s,plain,roof.eave/scale);
+  for(const face of roof.faces)slopeInto(s,face,cover,scale);
+  markFrom(s,plain,-1-roof.cover);
+  s.owners.push([before,s.position.length/9,f]);
+}
+
 function solidInto(T,s,f,scale,facade){
+  if(f.roof){pitchedInto(T,s,f,scale,facade);return;}
   const wall=buildingColour(T,f,scale),roof=roofColour(T,f),before=s.position.length/9;
   const rings=[oriented(f.rings[0],-1),...f.rings.slice(1).map(r=>oriented(r,1))];
   for(const ring of rings)walls(s,ring,f.mh,f.h,wall,scale);
   flat(T,s,rings,f.h,roof,scale);
   if(f.mh>.05)flat(T,s,rings,f.mh,wall,scale,-1);
-  for(let v=before*3;v<s.position.length/3;v++){s.facade.push(...facade);s.top.push(f.h/scale);}
+  markFrom(s,facade,f.h/scale);
   s.owners.push([before,s.position.length/9,f]);
 }
 

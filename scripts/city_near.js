@@ -29,7 +29,7 @@ export function insetRing(ring,distance){
 }
 
 export function parapetFor(solid,scale){
-  if(!FLAT_ROOFS.has(solid.rs)||(solid.h-(solid.mh??0))/scale<PARAPET_MIN_HEIGHT)return null;
+  if(solid.roof||!FLAT_ROOFS.has(solid.rs)||(solid.h-(solid.mh??0))/scale<PARAPET_MIN_HEIGHT)return null;
   const ring=solid.rings[0];
   if(Math.abs(ringArea(ring))/(scale*scale)<PARAPET_MIN_AREA)return null;
   const thickness=.25*scale,height=(solid.h/scale>40?1.2:.9)*scale;

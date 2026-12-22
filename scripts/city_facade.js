@@ -35,8 +35,9 @@ const FACADE_VERTEX=`
 `;
 
 const FACADE_LAYOUT=`
-  float cityWall=1.-step(.5,abs(cityFacadeNormal.y));
-  float cityRoof=step(.5,cityFacadeNormal.y);
+  float cityPitch=step(cityFacadeTop,-.5);
+  float cityWall=(1.-step(.5,abs(cityFacadeNormal.y)))*(1.-cityPitch);
+  float cityRoof=step(.5,cityFacadeNormal.y)*(1.-cityPitch);
   float cityCode=floor(cityFacade.w+.0001);
   float cityStyle=floor(cityCode*.5+.0001);
   float cityShop=cityCode-2.*cityStyle;
@@ -198,6 +199,19 @@ const FACADE_COLOUR=`
   float cityRoofTone=(.92+.14*cityNoise(cityRoofM*.35))*(1.-.12*cityRoofSeam*(1.-smoothstep(.03,.1,cityRoofPx)))
     *(1.+.06*(cityNoise(cityRoofM*3.)-.5)*(1.-smoothstep(.02,.08,cityRoofPx)));
   diffuseColor.rgb*=mix(vec3(1.),cityRoofTone*citySlot(cityRoofMap,cityRoofOn,cityRoofM/cityRoofMetres),cityRoof);
+  if(cityPitch>.5){
+    float cityCover=floor(-cityFacadeTop-.5);
+    vec2 cityCourse=cityCover<.5?vec2(.28,.34):cityCover<1.5?vec2(.3,.22):vec2(.55,3.2);
+    vec2 cityT=cityP/cityCourse;
+    cityT.x+=.5*mod(floor(cityT.y),2.)*step(cityCover,1.5);
+    vec2 cityTf=fract(cityT),cityTa=fwidth(cityP/cityCourse);
+    float cityLap=cityJoint(cityTf.y,.12,cityTa.y),cityGapX=cityJoint(.5-abs(cityTf.x-.5),.05,cityTa.x);
+    float cityJoints=cityCover<1.5?max(cityLap,.55*cityGapX):max(cityGapX,.4*cityJoint(cityTf.y,.012,cityTa.y));
+    float cityTileNear=1.-smoothstep(.06,.2,cityPx);
+    float cityTileTone=1.+(.22*(cityHash(vec3(floor(cityT),citySeed*19.))-.5)*step(cityCover,1.5)-.34*cityJoints)*cityTileNear;
+    cityTileTone*=(.88+.24*cityNoise(cityP*.45+citySeed*53.))*(1.-.1*cityNoise(vec2(cityP.x*1.7,cityP.y*.18)));
+    diffuseColor.rgb*=cityTileTone*mix(vec3(1.),citySlot(cityMetalMap,cityMetalOn,cityP/cityMetalMetres),step(1.5,cityCover));
+  }
 `;
 
 const FACADE_LIGHT=`
@@ -217,6 +231,7 @@ const FACADE_ROUGHNESS=`
   #include <roughnessmap_fragment>
   roughnessFactor=mix(roughnessFactor,.16,cityPaneMask);
   roughnessFactor=mix(roughnessFactor,.45,step(4.5,cityStyle)*cityWall*(1.-cityWindow));
+  roughnessFactor=mix(roughnessFactor,cityFacadeTop<-2.5?.5:.86,cityPitch);
 `;
 
 const SLOT_UNIFORM={brick:"Brick",plaster:"Plaster",concrete:"Concrete",metal:"Metal",facade_masonry:"Masonry",facade_glass:"Glass",roofing:"Roof"};
@@ -230,7 +245,7 @@ const SLOT_DECLARATIONS=Object.values(SLOT_UNIFORM).map(name=>`uniform sampler2D
 export function facadeMaterial(T,clock,scale,blank){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.04});
   const uniforms={skyNight:skyUniforms.skyNight,skyCloud:skyUniforms.skyCloud,cityTime:clock,...slotUniforms(blank)};
-  material.customProgramCacheKey=()=>"city-facade-v2";
+  material.customProgramCacheKey=()=>"city-facade-v3";
   material.onBeforeCompile=program=>{
     Object.assign(program.uniforms,uniforms);
     const varyings="varying vec4 cityFacade;\nvarying vec2 cityFacadeUv;\nvarying vec3 cityFacadeNormal;\nvarying float cityFacadeTop;\nvarying vec3 cityFacadePoint;\n";
