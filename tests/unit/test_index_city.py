@@ -288,6 +288,15 @@ def test_island_coastline_inside_the_box_makes_the_box_sea(tmp_path: Path) -> No
     assert watery(found, (300.0, 300.0)) and not watery(found, (0.0, 0.0))
 
 
+@pytest.mark.parametrize("northward", [True, False])
+def test_coastline_far_outside_the_box_leaves_the_box_dry(tmp_path: Path, northward: bool) -> None:
+    shore = [node(1, 90000, -700), node(2, 90030, 0), node(3, 90000, 700)]
+    street = [node(4, 0, -300), node(5, 0, 300)]
+    refs = [1, 2, 3] if northward else [3, 2, 1]
+    text = osm(shore + street, [(10, refs, {"natural": "coastline"}), (11, [4, 5], {"highway": "primary"})])
+    assert items(area(city(tmp_path, {TILE: text})), "water") == []
+
+
 @pytest.mark.parametrize("reverse", [False, True])
 @pytest.mark.parametrize("houses_west", [True, False])
 def test_partial_lake_ring_takes_its_side_from_the_buildings(tmp_path: Path, reverse: bool, houses_west: bool) -> None:

@@ -1451,6 +1451,10 @@ def coastline(area: Area) -> Shape:
     return shape
 
 
+def reaches(shape: Shape, region: Region) -> bool:
+    return any(clip(line, region) for line in shape.chains + [[*ring, ring[0]] for ring in shape.closed])
+
+
 def sea_default(shape: Shape, region: Region) -> bool:
     if any(region.contains(ring[0]) and signed_area(ring) > 0 for ring in shape.closed):
         return True
@@ -1555,7 +1559,7 @@ def water_layer(area: Area, evidence: Evidence) -> list[Cut]:
     cuts = cut_all(area, lambda tags, relation: water_kind(tags), evidence)
     river_names(area, cuts)
     shore = coastline(area)
-    if shore.closed or shore.chains:
+    if reaches(shore, area.region):
         polygons = cut_shape(shore, area.region, evidence, sea_default(shore, area.region))
         if polygons is None:
             area.notes["unassembled:coastline"] += 1
