@@ -177,7 +177,7 @@ test("an indexed city resolves by name, alias, slug or area, and other places fa
   }
   assert.equal(ask("Chicago").seed,ask("the loop").seed);
   assert.notEqual(ask("Tokyo").seed,ask("Tokyo Yaesu 2").seed);
-  assert.equal(cities.length,36);
+  assert.equal(cities.length,135);
   for(const city of cities)assert.equal(ask(city.name)?.city.slug,city.slug,city.name);
 });
 

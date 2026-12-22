@@ -95,6 +95,282 @@
    "fingerprint": "ac1324930e26822803d244d1e23df1b1010ae7404586077a27a12ad7c06b14b6"
   },
   {
+   "slug": "antwerp",
+   "name": "Antwerp",
+   "aliases": [],
+   "center": [
+    51.22,
+    4.4
+   ],
+   "areas": [
+    {
+     "name": "Sint-Andries",
+     "center": [
+      51.22,
+      4.4
+     ],
+     "bounds": [
+      51.211,
+      4.3875,
+      51.229,
+      4.4125
+     ],
+     "box": [
+      -873.3,
+      -1001.3,
+      873.3,
+      1001.3
+     ],
+     "coverage": [
+      [
+       -873.3,
+       -1001.3,
+       873.3,
+       1001.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 7091,
+    "green": 251,
+    "heightEstimated": 5934,
+    "heightFromParts": 24,
+    "heightLevels": 188,
+    "heightTagged": 945,
+    "land": 15,
+    "landmarks": 86,
+    "parts": 164,
+    "paths": 714,
+    "places": 7645,
+    "rail": 65,
+    "roads": 1109,
+    "rows": 117,
+    "stations": 17,
+    "surfaces": 61,
+    "trees": 574,
+    "water": 9,
+    "waterways": 3,
+    "railTrackKm": 11.378
+   },
+   "heightShare": {
+    "real": 0.1632,
+    "tagged": 0.1333
+   },
+   "file": "antwerp.json.gz",
+   "bytes": 409971,
+   "rawBytes": 1809242,
+   "sha256": "71db67df6002c7cd0bd0c0c324a03909d777fefea20b8d768e9dcaa1f71d4119",
+   "fingerprint": "5f3574ddc53ee2500d44559e547f0a620a5d1867318189331c3dd4082161b534"
+  },
+  {
+   "slug": "athens",
+   "name": "Athens",
+   "aliases": [],
+   "center": [
+    37.977,
+    23.73
+   ],
+   "areas": [
+    {
+     "name": "Monastiràki",
+     "center": [
+      37.977,
+      23.73
+     ],
+     "bounds": [
+      37.968,
+      23.7175,
+      37.986,
+      23.7425
+     ],
+     "box": [
+      -1098.2,
+      -999,
+      1098.2,
+      999
+     ],
+     "coverage": [
+      [
+       -1098.2,
+       -999,
+       1098.2,
+       999
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 7380,
+    "green": 485,
+    "heightEstimated": 6540,
+    "heightFromParts": 23,
+    "heightLevels": 744,
+    "heightTagged": 73,
+    "land": 162,
+    "landmarks": 154,
+    "parts": 5815,
+    "paths": 1836,
+    "places": 5973,
+    "rail": 100,
+    "roads": 1235,
+    "rows": 15,
+    "stations": 10,
+    "surfaces": 78,
+    "trees": 570,
+    "water": 25,
+    "waterways": 10,
+    "railTrackKm": 20.341
+   },
+   "heightShare": {
+    "real": 0.1138,
+    "tagged": 0.0099
+   },
+   "file": "athens.json.gz",
+   "bytes": 586559,
+   "rawBytes": 2782580,
+   "sha256": "9dba9c8f319fe4636afad17bc77101b4abdb3d611dbafb38e22090b1f8032a5f",
+   "fingerprint": "665b245f3d0c468755aef9cebf9119b841acf66a46572e77f02d2fc0544cb100"
+  },
+  {
+   "slug": "atlanta",
+   "name": "Atlanta",
+   "aliases": [],
+   "center": [
+    33.756,
+    -84.39
+   ],
+   "areas": [
+    {
+     "name": "Five Points",
+     "center": [
+      33.756,
+      -84.39
+     ],
+     "bounds": [
+      33.747,
+      -84.4025,
+      33.765,
+      -84.3775
+     ],
+     "box": [
+      -1158.1,
+      -998.3,
+      1158.1,
+      998.3
+     ],
+     "coverage": [
+      [
+       -1158.1,
+       -998.3,
+       1158.1,
+       998.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 840,
+    "green": 199,
+    "heightEstimated": 441,
+    "heightFromParts": 7,
+    "heightLevels": 337,
+    "heightTagged": 55,
+    "land": 74,
+    "landmarks": 57,
+    "parts": 393,
+    "paths": 2834,
+    "places": 779,
+    "rail": 125,
+    "roads": 2302,
+    "rows": 5,
+    "stations": 15,
+    "surfaces": 97,
+    "trees": 264,
+    "water": 19,
+    "waterways": 0,
+    "railTrackKm": 31.863
+   },
+   "heightShare": {
+    "real": 0.475,
+    "tagged": 0.0655
+   },
+   "file": "atlanta.json.gz",
+   "bytes": 203584,
+   "rawBytes": 786649,
+   "sha256": "0c082ea192b177fde82027f9cad3ad3e7248fa9ef112a2ab198b320a5c6d6ae4",
+   "fingerprint": "0fa94fa8ad689d0b68feb2e2d85c0a96ce232e2de7018ce6ef03839a32f9a649"
+  },
+  {
+   "slug": "auckland",
+   "name": "Auckland",
+   "aliases": [],
+   "center": [
+    -36.848,
+    174.765
+   ],
+   "areas": [
+    {
+     "name": "City Centre",
+     "center": [
+      -36.848,
+      174.765
+     ],
+     "bounds": [
+      -36.857,
+      174.7525,
+      -36.839,
+      174.7775
+     ],
+     "box": [
+      -1114.9,
+      -998.8,
+      1114.9,
+      998.8
+     ],
+     "coverage": [
+      [
+       -1114.9,
+       -998.8,
+       1114.9,
+       998.8
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2050,
+    "green": 862,
+    "heightEstimated": 1239,
+    "heightFromParts": 13,
+    "heightLevels": 649,
+    "heightTagged": 149,
+    "land": 337,
+    "landmarks": 81,
+    "parts": 333,
+    "paths": 3791,
+    "places": 1964,
+    "rail": 66,
+    "roads": 2529,
+    "rows": 17,
+    "stations": 7,
+    "surfaces": 367,
+    "trees": 1919,
+    "water": 21,
+    "waterways": 15,
+    "railTrackKm": 10.384
+   },
+   "heightShare": {
+    "real": 0.3956,
+    "tagged": 0.0727
+   },
+   "file": "auckland.json.gz",
+   "bytes": 366450,
+   "rawBytes": 1322982,
+   "sha256": "e27fba69dfba91e16a739ee91936548d3497cf081f5b581f00234bda4e1fa604",
+   "fingerprint": "d4b9b3774043aa766230bf5a787528ba7db4ed492d130417cd3f220c104de5ae"
+  },
+  {
    "slug": "bangkok",
    "name": "Bangkok",
    "aliases": [],
@@ -421,6 +697,144 @@
    "fingerprint": "9ec8a977cd4a0fbbda26ed85ca8afc29255969018c1a00ed6e62869f4989bc0f"
   },
   {
+   "slug": "belfast",
+   "name": "Belfast",
+   "aliases": [],
+   "center": [
+    54.597,
+    -5.93
+   ],
+   "areas": [
+    {
+     "name": "Linen Quarter",
+     "center": [
+      54.597,
+      -5.93
+     ],
+     "bounds": [
+      54.588,
+      -5.9425,
+      54.606,
+      -5.9175
+     ],
+     "box": [
+      -807.9,
+      -1001.8,
+      807.9,
+      1001.8
+     ],
+     "coverage": [
+      [
+       -807.9,
+       -1001.8,
+       807.9,
+       1001.8
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4335,
+    "green": 189,
+    "heightEstimated": 2870,
+    "heightFromParts": 35,
+    "heightLevels": 1385,
+    "heightTagged": 45,
+    "land": 94,
+    "landmarks": 50,
+    "parts": 786,
+    "paths": 1651,
+    "places": 2278,
+    "rail": 61,
+    "roads": 1922,
+    "rows": 78,
+    "stations": 4,
+    "surfaces": 55,
+    "trees": 1827,
+    "water": 7,
+    "waterways": 7,
+    "railTrackKm": 8.093
+   },
+   "heightShare": {
+    "real": 0.3379,
+    "tagged": 0.0104
+   },
+   "file": "belfast.json.gz",
+   "bytes": 298483,
+   "rawBytes": 1292261,
+   "sha256": "e5db95600a761858e6af405830eab19e573a72fc24724d9a7a98b4bec14d0425",
+   "fingerprint": "5e8d0f5f062fa1e46fb8be46ed8eebab4767334738599d9996eb2ce188557da4"
+  },
+  {
+   "slug": "belgrade",
+   "name": "Belgrade",
+   "aliases": [],
+   "center": [
+    44.815,
+    20.46
+   ],
+   "areas": [
+    {
+     "name": "Stari grad",
+     "center": [
+      44.815,
+      20.46
+     ],
+     "bounds": [
+      44.806,
+      20.4475,
+      44.824,
+      20.4725
+     ],
+     "box": [
+      -988.8,
+      -1000.2,
+      988.8,
+      1000.2
+     ],
+     "coverage": [
+      [
+       -988.8,
+       -1000.2,
+       988.8,
+       1000.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3761,
+    "green": 521,
+    "heightEstimated": 271,
+    "heightFromParts": 9,
+    "heightLevels": 3473,
+    "heightTagged": 8,
+    "land": 168,
+    "landmarks": 131,
+    "parts": 115,
+    "paths": 2598,
+    "places": 5046,
+    "rail": 69,
+    "roads": 1284,
+    "rows": 55,
+    "stations": 15,
+    "surfaces": 25,
+    "trees": 798,
+    "water": 11,
+    "waterways": 1,
+    "railTrackKm": 11.592
+   },
+   "heightShare": {
+    "real": 0.9279,
+    "tagged": 0.0021
+   },
+   "file": "belgrade.json.gz",
+   "bytes": 371650,
+   "rawBytes": 1541642,
+   "sha256": "f78d7dc023c282e14cdc41e8c6fec8027853646430bbe8a038c9502c10e29009",
+   "fingerprint": "33b666784a51569a1532e0bb19cfcfd69ab3a9d6379d358889f14277eeeb03b5"
+  },
+  {
    "slug": "berlin",
    "name": "Berlin",
    "aliases": [],
@@ -520,6 +934,351 @@
    "fingerprint": "a4ac8fc5fe52dc025e25318f1f99d44e577b3d05b2bd35f2a8d3d910fca2ed45"
   },
   {
+   "slug": "bilbao",
+   "name": "Bilbao",
+   "aliases": [],
+   "center": [
+    43.262,
+    -2.929
+   ],
+   "areas": [
+    {
+     "name": "Uribitarte",
+     "center": [
+      43.262,
+      -2.929
+     ],
+     "bounds": [
+      43.253,
+      -2.9415,
+      43.271,
+      -2.9165
+     ],
+     "box": [
+      -1014.9,
+      -999.9,
+      1014.9,
+      999.9
+     ],
+     "coverage": [
+      [
+       -1014.9,
+       -999.9,
+       1014.9,
+       999.9
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1704,
+    "green": 549,
+    "heightEstimated": 1463,
+    "heightFromParts": 5,
+    "heightLevels": 229,
+    "heightTagged": 7,
+    "land": 17,
+    "landmarks": 87,
+    "parts": 57,
+    "paths": 2481,
+    "places": 2992,
+    "rail": 189,
+    "roads": 1327,
+    "rows": 2,
+    "stations": 18,
+    "surfaces": 153,
+    "trees": 2671,
+    "water": 10,
+    "waterways": 8,
+    "railTrackKm": 33.458
+   },
+   "heightShare": {
+    "real": 0.1414,
+    "tagged": 0.0041
+   },
+   "file": "bilbao.json.gz",
+   "bytes": 296491,
+   "rawBytes": 1058731,
+   "sha256": "7172a2c92dfde2a831a3b77ef70d674542bf94b63d2bbdd4a76c6716df5aff0d",
+   "fingerprint": "9c4faf3bab4b2597b2b5ac5166e454a74ad1c2e8a3a15b9226a510d934bf3cf0"
+  },
+  {
+   "slug": "birmingham",
+   "name": "Birmingham",
+   "aliases": [],
+   "center": [
+    52.48,
+    -1.898
+   ],
+   "areas": [
+    {
+     "name": "Chinese Quarter",
+     "center": [
+      52.48,
+      -1.898
+     ],
+     "bounds": [
+      52.471,
+      -1.9105,
+      52.489,
+      -1.8855
+     ],
+     "box": [
+      -849.3,
+      -1001.5,
+      849.3,
+      1001.5
+     ],
+     "coverage": [
+      [
+       -849.3,
+       -1001.5,
+       849.3,
+       1001.5
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1668,
+    "green": 157,
+    "heightEstimated": 983,
+    "heightFromParts": 14,
+    "heightLevels": 460,
+    "heightTagged": 211,
+    "land": 229,
+    "landmarks": 176,
+    "parts": 193,
+    "paths": 1759,
+    "places": 2527,
+    "rail": 353,
+    "roads": 1838,
+    "rows": 17,
+    "stations": 13,
+    "surfaces": 89,
+    "trees": 943,
+    "water": 35,
+    "waterways": 57,
+    "railTrackKm": 27.543
+   },
+   "heightShare": {
+    "real": 0.4107,
+    "tagged": 0.1265
+   },
+   "file": "birmingham.json.gz",
+   "bytes": 266438,
+   "rawBytes": 981484,
+   "sha256": "537833a26375128cced07f08fe89e1fd7e33f35582a4d2de9abe00b7231d194e",
+   "fingerprint": "c762eac7a5c161981135a232cdfb3c9474e735e53012f70c239584600f2bdef3"
+  },
+  {
+   "slug": "bogota",
+   "name": "Bogota",
+   "aliases": [],
+   "center": [
+    4.598,
+    -74.074
+   ],
+   "areas": [
+    {
+     "name": "Localidad La Candelaria",
+     "center": [
+      4.598,
+      -74.074
+     ],
+     "bounds": [
+      4.589,
+      -74.0865,
+      4.607,
+      -74.0615
+     ],
+     "box": [
+      -1387,
+      -995.2,
+      1387,
+      995.2
+     ],
+     "coverage": [
+      [
+       -1387,
+       -995.2,
+       1387,
+       995.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4958,
+    "green": 305,
+    "heightEstimated": 4841,
+    "heightFromParts": 0,
+    "heightLevels": 103,
+    "heightTagged": 14,
+    "land": 51,
+    "landmarks": 44,
+    "parts": 1744,
+    "paths": 859,
+    "places": 1504,
+    "rail": 0,
+    "roads": 1224,
+    "rows": 14,
+    "stations": 1,
+    "surfaces": 80,
+    "trees": 1594,
+    "water": 35,
+    "waterways": 2,
+    "railTrackKm": 0.0
+   },
+   "heightShare": {
+    "real": 0.0236,
+    "tagged": 0.0028
+   },
+   "file": "bogota.json.gz",
+   "bytes": 329296,
+   "rawBytes": 1313606,
+   "sha256": "b63524a79c0f39e44ad8579bab3f5440b7202742925a362fe5cf70ca700b7330",
+   "fingerprint": "d08885e1e3fbbbafa66ef99cb3a765b2fbe713850465b6b41afa5ecdd73e35cf"
+  },
+  {
+   "slug": "bologna",
+   "name": "Bologna",
+   "aliases": [],
+   "center": [
+    44.494,
+    11.343
+   ],
+   "areas": [
+    {
+     "name": "Ghetto ebraico",
+     "center": [
+      44.494,
+      11.343
+     ],
+     "bounds": [
+      44.485,
+      11.3305,
+      44.503,
+      11.3555
+     ],
+     "box": [
+      -994.2,
+      -1000.1,
+      994.2,
+      1000.1
+     ],
+     "coverage": [
+      [
+       -994.2,
+       -1000.1,
+       994.2,
+       1000.1
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 10060,
+    "green": 474,
+    "heightEstimated": 9864,
+    "heightFromParts": 8,
+    "heightLevels": 126,
+    "heightTagged": 62,
+    "land": 24,
+    "landmarks": 98,
+    "parts": 453,
+    "paths": 1910,
+    "places": 1873,
+    "rail": 17,
+    "roads": 1277,
+    "rows": 144,
+    "stations": 7,
+    "surfaces": 130,
+    "trees": 3496,
+    "water": 17,
+    "waterways": 27,
+    "railTrackKm": 4.816
+   },
+   "heightShare": {
+    "real": 0.0195,
+    "tagged": 0.0062
+   },
+   "file": "bologna.json.gz",
+   "bytes": 532167,
+   "rawBytes": 1986353,
+   "sha256": "e5e6206deabc060dafa8458346056b44e621dbfbfd038a9c3090c4e6aa7a462c",
+   "fingerprint": "4b96264bda8376d6635fa1d8a2c6847e8f835b8f6870c74dc20ee554fc79f137"
+  },
+  {
+   "slug": "bordeaux",
+   "name": "Bordeaux",
+   "aliases": [],
+   "center": [
+    44.84,
+    -0.576
+   ],
+   "areas": [
+    {
+     "name": "Bordeaux, Port of the Moon",
+     "center": [
+      44.84,
+      -0.576
+     ],
+     "bounds": [
+      44.831,
+      -0.5885,
+      44.849,
+      -0.5635
+     ],
+     "box": [
+      -988.3,
+      -1000.2,
+      988.3,
+      1000.2
+     ],
+     "coverage": [
+      [
+       -988.3,
+       -1000.2,
+       988.3,
+       1000.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 11864,
+    "green": 250,
+    "heightEstimated": 10842,
+    "heightFromParts": 28,
+    "heightLevels": 972,
+    "heightTagged": 22,
+    "land": 16,
+    "landmarks": 67,
+    "parts": 239,
+    "paths": 1443,
+    "places": 2679,
+    "rail": 84,
+    "roads": 1436,
+    "rows": 18,
+    "stations": 15,
+    "surfaces": 100,
+    "trees": 3419,
+    "water": 9,
+    "waterways": 12,
+    "railTrackKm": 16.696
+   },
+   "heightShare": {
+    "real": 0.0861,
+    "tagged": 0.0019
+   },
+   "file": "bordeaux.json.gz",
+   "bytes": 530002,
+   "rawBytes": 2062207,
+   "sha256": "b09a12abe53cce6a1f514c5e78ae802671596725728632c4b5031d588e198fc9",
+   "fingerprint": "d07f4355fc5c7648809707c58de9e249bf4aba4f9ea759cefda98b34e46a3f12"
+  },
+  {
    "slug": "boston",
    "name": "Boston",
    "aliases": [],
@@ -605,6 +1364,558 @@
    "rawBytes": 1382102,
    "sha256": "792e9894ccc9d8c137837de6e9c7eff18d7e37ccaf862fbd089b53fe262b55ea",
    "fingerprint": "cccd77cdaaa500cd9233df321586172bfa0e73cb36ab0c167d77a893367bdc71"
+  },
+  {
+   "slug": "bratislava",
+   "name": "Bratislava",
+   "aliases": [],
+   "center": [
+    48.145,
+    17.108
+   ],
+   "areas": [
+    {
+     "name": "Vnútorné mesto",
+     "center": [
+      48.145,
+      17.108
+     ],
+     "bounds": [
+      48.136,
+      17.0955,
+      48.154,
+      17.1205
+     ],
+     "box": [
+      -930.2,
+      -1000.7,
+      930.2,
+      1000.7
+     ],
+     "coverage": [
+      [
+       -930.2,
+       -1000.7,
+       930.2,
+       1000.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2898,
+    "green": 463,
+    "heightEstimated": 1449,
+    "heightFromParts": 22,
+    "heightLevels": 1381,
+    "heightTagged": 46,
+    "land": 19,
+    "landmarks": 125,
+    "parts": 655,
+    "paths": 2784,
+    "places": 3099,
+    "rail": 116,
+    "roads": 1843,
+    "rows": 194,
+    "stations": 13,
+    "surfaces": 74,
+    "trees": 692,
+    "water": 15,
+    "waterways": 4,
+    "railTrackKm": 13.671
+   },
+   "heightShare": {
+    "real": 0.5,
+    "tagged": 0.0159
+   },
+   "file": "bratislava.json.gz",
+   "bytes": 357149,
+   "rawBytes": 1318248,
+   "sha256": "eceb080d071ba00caeccd55960e7f6c5d73bea23d18c6e9174eca622c4855972",
+   "fingerprint": "1f7f7264e30d38a6acd30104b21e969bbff863d3e7c7a9986d737206d25d11a0"
+  },
+  {
+   "slug": "bristol",
+   "name": "Bristol",
+   "aliases": [],
+   "center": [
+    51.454,
+    -2.593
+   ],
+   "areas": [
+    {
+     "name": "City Centre",
+     "center": [
+      51.454,
+      -2.593
+     ],
+     "bounds": [
+      51.445,
+      -2.6055,
+      51.463,
+      -2.5805
+     ],
+     "box": [
+      -868.9,
+      -1001.3,
+      868.9,
+      1001.3
+     ],
+     "coverage": [
+      [
+       -868.9,
+       -1001.3,
+       868.9,
+       1001.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4108,
+    "green": 450,
+    "heightEstimated": 2761,
+    "heightFromParts": 27,
+    "heightLevels": 1287,
+    "heightTagged": 33,
+    "land": 195,
+    "landmarks": 115,
+    "parts": 415,
+    "paths": 2836,
+    "places": 3064,
+    "rail": 51,
+    "roads": 2056,
+    "rows": 23,
+    "stations": 2,
+    "surfaces": 130,
+    "trees": 950,
+    "water": 17,
+    "waterways": 24,
+    "railTrackKm": 3.884
+   },
+   "heightShare": {
+    "real": 0.3279,
+    "tagged": 0.008
+   },
+   "file": "bristol.json.gz",
+   "bytes": 384890,
+   "rawBytes": 1459313,
+   "sha256": "c5c2dd06445b6c68b46b05769a0bdf2c0034a9b70850abdb06c80828d40287cf",
+   "fingerprint": "59643432042aa368c465e1f3886dc77b0bffe5b9d59fb1c3518caddd2e8b43d9"
+  },
+  {
+   "slug": "brno",
+   "name": "Brno",
+   "aliases": [],
+   "center": [
+    49.195,
+    16.608
+   ],
+   "areas": [
+    {
+     "name": "Brno-město",
+     "center": [
+      49.195,
+      16.608
+     ],
+     "bounds": [
+      49.186,
+      16.5955,
+      49.204,
+      16.6205
+     ],
+     "box": [
+      -911.1,
+      -1000.9,
+      911.1,
+      1000.9
+     ],
+     "coverage": [
+      [
+       -911.1,
+       -1000.9,
+       911.1,
+       1000.9
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3047,
+    "green": 402,
+    "heightEstimated": 1111,
+    "heightFromParts": 3,
+    "heightLevels": 1930,
+    "heightTagged": 3,
+    "land": 78,
+    "landmarks": 65,
+    "parts": 69,
+    "paths": 2254,
+    "places": 1820,
+    "rail": 378,
+    "roads": 1439,
+    "rows": 53,
+    "stations": 24,
+    "surfaces": 54,
+    "trees": 729,
+    "water": 7,
+    "waterways": 13,
+    "railTrackKm": 34.337
+   },
+   "heightShare": {
+    "real": 0.6354,
+    "tagged": 0.001
+   },
+   "file": "brno.json.gz",
+   "bytes": 303429,
+   "rawBytes": 1091235,
+   "sha256": "52609d1a31b57eb3799b8e6675a38f466cd24b674b2937da2b5089c689646559",
+   "fingerprint": "79c328fbf4fce3c4fa951c55ab434ce2aa70ea6a01052f31a7b9b0a1ddef4786"
+  },
+  {
+   "slug": "bruges",
+   "name": "Bruges",
+   "aliases": [],
+   "center": [
+    51.209,
+    3.225
+   ],
+   "areas": [
+    {
+     "name": "Ezelstraatkwartier",
+     "center": [
+      51.209,
+      3.225
+     ],
+     "bounds": [
+      51.2,
+      3.2125,
+      51.218,
+      3.2375
+     ],
+     "box": [
+      -873.5,
+      -1001.3,
+      873.5,
+      1001.3
+     ],
+     "coverage": [
+      [
+       -873.5,
+       -1001.3,
+       873.5,
+       1001.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 13336,
+    "green": 688,
+    "heightEstimated": 12827,
+    "heightFromParts": 13,
+    "heightLevels": 494,
+    "heightTagged": 2,
+    "land": 39,
+    "landmarks": 138,
+    "parts": 102,
+    "paths": 1487,
+    "places": 10290,
+    "rail": 23,
+    "roads": 1581,
+    "rows": 236,
+    "stations": 4,
+    "surfaces": 84,
+    "trees": 1279,
+    "water": 58,
+    "waterways": 54,
+    "railTrackKm": 1.196
+   },
+   "heightShare": {
+    "real": 0.0382,
+    "tagged": 0.0001
+   },
+   "file": "bruges.json.gz",
+   "bytes": 671675,
+   "rawBytes": 2994470,
+   "sha256": "7010f5ee86e62b3644e788db68939894c8730e6b4e61011546277a68826c16f3",
+   "fingerprint": "6f284b9ed5a36c4b0e33a7a1f4facba8a98613654097001e5bd7ad272de112aa"
+  },
+  {
+   "slug": "brussels",
+   "name": "Brussels",
+   "aliases": [],
+   "center": [
+    50.847,
+    4.352
+   ],
+   "areas": [
+    {
+     "name": "Îlot Sacré",
+     "center": [
+      50.847,
+      4.352
+     ],
+     "bounds": [
+      50.838,
+      4.3395,
+      50.856,
+      4.3645
+     ],
+     "box": [
+      -880.4,
+      -1001.2,
+      880.4,
+      1001.2
+     ],
+     "coverage": [
+      [
+       -880.4,
+       -1001.2,
+       880.4,
+       1001.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 7434,
+    "green": 524,
+    "heightEstimated": 6803,
+    "heightFromParts": 54,
+    "heightLevels": 561,
+    "heightTagged": 16,
+    "land": 141,
+    "landmarks": 257,
+    "parts": 342,
+    "paths": 3902,
+    "places": 5139,
+    "rail": 239,
+    "roads": 2094,
+    "rows": 227,
+    "stations": 35,
+    "surfaces": 190,
+    "trees": 2246,
+    "water": 90,
+    "waterways": 5,
+    "railTrackKm": 35.712
+   },
+   "heightShare": {
+    "real": 0.0849,
+    "tagged": 0.0022
+   },
+   "file": "brussels.json.gz",
+   "bytes": 579612,
+   "rawBytes": 2331300,
+   "sha256": "29f17cb39665e6be8896276daca289b9f1b162edf90849f64e26aa7b24b3a85f",
+   "fingerprint": "34ac0c000d90c712828a43d99b9ee40e05edc5b2377d00525583991262b51a20"
+  },
+  {
+   "slug": "bucharest",
+   "name": "Bucharest",
+   "aliases": [],
+   "center": [
+    44.434,
+    26.098
+   ],
+   "areas": [
+    {
+     "name": "Centrul Istoric",
+     "center": [
+      44.434,
+      26.098
+     ],
+     "bounds": [
+      44.425,
+      26.0855,
+      44.443,
+      26.1105
+     ],
+     "box": [
+      -995.2,
+      -1000.1,
+      995.2,
+      1000.1
+     ],
+     "coverage": [
+      [
+       -995.2,
+       -1000.1,
+       995.2,
+       1000.1
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2636,
+    "green": 454,
+    "heightEstimated": 1854,
+    "heightFromParts": 39,
+    "heightLevels": 668,
+    "heightTagged": 75,
+    "land": 26,
+    "landmarks": 136,
+    "parts": 2049,
+    "paths": 1060,
+    "places": 1593,
+    "rail": 40,
+    "roads": 1139,
+    "rows": 179,
+    "stations": 11,
+    "surfaces": 103,
+    "trees": 4978,
+    "water": 68,
+    "waterways": 4,
+    "railTrackKm": 11.159
+   },
+   "heightShare": {
+    "real": 0.2967,
+    "tagged": 0.0285
+   },
+   "file": "bucharest.json.gz",
+   "bytes": 327805,
+   "rawBytes": 1239522,
+   "sha256": "ce645bf09c8b118366e6c51ce3b6adb88ae43a9a85d80ce0acba62d33341fe85",
+   "fingerprint": "22fe97c07cf320dc523d63ad2f268ce028e5e4f6504938dce24c3b88c8ab4a87"
+  },
+  {
+   "slug": "budapest",
+   "name": "Budapest",
+   "aliases": [],
+   "center": [
+    47.499,
+    19.051
+   ],
+   "areas": [
+    {
+     "name": "Pest",
+     "center": [
+      47.499,
+      19.051
+     ],
+     "bounds": [
+      47.49,
+      19.0385,
+      47.508,
+      19.0635
+     ],
+     "box": [
+      -941.8,
+      -1000.6,
+      941.8,
+      1000.6
+     ],
+     "coverage": [
+      [
+       -941.8,
+       -1000.6,
+       941.8,
+       1000.6
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1739,
+    "green": 188,
+    "heightEstimated": 573,
+    "heightFromParts": 8,
+    "heightLevels": 1135,
+    "heightTagged": 23,
+    "land": 26,
+    "landmarks": 156,
+    "parts": 208,
+    "paths": 1534,
+    "places": 3419,
+    "rail": 163,
+    "roads": 1255,
+    "rows": 111,
+    "stations": 38,
+    "surfaces": 77,
+    "trees": 783,
+    "water": 6,
+    "waterways": 19,
+    "railTrackKm": 29.065
+   },
+   "heightShare": {
+    "real": 0.6705,
+    "tagged": 0.0132
+   },
+   "file": "budapest.json.gz",
+   "bytes": 276499,
+   "rawBytes": 1012771,
+   "sha256": "eac2f802b76e4fb00873cb54e6fc4038b9cd882441260dfc0d200092ea056d1c",
+   "fingerprint": "f1a4644e5a7393a5d4970f8af8f3e601829798c8c784cb9249922650e1918754"
+  },
+  {
+   "slug": "buenos-aires",
+   "name": "Buenos Aires",
+   "aliases": [],
+   "center": [
+    -34.605,
+    -58.378
+   ],
+   "areas": [
+    {
+     "name": "Microcentro",
+     "center": [
+      -34.605,
+      -58.378
+     ],
+     "bounds": [
+      -34.614,
+      -58.3905,
+      -34.596,
+      -58.3655
+     ],
+     "box": [
+      -1146.6,
+      -998.4,
+      1146.6,
+      998.4
+     ],
+     "coverage": [
+      [
+       -1146.6,
+       -998.4,
+       1146.6,
+       998.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3330,
+    "green": 222,
+    "heightEstimated": 2582,
+    "heightFromParts": 3,
+    "heightLevels": 121,
+    "heightTagged": 624,
+    "land": 41,
+    "landmarks": 87,
+    "parts": 2463,
+    "paths": 984,
+    "places": 2095,
+    "rail": 55,
+    "roads": 1220,
+    "rows": 103,
+    "stations": 22,
+    "surfaces": 36,
+    "trees": 523,
+    "water": 10,
+    "waterways": 5,
+    "railTrackKm": 24.123
+   },
+   "heightShare": {
+    "real": 0.2246,
+    "tagged": 0.1874
+   },
+   "file": "buenos-aires.json.gz",
+   "bytes": 283644,
+   "rawBytes": 1160661,
+   "sha256": "0a629f8fcf8465ef6b121b473abf13cf5a12421b462db722fb92169e36bd0f98",
+   "fingerprint": "baf1361aac7129f1e01e81102bf3b3297bd8784028265de0341212fda0ba08a7"
   },
   {
    "slug": "cairo",
@@ -719,6 +2030,144 @@
    "rawBytes": 686284,
    "sha256": "9b8e65823163b8ecfd2572fe9406e5b3651fafe6df83e978a6db8f24b6266ce7",
    "fingerprint": "4ce01c53014a92ba56b7cf411b8772eafccb0fb97058218b8fcd74bfd47524fd"
+  },
+  {
+   "slug": "calgary",
+   "name": "Calgary",
+   "aliases": [],
+   "center": [
+    51.046,
+    -114.065
+   ],
+   "areas": [
+    {
+     "name": "Chinatown",
+     "center": [
+      51.046,
+      -114.065
+     ],
+     "bounds": [
+      51.037,
+      -114.0775,
+      51.055,
+      -114.0525
+     ],
+     "box": [
+      -876.6,
+      -1001.2,
+      876.6,
+      1001.2
+     ],
+     "coverage": [
+      [
+       -876.6,
+       -1001.2,
+       876.6,
+       1001.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1040,
+    "green": 87,
+    "heightEstimated": 386,
+    "heightFromParts": 85,
+    "heightLevels": 482,
+    "heightTagged": 87,
+    "land": 62,
+    "landmarks": 41,
+    "parts": 687,
+    "paths": 2785,
+    "places": 1202,
+    "rail": 107,
+    "roads": 1513,
+    "rows": 4,
+    "stations": 8,
+    "surfaces": 16,
+    "trees": 2024,
+    "water": 9,
+    "waterways": 2,
+    "railTrackKm": 13.628
+   },
+   "heightShare": {
+    "real": 0.6288,
+    "tagged": 0.0837
+   },
+   "file": "calgary.json.gz",
+   "bytes": 210100,
+   "rawBytes": 802407,
+   "sha256": "86d8b8370ff3f4aaf81eb815f325d87aff493da83fbfde9bc96534cb300c666f",
+   "fingerprint": "c2b1b328a8c8c0a58c7803ad9dfb9c87b95df2e80767c6261be4032aa952c7e8"
+  },
+  {
+   "slug": "cape-town",
+   "name": "Cape Town",
+   "aliases": [],
+   "center": [
+    -33.923,
+    18.421
+   ],
+   "areas": [
+    {
+     "name": "Bo-Kaap",
+     "center": [
+      -33.923,
+      18.421
+     ],
+     "bounds": [
+      -33.932,
+      18.4085,
+      -33.914,
+      18.4335
+     ],
+     "box": [
+      -1155.9,
+      -998.3,
+      1155.9,
+      998.3
+     ],
+     "coverage": [
+      [
+       -1155.9,
+       -998.3,
+       1155.9,
+       998.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2796,
+    "green": 173,
+    "heightEstimated": 2261,
+    "heightFromParts": 10,
+    "heightLevels": 462,
+    "heightTagged": 63,
+    "land": 31,
+    "landmarks": 27,
+    "parts": 1004,
+    "paths": 1424,
+    "places": 806,
+    "rail": 170,
+    "roads": 1863,
+    "rows": 149,
+    "stations": 2,
+    "surfaces": 87,
+    "trees": 395,
+    "water": 19,
+    "waterways": 1,
+    "railTrackKm": 23.043
+   },
+   "heightShare": {
+    "real": 0.1913,
+    "tagged": 0.0225
+   },
+   "file": "cape-town.json.gz",
+   "bytes": 258647,
+   "rawBytes": 982699,
+   "sha256": "7953d9fab69d2e83cdaac93b37aef0c590e20eaed035bee799c9c9b07f2475aa",
+   "fingerprint": "640cbb0c4659b883c13c8d78902d39e5ef37f5339bdf947ac5d12369c768c5e9"
   },
   {
    "slug": "chicago-downtown",
@@ -863,6 +2312,489 @@
    "fingerprint": "fe4b9ca8b75abea86c867b0bef9c284f9cea852bab1a59ff9b2d482ae0005d4e"
   },
   {
+   "slug": "cleveland",
+   "name": "Cleveland",
+   "aliases": [],
+   "center": [
+    41.499,
+    -81.693
+   ],
+   "areas": [
+    {
+     "name": "Downtown Cleveland",
+     "center": [
+      41.499,
+      -81.693
+     ],
+     "bounds": [
+      41.49,
+      -81.7055,
+      41.508,
+      -81.6805
+     ],
+     "box": [
+      -1043.7,
+      -999.6,
+      1043.7,
+      999.6
+     ],
+     "coverage": [
+      [
+       -1043.7,
+       -999.6,
+       1043.7,
+       999.6
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 553,
+    "green": 145,
+    "heightEstimated": 292,
+    "heightFromParts": 7,
+    "heightLevels": 217,
+    "heightTagged": 37,
+    "land": 38,
+    "landmarks": 42,
+    "parts": 55,
+    "paths": 1317,
+    "places": 454,
+    "rail": 101,
+    "roads": 1172,
+    "rows": 22,
+    "stations": 11,
+    "surfaces": 48,
+    "trees": 268,
+    "water": 9,
+    "waterways": 2,
+    "railTrackKm": 23.744
+   },
+   "heightShare": {
+    "real": 0.472,
+    "tagged": 0.0669
+   },
+   "file": "cleveland.json.gz",
+   "bytes": 119945,
+   "rawBytes": 423678,
+   "sha256": "2533d6ff0dfcb54f31b9589560e45f267cb52a73f6a3d01ca46f12cde1e795ab",
+   "fingerprint": "d8443b06013a07d88d4fd7a46f1c2836f67aaef43a152aa16b46768caa061e83"
+  },
+  {
+   "slug": "cologne",
+   "name": "Cologne",
+   "aliases": [],
+   "center": [
+    50.938,
+    6.957
+   ],
+   "areas": [
+    {
+     "name": "Martinsviertel",
+     "center": [
+      50.938,
+      6.957
+     ],
+     "bounds": [
+      50.929,
+      6.9445,
+      50.947,
+      6.9695
+     ],
+     "box": [
+      -878.6,
+      -1001.2,
+      878.6,
+      1001.2
+     ],
+     "coverage": [
+      [
+       -878.6,
+       -1001.2,
+       878.6,
+       1001.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4971,
+    "green": 230,
+    "heightEstimated": 2374,
+    "heightFromParts": 72,
+    "heightLevels": 2473,
+    "heightTagged": 52,
+    "land": 40,
+    "landmarks": 129,
+    "parts": 614,
+    "paths": 1682,
+    "places": 4072,
+    "rail": 352,
+    "roads": 2373,
+    "rows": 19,
+    "stations": 12,
+    "surfaces": 80,
+    "trees": 870,
+    "water": 16,
+    "waterways": 3,
+    "railTrackKm": 31.777
+   },
+   "heightShare": {
+    "real": 0.5224,
+    "tagged": 0.0105
+   },
+   "file": "cologne.json.gz",
+   "bytes": 380889,
+   "rawBytes": 1568914,
+   "sha256": "53aa958930b463ab483af0ec1f29c9411d54a3fa5fba9d883c5d3aa05fbffe64",
+   "fingerprint": "f6e087fa6ac16a20c132d3e725f538f49f6cd6a51960daad2e44959f3e6d529a"
+  },
+  {
+   "slug": "copenhagen",
+   "name": "Copenhagen",
+   "aliases": [],
+   "center": [
+    55.678,
+    12.574
+   ],
+   "areas": [
+    {
+     "name": "Indre By",
+     "center": [
+      55.678,
+      12.574
+     ],
+     "bounds": [
+      55.669,
+      12.5615,
+      55.687,
+      12.5865
+     ],
+     "box": [
+      -786.4,
+      -1002,
+      786.4,
+      1002
+     ],
+     "coverage": [
+      [
+       -786.4,
+       -1002,
+       786.4,
+       1002
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2306,
+    "green": 424,
+    "heightEstimated": 1862,
+    "heightFromParts": 20,
+    "heightLevels": 344,
+    "heightTagged": 80,
+    "land": 77,
+    "landmarks": 178,
+    "parts": 396,
+    "paths": 1706,
+    "places": 1876,
+    "rail": 146,
+    "roads": 1255,
+    "rows": 251,
+    "stations": 11,
+    "surfaces": 118,
+    "trees": 3052,
+    "water": 50,
+    "waterways": 13,
+    "railTrackKm": 25.925
+   },
+   "heightShare": {
+    "real": 0.1925,
+    "tagged": 0.0347
+   },
+   "file": "copenhagen.json.gz",
+   "bytes": 289306,
+   "rawBytes": 1026633,
+   "sha256": "256e924e9c9e22678fe46e0ff2f50ac3bba4f97cdfee34ae2acbb44c6427737b",
+   "fingerprint": "a0dd46223c2da0f10c1026abfeb4a61e4954dd73ce331dcfbfbc5a83ab2cbfe0"
+  },
+  {
+   "slug": "denver",
+   "name": "Denver",
+   "aliases": [],
+   "center": [
+    39.745,
+    -104.993
+   ],
+   "areas": [
+    {
+     "name": "Civic Center",
+     "center": [
+      39.745,
+      -104.993
+     ],
+     "bounds": [
+      39.736,
+      -105.0055,
+      39.754,
+      -104.9805
+     ],
+     "box": [
+      -1071.4,
+      -999.3,
+      1071.4,
+      999.3
+     ],
+     "coverage": [
+      [
+       -1071.4,
+       -999.3,
+       1071.4,
+       999.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1751,
+    "green": 1733,
+    "heightEstimated": 677,
+    "heightFromParts": 7,
+    "heightLevels": 659,
+    "heightTagged": 408,
+    "land": 58,
+    "landmarks": 95,
+    "parts": 7401,
+    "paths": 3427,
+    "places": 2181,
+    "rail": 62,
+    "roads": 2204,
+    "rows": 4,
+    "stations": 8,
+    "surfaces": 68,
+    "trees": 8978,
+    "water": 9,
+    "waterways": 5,
+    "railTrackKm": 7.462
+   },
+   "heightShare": {
+    "real": 0.6134,
+    "tagged": 0.233
+   },
+   "file": "denver.json.gz",
+   "bytes": 502363,
+   "rawBytes": 2439201,
+   "sha256": "f04a23118c298f7292cfc6b3ad780a7f820edb52cf83036dc09b18b2abbf5b14",
+   "fingerprint": "d6897ae556af9bea2245f73bee38e337fb9021f69c28a33b622f8fbe17627a18"
+  },
+  {
+   "slug": "detroit",
+   "name": "Detroit",
+   "aliases": [],
+   "center": [
+    42.331,
+    -83.047
+   ],
+   "areas": [
+    {
+     "name": "Lafayette Park",
+     "center": [
+      42.331,
+      -83.047
+     ],
+     "bounds": [
+      42.322,
+      -83.0595,
+      42.34,
+      -83.0345
+     ],
+     "box": [
+      -1030.2,
+      -999.7,
+      1030.2,
+      999.7
+     ],
+     "coverage": [
+      [
+       -1030.2,
+       -999.7,
+       1030.2,
+       999.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 635,
+    "green": 459,
+    "heightEstimated": 300,
+    "heightFromParts": 3,
+    "heightLevels": 266,
+    "heightTagged": 66,
+    "land": 83,
+    "landmarks": 41,
+    "parts": 167,
+    "paths": 2327,
+    "places": 644,
+    "rail": 25,
+    "roads": 1818,
+    "rows": 70,
+    "stations": 17,
+    "surfaces": 77,
+    "trees": 1182,
+    "water": 10,
+    "waterways": 1,
+    "railTrackKm": 8.081
+   },
+   "heightShare": {
+    "real": 0.5276,
+    "tagged": 0.1039
+   },
+   "file": "detroit.json.gz",
+   "bytes": 180517,
+   "rawBytes": 665068,
+   "sha256": "a50f8e6b6279d9421bc3b25480b46778ab8126de06e873a62dce849285737c74",
+   "fingerprint": "0e65750e7634495f60253e2facfd71a53c2d1d8999f4755a8a119c34bea30bc8"
+  },
+  {
+   "slug": "doha",
+   "name": "Doha",
+   "aliases": [],
+   "center": [
+    25.287,
+    51.533
+   ],
+   "areas": [
+    {
+     "name": "Souq Waqif",
+     "center": [
+      25.287,
+      51.533
+     ],
+     "bounds": [
+      25.278,
+      51.5205,
+      25.296,
+      51.5455
+     ],
+     "box": [
+      -1258.9,
+      -997,
+      1258.9,
+      997
+     ],
+     "coverage": [
+      [
+       -1258.9,
+       -997,
+       1258.9,
+       997
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2235,
+    "green": 236,
+    "heightEstimated": 1676,
+    "heightFromParts": 6,
+    "heightLevels": 274,
+    "heightTagged": 279,
+    "land": 10,
+    "landmarks": 17,
+    "parts": 17,
+    "paths": 827,
+    "places": 778,
+    "rail": 18,
+    "roads": 2213,
+    "rows": 18,
+    "stations": 11,
+    "surfaces": 60,
+    "trees": 943,
+    "water": 11,
+    "waterways": 1,
+    "railTrackKm": 13.833
+   },
+   "heightShare": {
+    "real": 0.2501,
+    "tagged": 0.1248
+   },
+   "file": "doha.json.gz",
+   "bytes": 185730,
+   "rawBytes": 724114,
+   "sha256": "93201725e1fbaaeecb227198296eb40a1a8d2088b994ab4039007d7228961cd7",
+   "fingerprint": "0d9727fcc81975cba6d5d14335b9e19d6ced9073d8d0bbb2c6f3e0b09b440e72"
+  },
+  {
+   "slug": "dresden",
+   "name": "Dresden",
+   "aliases": [],
+   "center": [
+    51.05,
+    13.739
+   ],
+   "areas": [
+    {
+     "name": "Innere Altstadt",
+     "center": [
+      51.05,
+      13.739
+     ],
+     "bounds": [
+      51.041,
+      13.7265,
+      51.059,
+      13.7515
+     ],
+     "box": [
+      -876.5,
+      -1001.2,
+      876.5,
+      1001.2
+     ],
+     "coverage": [
+      [
+       -876.5,
+       -1001.2,
+       876.5,
+       1001.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 608,
+    "green": 676,
+    "heightEstimated": 117,
+    "heightFromParts": 31,
+    "heightLevels": 237,
+    "heightTagged": 223,
+    "land": 54,
+    "landmarks": 133,
+    "parts": 1286,
+    "paths": 2166,
+    "places": 1032,
+    "rail": 236,
+    "roads": 1755,
+    "rows": 90,
+    "stations": 18,
+    "surfaces": 72,
+    "trees": 1896,
+    "water": 41,
+    "waterways": 9,
+    "railTrackKm": 23.582
+   },
+   "heightShare": {
+    "real": 0.8076,
+    "tagged": 0.3668
+   },
+   "file": "dresden.json.gz",
+   "bytes": 256554,
+   "rawBytes": 962133,
+   "sha256": "7a8399ed784c16bd7421c0c0fbb2e8ce0ea1843fdfc1215331357f8635f96fd6",
+   "fingerprint": "4f14c88ce1e30e2c40c3859e780df82755a73112c41f705d1953c4a7ab6b94e6"
+  },
+  {
    "slug": "dubai",
    "name": "Dubai",
    "aliases": [],
@@ -948,6 +2880,834 @@
    "rawBytes": 481885,
    "sha256": "b364b06377727a974df27070453627041c8617afa6d3996bdcda26b6841c4e5c",
    "fingerprint": "c0bd517565b4d3c1d5296626aee988c60ff734246e0ddfdbf9f2210ca68dd335"
+  },
+  {
+   "slug": "dublin",
+   "name": "Dublin",
+   "aliases": [],
+   "center": [
+    53.346,
+    -6.262
+   ],
+   "areas": [
+    {
+     "name": "Temple Bar",
+     "center": [
+      53.346,
+      -6.262
+     ],
+     "bounds": [
+      53.337,
+      -6.2745,
+      53.355,
+      -6.2495
+     ],
+     "box": [
+      -832.5,
+      -1001.6,
+      832.5,
+      1001.6
+     ],
+     "coverage": [
+      [
+       -832.5,
+       -1001.6,
+       832.5,
+       1001.6
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 5107,
+    "green": 338,
+    "heightEstimated": 3073,
+    "heightFromParts": 38,
+    "heightLevels": 1966,
+    "heightTagged": 30,
+    "land": 204,
+    "landmarks": 154,
+    "parts": 1167,
+    "paths": 1952,
+    "places": 4656,
+    "rail": 118,
+    "roads": 2208,
+    "rows": 56,
+    "stations": 16,
+    "surfaces": 122,
+    "trees": 2035,
+    "water": 7,
+    "waterways": 30,
+    "railTrackKm": 13.449
+   },
+   "heightShare": {
+    "real": 0.3983,
+    "tagged": 0.0059
+   },
+   "file": "dublin.json.gz",
+   "bytes": 439184,
+   "rawBytes": 1764377,
+   "sha256": "08cbd50639e1594de758a290644a95fb1c19af50802354fd7d1e6f0dab8535e8",
+   "fingerprint": "bb6bc2ef5fbd6d7e43d8fda985745677135ff0322a1563d46c18caaa14334292"
+  },
+  {
+   "slug": "dubrovnik",
+   "name": "Dubrovnik",
+   "aliases": [],
+   "center": [
+    42.641,
+    18.109
+   ],
+   "areas": [
+    {
+     "name": "Grad",
+     "center": [
+      42.641,
+      18.109
+     ],
+     "bounds": [
+      42.632,
+      18.0965,
+      42.65,
+      18.1215
+     ],
+     "box": [
+      -1025.2,
+      -999.8,
+      1025.2,
+      999.8
+     ],
+     "coverage": [
+      [
+       -1025.2,
+       -999.8,
+       1025.2,
+       999.8
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1485,
+    "green": 59,
+    "heightEstimated": 1464,
+    "heightFromParts": 0,
+    "heightLevels": 20,
+    "heightTagged": 1,
+    "land": 2,
+    "landmarks": 36,
+    "parts": 3,
+    "paths": 624,
+    "places": 439,
+    "rail": 0,
+    "roads": 251,
+    "rows": 0,
+    "stations": 0,
+    "surfaces": 35,
+    "trees": 24,
+    "water": 4,
+    "waterways": 0,
+    "railTrackKm": 0.0
+   },
+   "heightShare": {
+    "real": 0.0141,
+    "tagged": 0.0007
+   },
+   "file": "dubrovnik.json.gz",
+   "bytes": 84767,
+   "rawBytes": 310084,
+   "sha256": "60f99a803adacd285c43f8798c873180b313e4b2192a02623cde0fe679ad9fcf",
+   "fingerprint": "e04d24cb4f28c6b1fa99fa4f8fb4fcf823d1f639cb36c8fb6c34371b95bf0e71"
+  },
+  {
+   "slug": "edinburgh",
+   "name": "Edinburgh",
+   "aliases": [],
+   "center": [
+    55.95,
+    -3.191
+   ],
+   "areas": [
+    {
+     "name": "Old Town",
+     "center": [
+      55.95,
+      -3.191
+     ],
+     "bounds": [
+      55.941,
+      -3.2035,
+      55.959,
+      -3.1785
+     ],
+     "box": [
+      -780.9,
+      -1002.1,
+      780.9,
+      1002.1
+     ],
+     "coverage": [
+      [
+       -780.9,
+       -1002.1,
+       780.9,
+       1002.1
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3643,
+    "green": 1406,
+    "heightEstimated": 2170,
+    "heightFromParts": 65,
+    "heightLevels": 1281,
+    "heightTagged": 127,
+    "land": 56,
+    "landmarks": 105,
+    "parts": 1593,
+    "paths": 2497,
+    "places": 2005,
+    "rail": 143,
+    "roads": 1271,
+    "rows": 44,
+    "stations": 7,
+    "surfaces": 65,
+    "trees": 2739,
+    "water": 3,
+    "waterways": 0,
+    "railTrackKm": 15.049
+   },
+   "heightShare": {
+    "real": 0.4043,
+    "tagged": 0.0349
+   },
+   "file": "edinburgh.json.gz",
+   "bytes": 384443,
+   "rawBytes": 1482384,
+   "sha256": "447093ba6a6f2cef46d7bcd4019ac21e23760ceade1e599fc1d2fa701e648f6a",
+   "fingerprint": "29dc9dd600ed81bc5dc2fce6b97dc3efd6c0b1acfd7ad5970deb17527ba41d57"
+  },
+  {
+   "slug": "florence",
+   "name": "Florence",
+   "aliases": [],
+   "center": [
+    43.771,
+    11.254
+   ],
+   "areas": [
+    {
+     "name": "Oltrarno",
+     "center": [
+      43.771,
+      11.254
+     ],
+     "bounds": [
+      43.762,
+      11.2415,
+      43.78,
+      11.2665
+     ],
+     "box": [
+      -1006.4,
+      -1000,
+      1006.4,
+      1000
+     ],
+     "coverage": [
+      [
+       -1006.4,
+       -1000,
+       1006.4,
+       1000
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 6304,
+    "green": 345,
+    "heightEstimated": 5235,
+    "heightFromParts": 3,
+    "heightLevels": 1060,
+    "heightTagged": 6,
+    "land": 6,
+    "landmarks": 176,
+    "parts": 150,
+    "paths": 2830,
+    "places": 2653,
+    "rail": 104,
+    "roads": 1282,
+    "rows": 97,
+    "stations": 6,
+    "surfaces": 125,
+    "trees": 2533,
+    "water": 13,
+    "waterways": 11,
+    "railTrackKm": 11.103
+   },
+   "heightShare": {
+    "real": 0.1696,
+    "tagged": 0.001
+   },
+   "file": "florence.json.gz",
+   "bytes": 430891,
+   "rawBytes": 1593165,
+   "sha256": "1de6a20b69b3531bce7221053efbdb50afc592ae4e370aeb910b30fe61bcbb3a",
+   "fingerprint": "7775a2af97e4a8c26120fac646a7ba045da70368c2bab842fccb0dc6b514c910"
+  },
+  {
+   "slug": "frankfurt",
+   "name": "Frankfurt",
+   "aliases": [],
+   "center": [
+    50.112,
+    8.679
+   ],
+   "areas": [
+    {
+     "name": "Bahnhofsviertel",
+     "center": [
+      50.112,
+      8.679
+     ],
+     "bounds": [
+      50.103,
+      8.6665,
+      50.121,
+      8.6915
+     ],
+     "box": [
+      -894.1,
+      -1001.1,
+      894.1,
+      1001.1
+     ],
+     "coverage": [
+      [
+       -894.1,
+       -1001.1,
+       894.1,
+       1001.1
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3852,
+    "green": 144,
+    "heightEstimated": 2701,
+    "heightFromParts": 33,
+    "heightLevels": 1083,
+    "heightTagged": 35,
+    "land": 45,
+    "landmarks": 152,
+    "parts": 463,
+    "paths": 2626,
+    "places": 4572,
+    "rail": 118,
+    "roads": 1691,
+    "rows": 113,
+    "stations": 19,
+    "surfaces": 81,
+    "trees": 1955,
+    "water": 12,
+    "waterways": 3,
+    "railTrackKm": 27.99
+   },
+   "heightShare": {
+    "real": 0.2988,
+    "tagged": 0.0091
+   },
+   "file": "frankfurt.json.gz",
+   "bytes": 385565,
+   "rawBytes": 1517547,
+   "sha256": "9183dc6acb97af45b6cff8612d2c66f195444677a0f8a4be134ee34cd016d257",
+   "fingerprint": "78d083d2a287cf6e43283eb2326b8045e3bf5cb91ff36ce08d270eac5403cc1b"
+  },
+  {
+   "slug": "gdansk",
+   "name": "Gdansk",
+   "aliases": [],
+   "center": [
+    54.35,
+    18.653
+   ],
+   "areas": [
+    {
+     "name": "Wyspa Spichrzów",
+     "center": [
+      54.35,
+      18.653
+     ],
+     "bounds": [
+      54.341,
+      18.6405,
+      54.359,
+      18.6655
+     ],
+     "box": [
+      -812.8,
+      -1001.8,
+      812.8,
+      1001.8
+     ],
+     "coverage": [
+      [
+       -812.8,
+       -1001.8,
+       812.8,
+       1001.8
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2268,
+    "green": 661,
+    "heightEstimated": 800,
+    "heightFromParts": 30,
+    "heightLevels": 1385,
+    "heightTagged": 53,
+    "land": 253,
+    "landmarks": 138,
+    "parts": 1100,
+    "paths": 3785,
+    "places": 2495,
+    "rail": 133,
+    "roads": 2113,
+    "rows": 98,
+    "stations": 16,
+    "surfaces": 69,
+    "trees": 768,
+    "water": 28,
+    "waterways": 38,
+    "railTrackKm": 22.385
+   },
+   "heightShare": {
+    "real": 0.6473,
+    "tagged": 0.0234
+   },
+   "file": "gdansk.json.gz",
+   "bytes": 343587,
+   "rawBytes": 1365131,
+   "sha256": "e6f41634568c81d373fdc88ae393e63c03ef1ef0e3773512baa8aef63e8921c0",
+   "fingerprint": "e4ca6f9e9c94782c232f91eee981fad3db8e984e53d8a7a07c6a6b6d446079e1"
+  },
+  {
+   "slug": "geneva",
+   "name": "Geneva",
+   "aliases": [],
+   "center": [
+    46.203,
+    6.148
+   ],
+   "areas": [
+    {
+     "name": "Old Town of Geneva",
+     "center": [
+      46.203,
+      6.148
+     ],
+     "bounds": [
+      46.194,
+      6.1355,
+      46.212,
+      6.1605
+     ],
+     "box": [
+      -964.7,
+      -1000.4,
+      964.7,
+      1000.4
+     ],
+     "coverage": [
+      [
+       -964.7,
+       -1000.4,
+       964.7,
+       1000.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4314,
+    "green": 510,
+    "heightEstimated": 3671,
+    "heightFromParts": 8,
+    "heightLevels": 603,
+    "heightTagged": 32,
+    "land": 18,
+    "landmarks": 174,
+    "parts": 50,
+    "paths": 3603,
+    "places": 2874,
+    "rail": 151,
+    "roads": 2572,
+    "rows": 13,
+    "stations": 24,
+    "surfaces": 218,
+    "trees": 3661,
+    "water": 55,
+    "waterways": 5,
+    "railTrackKm": 18.92
+   },
+   "heightShare": {
+    "real": 0.149,
+    "tagged": 0.0074
+   },
+   "file": "geneva.json.gz",
+   "bytes": 404560,
+   "rawBytes": 1527576,
+   "sha256": "8a78df1bef6f8215434d82c248d208ad2f9113eb78145d87442d27f6b371e83e",
+   "fingerprint": "74c1cfc5a1c9850b0b010e9e9e174f70128151cffa40ce2d5c14891a8a0aa47e"
+  },
+  {
+   "slug": "glasgow",
+   "name": "Glasgow",
+   "aliases": [],
+   "center": [
+    55.861,
+    -4.252
+   ],
+   "areas": [
+    {
+     "name": "Merchant City",
+     "center": [
+      55.861,
+      -4.252
+     ],
+     "bounds": [
+      55.852,
+      -4.2645,
+      55.87,
+      -4.2395
+     ],
+     "box": [
+      -782.7,
+      -1002.1,
+      782.7,
+      1002.1
+     ],
+     "coverage": [
+      [
+       -782.7,
+       -1002.1,
+       782.7,
+       1002.1
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1549,
+    "green": 203,
+    "heightEstimated": 997,
+    "heightFromParts": 12,
+    "heightLevels": 508,
+    "heightTagged": 32,
+    "land": 82,
+    "landmarks": 67,
+    "parts": 147,
+    "paths": 1219,
+    "places": 1613,
+    "rail": 303,
+    "roads": 1245,
+    "rows": 23,
+    "stations": 7,
+    "surfaces": 46,
+    "trees": 1276,
+    "water": 3,
+    "waterways": 20,
+    "railTrackKm": 27.657
+   },
+   "heightShare": {
+    "real": 0.3564,
+    "tagged": 0.0207
+   },
+   "file": "glasgow.json.gz",
+   "bytes": 188173,
+   "rawBytes": 705327,
+   "sha256": "6bc162a65e445e1aeb2529398b872004fc68e75387e733a90728feb71a7d09c3",
+   "fingerprint": "8444e572f519340a60d904784b8f78f3a415799cf6c1907e6f4a24099c5bbb5a"
+  },
+  {
+   "slug": "gothenburg",
+   "name": "Gothenburg",
+   "aliases": [],
+   "center": [
+    57.706,
+    11.967
+   ],
+   "areas": [
+    {
+     "name": "North Town",
+     "center": [
+      57.706,
+      11.967
+     ],
+     "bounds": [
+      57.697,
+      11.9545,
+      57.715,
+      11.9795
+     ],
+     "box": [
+      -745.2,
+      -1002.4,
+      745.2,
+      1002.4
+     ],
+     "coverage": [
+      [
+       -745.2,
+       -1002.4,
+       745.2,
+       1002.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1178,
+    "green": 271,
+    "heightEstimated": 741,
+    "heightFromParts": 10,
+    "heightLevels": 313,
+    "heightTagged": 114,
+    "land": 49,
+    "landmarks": 81,
+    "parts": 252,
+    "paths": 2038,
+    "places": 1472,
+    "rail": 225,
+    "roads": 1465,
+    "rows": 211,
+    "stations": 14,
+    "surfaces": 64,
+    "trees": 3143,
+    "water": 11,
+    "waterways": 9,
+    "railTrackKm": 33.225
+   },
+   "heightShare": {
+    "real": 0.371,
+    "tagged": 0.0968
+   },
+   "file": "gothenburg.json.gz",
+   "bytes": 227370,
+   "rawBytes": 820977,
+   "sha256": "53db4d712afca48c90906ea674f86d8d6915c6c3e3bc5c270f7faf913d713b52",
+   "fingerprint": "caa9d3c80d4f0f6ca2dbe27b7dc3703303fee1d65c7de20b1a33485894adab12"
+  },
+  {
+   "slug": "hamburg",
+   "name": "Hamburg",
+   "aliases": [],
+   "center": [
+    53.55,
+    9.993
+   ],
+   "areas": [
+    {
+     "name": "HafenCity",
+     "center": [
+      53.55,
+      9.993
+     ],
+     "bounds": [
+      53.541,
+      9.9805,
+      53.559,
+      10.0055
+     ],
+     "box": [
+      -828.5,
+      -1001.7,
+      828.5,
+      1001.7
+     ],
+     "coverage": [
+      [
+       -828.5,
+       -1001.7,
+       828.5,
+       1001.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1706,
+    "green": 448,
+    "heightEstimated": 673,
+    "heightFromParts": 32,
+    "heightLevels": 827,
+    "heightTagged": 174,
+    "land": 79,
+    "landmarks": 154,
+    "parts": 597,
+    "paths": 2757,
+    "places": 3181,
+    "rail": 200,
+    "roads": 1763,
+    "rows": 22,
+    "stations": 11,
+    "surfaces": 244,
+    "trees": 3549,
+    "water": 41,
+    "waterways": 54,
+    "railTrackKm": 28.052
+   },
+   "heightShare": {
+    "real": 0.6055,
+    "tagged": 0.102
+   },
+   "file": "hamburg.json.gz",
+   "bytes": 324779,
+   "rawBytes": 1215403,
+   "sha256": "7637ff9b4d49a0020365e1daf6a4ae2f53af4d7cf68168ea0d0ef24972a647d3",
+   "fingerprint": "8ca7188efcea623aeabcd8cdf71fe9606d6f878d557530a88765864dcc63afa7"
+  },
+  {
+   "slug": "havana",
+   "name": "Havana",
+   "aliases": [],
+   "center": [
+    23.137,
+    -82.356
+   ],
+   "areas": [
+    {
+     "name": "Chinatown",
+     "center": [
+      23.137,
+      -82.356
+     ],
+     "bounds": [
+      23.128,
+      -82.3685,
+      23.146,
+      -82.3435
+     ],
+     "box": [
+      -1280.2,
+      -996.7,
+      1280.2,
+      996.7
+     ],
+     "coverage": [
+      [
+       -1280.2,
+       -996.7,
+       1280.2,
+       996.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 5435,
+    "green": 213,
+    "heightEstimated": 5134,
+    "heightFromParts": 0,
+    "heightLevels": 286,
+    "heightTagged": 15,
+    "land": 45,
+    "landmarks": 167,
+    "parts": 57,
+    "paths": 323,
+    "places": 2036,
+    "rail": 34,
+    "roads": 633,
+    "rows": 17,
+    "stations": 7,
+    "surfaces": 33,
+    "trees": 675,
+    "water": 6,
+    "waterways": 1,
+    "railTrackKm": 5.79
+   },
+   "heightShare": {
+    "real": 0.0554,
+    "tagged": 0.0028
+   },
+   "file": "havana.json.gz",
+   "bytes": 248101,
+   "rawBytes": 957867,
+   "sha256": "b00a94ea28aab210be622f168cda5747e1a1153e17a9c5ec1b3babccaba4da4e",
+   "fingerprint": "8b030162de8da6dd6dcbf506187a6414df635336da459e47f88b343638f526ff"
+  },
+  {
+   "slug": "helsinki",
+   "name": "Helsinki",
+   "aliases": [],
+   "center": [
+    60.17,
+    24.941
+   ],
+   "areas": [
+    {
+     "name": "City Centre",
+     "center": [
+      60.17,
+      24.941
+     ],
+     "bounds": [
+      60.161,
+      24.9285,
+      60.179,
+      24.9535
+     ],
+     "box": [
+      -693.9,
+      -1002.7,
+      693.9,
+      1002.7
+     ],
+     "coverage": [
+      [
+       -693.9,
+       -1002.7,
+       693.9,
+       1002.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1082,
+    "green": 998,
+    "heightEstimated": 416,
+    "heightFromParts": 11,
+    "heightLevels": 630,
+    "heightTagged": 25,
+    "land": 189,
+    "landmarks": 124,
+    "parts": 675,
+    "paths": 5097,
+    "places": 2870,
+    "rail": 589,
+    "roads": 3390,
+    "rows": 73,
+    "stations": 38,
+    "surfaces": 187,
+    "trees": 2101,
+    "water": 23,
+    "waterways": 24,
+    "railTrackKm": 41.986
+   },
+   "heightShare": {
+    "real": 0.6155,
+    "tagged": 0.0231
+   },
+   "file": "helsinki.json.gz",
+   "bytes": 388486,
+   "rawBytes": 1510083,
+   "sha256": "255838ff5016f0affe00908438459fc084aea9809b7ddaf6af5416ed35d9f1cf",
+   "fingerprint": "d7e408f71e9b0af98ab2e84c8480bc23fffa3071d61b09e81eccec28983babfc"
   },
   {
    "slug": "hong-kong",
@@ -1148,6 +3908,282 @@
    "fingerprint": "b1fd4371184b1126c2edf637d2d44ad949d0d1581e1e4a5097258f4bad978714"
   },
   {
+   "slug": "johannesburg",
+   "name": "Johannesburg",
+   "aliases": [],
+   "center": [
+    -26.205,
+    28.042
+   ],
+   "areas": [
+    {
+     "name": "Marshalltown",
+     "center": [
+      -26.205,
+      28.042
+     ],
+     "bounds": [
+      -26.214,
+      28.0295,
+      -26.196,
+      28.0545
+     ],
+     "box": [
+      -1249.3,
+      -997.1,
+      1249.3,
+      997.1
+     ],
+     "coverage": [
+      [
+       -1249.3,
+       -997.1,
+       1249.3,
+       997.1
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 899,
+    "green": 31,
+    "heightEstimated": 430,
+    "heightFromParts": 189,
+    "heightLevels": 47,
+    "heightTagged": 233,
+    "land": 20,
+    "landmarks": 18,
+    "parts": 1809,
+    "paths": 202,
+    "places": 295,
+    "rail": 257,
+    "roads": 1135,
+    "rows": 0,
+    "stations": 4,
+    "surfaces": 20,
+    "trees": 112,
+    "water": 0,
+    "waterways": 0,
+    "railTrackKm": 54.346
+   },
+   "heightShare": {
+    "real": 0.5217,
+    "tagged": 0.2592
+   },
+   "file": "johannesburg.json.gz",
+   "bytes": 137632,
+   "rawBytes": 546384,
+   "sha256": "81a6a025024ab79a94c8e09599fb912fa4951d1604b3f1a979c102e43c9892b3",
+   "fingerprint": "e3590bacc82a53bb4070c6d99118175a20a88cc8cea427dd5e5f9bdfa3952de2"
+  },
+  {
+   "slug": "kansas-city",
+   "name": "Kansas City",
+   "aliases": [],
+   "center": [
+    39.1,
+    -94.583
+   ],
+   "areas": [
+    {
+     "name": "Quality Hill",
+     "center": [
+      39.1,
+      -94.583
+     ],
+     "bounds": [
+      39.091,
+      -94.5955,
+      39.109,
+      -94.5705
+     ],
+     "box": [
+      -1081.3,
+      -999.2,
+      1081.3,
+      999.2
+     ],
+     "coverage": [
+      [
+       -1081.3,
+       -999.2,
+       1081.3,
+       999.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1200,
+    "green": 1516,
+    "heightEstimated": 797,
+    "heightFromParts": 15,
+    "heightLevels": 224,
+    "heightTagged": 164,
+    "land": 275,
+    "landmarks": 16,
+    "parts": 105,
+    "paths": 3291,
+    "places": 1211,
+    "rail": 39,
+    "roads": 1982,
+    "rows": 90,
+    "stations": 7,
+    "surfaces": 254,
+    "trees": 5380,
+    "water": 9,
+    "waterways": 0,
+    "railTrackKm": 10.12
+   },
+   "heightShare": {
+    "real": 0.3358,
+    "tagged": 0.1367
+   },
+   "file": "kansas-city.json.gz",
+   "bytes": 287724,
+   "rawBytes": 1080284,
+   "sha256": "385676848aaf22acbb226de1ea36fc96fb6a4860ee37fa5b62bc41655ad7ee9c",
+   "fingerprint": "05395f77b677ffb0072356a08acd473ea94436a2210a28d12c81c3827a4abdbb"
+  },
+  {
+   "slug": "krakow",
+   "name": "Krakow",
+   "aliases": [],
+   "center": [
+    50.061,
+    19.937
+   ],
+   "areas": [
+    {
+     "name": "Stare Miasto",
+     "center": [
+      50.061,
+      19.937
+     ],
+     "bounds": [
+      50.052,
+      19.9245,
+      50.07,
+      19.9495
+     ],
+     "box": [
+      -895.1,
+      -1001.1,
+      895.1,
+      1001.1
+     ],
+     "coverage": [
+      [
+       -895.1,
+       -1001.1,
+       895.1,
+       1001.1
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4039,
+    "green": 1699,
+    "heightEstimated": 1370,
+    "heightFromParts": 20,
+    "heightLevels": 2430,
+    "heightTagged": 219,
+    "land": 86,
+    "landmarks": 123,
+    "parts": 537,
+    "paths": 3637,
+    "places": 3358,
+    "rail": 275,
+    "roads": 1828,
+    "rows": 223,
+    "stations": 49,
+    "surfaces": 47,
+    "trees": 7607,
+    "water": 10,
+    "waterways": 3,
+    "railTrackKm": 31.431
+   },
+   "heightShare": {
+    "real": 0.6608,
+    "tagged": 0.0542
+   },
+   "file": "krakow.json.gz",
+   "bytes": 498158,
+   "rawBytes": 1829995,
+   "sha256": "db6bb9be5ea976c28dbb19cdef37487cfc7829e78b7726e13f9128e639fc5fdf",
+   "fingerprint": "8d628395d3a42aad1a08b6d65dd37a2612b45c11109486f140da4020bce130d1"
+  },
+  {
+   "slug": "kuala-lumpur",
+   "name": "Kuala Lumpur",
+   "aliases": [],
+   "center": [
+    3.151,
+    101.706
+   ],
+   "areas": [
+    {
+     "name": "Bukit Bintang",
+     "center": [
+      3.151,
+      101.706
+     ],
+     "bounds": [
+      3.142,
+      101.6935,
+      3.16,
+      101.7185
+     ],
+     "box": [
+      -1389.4,
+      -995.2,
+      1389.4,
+      995.2
+     ],
+     "coverage": [
+      [
+       -1389.4,
+       -995.2,
+       1389.4,
+       995.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3337,
+    "green": 199,
+    "heightEstimated": 2397,
+    "heightFromParts": 41,
+    "heightLevels": 443,
+    "heightTagged": 456,
+    "land": 312,
+    "landmarks": 97,
+    "parts": 642,
+    "paths": 3254,
+    "places": 4204,
+    "rail": 71,
+    "roads": 3666,
+    "rows": 6,
+    "stations": 16,
+    "surfaces": 55,
+    "trees": 576,
+    "water": 55,
+    "waterways": 20,
+    "railTrackKm": 26.749
+   },
+   "heightShare": {
+    "real": 0.2817,
+    "tagged": 0.1366
+   },
+   "file": "kuala-lumpur.json.gz",
+   "bytes": 423895,
+   "rawBytes": 1656233,
+   "sha256": "eafc112ef0d4794f3ae61eed76ae6fe2f1dc5d3d93b2b904078414a9b8bc5d83",
+   "fingerprint": "3858b4bfa09f298ebae2613fa571ad73b7800091bd46dd9c5124ad685eb96648"
+  },
+  {
    "slug": "kyiv",
    "name": "Kyiv",
    "aliases": [
@@ -1235,6 +4271,75 @@
    "rawBytes": 1254945,
    "sha256": "edad7e03f1f932745ae6c7a6b00d35eecc75833554086a7df24dffca32743557",
    "fingerprint": "91522f3c85e3d911ef9f1ce4b684ea26dc0ef0c83179bf4d9a1278b1c0281026"
+  },
+  {
+   "slug": "kyoto",
+   "name": "Kyoto",
+   "aliases": [],
+   "center": [
+    35.004,
+    135.768
+   ],
+   "areas": [
+    {
+     "name": "Higashiyama Ward",
+     "center": [
+      35.004,
+      135.768
+     ],
+     "bounds": [
+      34.995,
+      135.7555,
+      35.013,
+      135.7805
+     ],
+     "box": [
+      -1141,
+      -998.5,
+      1141,
+      998.5
+     ],
+     "coverage": [
+      [
+       -1141,
+       -998.5,
+       1141,
+       998.5
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 21295,
+    "green": 510,
+    "heightEstimated": 19979,
+    "heightFromParts": 4,
+    "heightLevels": 1179,
+    "heightTagged": 133,
+    "land": 38,
+    "landmarks": 89,
+    "parts": 22,
+    "paths": 1865,
+    "places": 2803,
+    "rail": 46,
+    "roads": 1021,
+    "rows": 289,
+    "stations": 10,
+    "surfaces": 67,
+    "trees": 1233,
+    "water": 34,
+    "waterways": 64,
+    "railTrackKm": 16.36
+   },
+   "heightShare": {
+    "real": 0.0618,
+    "tagged": 0.0062
+   },
+   "file": "kyoto.json.gz",
+   "bytes": 663292,
+   "rawBytes": 2768734,
+   "sha256": "3fcb8941c6d3e1d5e4b945f3289e4d39cf2bb8689b820f29faf1b1198e720a94",
+   "fingerprint": "0312800a02594e4d2bda1ab44905d35e5f3b3c832e7c8444718df9332bff39b6"
   },
   {
    "slug": "las-vegas",
@@ -1334,6 +4439,351 @@
    "rawBytes": 671903,
    "sha256": "9fe3fdfd6d6f130a622f59ec77c56b210f65c7d88a48b83bd33a1f7c2aa95aaf",
    "fingerprint": "29c04743e9efeab7659700a840f421a80f31db9f3acf602c1f82a20a08ae0e86"
+  },
+  {
+   "slug": "leipzig",
+   "name": "Leipzig",
+   "aliases": [],
+   "center": [
+    51.34,
+    12.375
+   ],
+   "areas": [
+    {
+     "name": "Seeburgviertel",
+     "center": [
+      51.34,
+      12.375
+     ],
+     "bounds": [
+      51.331,
+      12.3625,
+      51.349,
+      12.3875
+     ],
+     "box": [
+      -871,
+      -1001.3,
+      871,
+      1001.3
+     ],
+     "coverage": [
+      [
+       -871,
+       -1001.3,
+       871,
+       1001.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1778,
+    "green": 500,
+    "heightEstimated": 535,
+    "heightFromParts": 18,
+    "heightLevels": 1127,
+    "heightTagged": 98,
+    "land": 133,
+    "landmarks": 90,
+    "parts": 1513,
+    "paths": 2477,
+    "places": 2378,
+    "rail": 277,
+    "roads": 2267,
+    "rows": 99,
+    "stations": 23,
+    "surfaces": 72,
+    "trees": 2559,
+    "water": 29,
+    "waterways": 34,
+    "railTrackKm": 37.04
+   },
+   "heightShare": {
+    "real": 0.6991,
+    "tagged": 0.0551
+   },
+   "file": "leipzig.json.gz",
+   "bytes": 323337,
+   "rawBytes": 1310075,
+   "sha256": "26e919932b831dd6e1ba4053c711d75819a185692460b5800a975cf214213942",
+   "fingerprint": "a73ebfc9024ac277506f5fa3f262a8324e86a0a9f51bac5d833c7725e37c0c7f"
+  },
+  {
+   "slug": "lima",
+   "name": "Lima",
+   "aliases": [],
+   "center": [
+    -12.046,
+    -77.031
+   ],
+   "areas": [
+    {
+     "name": "Barrio Chino",
+     "center": [
+      -12.046,
+      -77.031
+     ],
+     "bounds": [
+      -12.055,
+      -77.0435,
+      -12.037,
+      -77.0185
+     ],
+     "box": [
+      -1361.1,
+      -995.6,
+      1361.1,
+      995.6
+     ],
+     "coverage": [
+      [
+       -1361.1,
+       -995.6,
+       1361.1,
+       995.6
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4578,
+    "green": 352,
+    "heightEstimated": 3356,
+    "heightFromParts": 10,
+    "heightLevels": 97,
+    "heightTagged": 1115,
+    "land": 24,
+    "landmarks": 81,
+    "parts": 224,
+    "paths": 1529,
+    "places": 893,
+    "rail": 15,
+    "roads": 1505,
+    "rows": 20,
+    "stations": 1,
+    "surfaces": 78,
+    "trees": 846,
+    "water": 5,
+    "waterways": 1,
+    "railTrackKm": 6.569
+   },
+   "heightShare": {
+    "real": 0.2669,
+    "tagged": 0.2436
+   },
+   "file": "lima.json.gz",
+   "bytes": 258852,
+   "rawBytes": 997810,
+   "sha256": "22ea2ead3089cf71944bfee607a05704094693b182e0a304c4bb8445adfbe556",
+   "fingerprint": "c0c83f4c42b6150ef767a43cbe8f021434df3d5661f3376105e64e3ec0f4fc89"
+  },
+  {
+   "slug": "lisbon",
+   "name": "Lisbon",
+   "aliases": [],
+   "center": [
+    38.711,
+    -9.139
+   ],
+   "areas": [
+    {
+     "name": "Baixa",
+     "center": [
+      38.711,
+      -9.139
+     ],
+     "bounds": [
+      38.702,
+      -9.1515,
+      38.72,
+      -9.1265
+     ],
+     "box": [
+      -1087.2,
+      -999.1,
+      1087.2,
+      999.1
+     ],
+     "coverage": [
+      [
+       -1087.2,
+       -999.1,
+       1087.2,
+       999.1
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 7166,
+    "green": 329,
+    "heightEstimated": 4868,
+    "heightFromParts": 4,
+    "heightLevels": 1917,
+    "heightTagged": 377,
+    "land": 74,
+    "landmarks": 153,
+    "parts": 158,
+    "paths": 2290,
+    "places": 3918,
+    "rail": 150,
+    "roads": 1447,
+    "rows": 93,
+    "stations": 61,
+    "surfaces": 245,
+    "trees": 1790,
+    "water": 33,
+    "waterways": 14,
+    "railTrackKm": 37.431
+   },
+   "heightShare": {
+    "real": 0.3207,
+    "tagged": 0.0526
+   },
+   "file": "lisbon.json.gz",
+   "bytes": 449754,
+   "rawBytes": 1775574,
+   "sha256": "99c55ed917643103a75a3078cd7e13bf58053a54db938e1c629e9a3138522574",
+   "fingerprint": "794835fad60b3df96c18b99976ef16f4ac9a9ec4a7bdf04e538424d90191c451"
+  },
+  {
+   "slug": "liverpool",
+   "name": "Liverpool",
+   "aliases": [],
+   "center": [
+    53.406,
+    -2.988
+   ],
+   "areas": [
+    {
+     "name": "City Centre",
+     "center": [
+      53.406,
+      -2.988
+     ],
+     "bounds": [
+      53.397,
+      -3.0005,
+      53.415,
+      -2.9755
+     ],
+     "box": [
+      -831.3,
+      -1001.6,
+      831.3,
+      1001.6
+     ],
+     "coverage": [
+      [
+       -831.3,
+       -1001.6,
+       831.3,
+       1001.6
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1673,
+    "green": 241,
+    "heightEstimated": 1470,
+    "heightFromParts": 37,
+    "heightLevels": 113,
+    "heightTagged": 53,
+    "land": 76,
+    "landmarks": 56,
+    "parts": 706,
+    "paths": 2587,
+    "places": 1175,
+    "rail": 62,
+    "roads": 1605,
+    "rows": 43,
+    "stations": 6,
+    "surfaces": 79,
+    "trees": 687,
+    "water": 20,
+    "waterways": 10,
+    "railTrackKm": 13.053
+   },
+   "heightShare": {
+    "real": 0.1213,
+    "tagged": 0.0317
+   },
+   "file": "liverpool.json.gz",
+   "bytes": 237796,
+   "rawBytes": 881954,
+   "sha256": "2003092d6168f6cf78c96ab1850643c51f98666a051fa2a9f9c4879ac2472f94",
+   "fingerprint": "35230c139b500ceb6910c58ff878b0fbe68e190a8b41138d03b13fe109877b30"
+  },
+  {
+   "slug": "ljubljana",
+   "name": "Ljubljana",
+   "aliases": [],
+   "center": [
+    46.051,
+    14.506
+   ],
+   "areas": [
+    {
+     "name": "Center",
+     "center": [
+      46.051,
+      14.506
+     ],
+     "bounds": [
+      46.042,
+      14.4935,
+      46.06,
+      14.5185
+     ],
+     "box": [
+      -967.4,
+      -1000.4,
+      967.4,
+      1000.4
+     ],
+     "coverage": [
+      [
+       -967.4,
+       -1000.4,
+       967.4,
+       1000.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2705,
+    "green": 1445,
+    "heightEstimated": 1776,
+    "heightFromParts": 23,
+    "heightLevels": 827,
+    "heightTagged": 79,
+    "land": 220,
+    "landmarks": 115,
+    "parts": 423,
+    "paths": 3164,
+    "places": 2438,
+    "rail": 148,
+    "roads": 2320,
+    "rows": 129,
+    "stations": 4,
+    "surfaces": 119,
+    "trees": 5547,
+    "water": 15,
+    "waterways": 27,
+    "railTrackKm": 18.877
+   },
+   "heightShare": {
+    "real": 0.3434,
+    "tagged": 0.0292
+   },
+   "file": "ljubljana.json.gz",
+   "bytes": 399339,
+   "rawBytes": 1504117,
+   "sha256": "795aab24994febe4c8fefd87a8b44531d014a9a1ac71b34fe4de01b841bfc721",
+   "fingerprint": "220d1addb876bc56f5d21b62d56d1095034aa43d4945f7cf5946e391481dd0c3"
   },
   {
    "slug": "london",
@@ -1565,6 +5015,420 @@
    "fingerprint": "952c3f8ab7ef5cac05a45be8351a88d9e99bd0049abc092fc99d3e072d0c9041"
   },
   {
+   "slug": "lyon",
+   "name": "Lyon",
+   "aliases": [],
+   "center": [
+    45.764,
+    4.834
+   ],
+   "areas": [
+    {
+     "name": "Cordeliers",
+     "center": [
+      45.764,
+      4.834
+     ],
+     "bounds": [
+      45.755,
+      4.8215,
+      45.773,
+      4.8465
+     ],
+     "box": [
+      -972.4,
+      -1000.3,
+      972.4,
+      1000.3
+     ],
+     "coverage": [
+      [
+       -972.4,
+       -1000.3,
+       972.4,
+       1000.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 5581,
+    "green": 416,
+    "heightEstimated": 3954,
+    "heightFromParts": 11,
+    "heightLevels": 1598,
+    "heightTagged": 18,
+    "land": 6,
+    "landmarks": 111,
+    "parts": 192,
+    "paths": 6625,
+    "places": 3538,
+    "rail": 76,
+    "roads": 1572,
+    "rows": 179,
+    "stations": 14,
+    "surfaces": 117,
+    "trees": 3158,
+    "water": 13,
+    "waterways": 9,
+    "railTrackKm": 14.507
+   },
+   "heightShare": {
+    "real": 0.2915,
+    "tagged": 0.0032
+   },
+   "file": "lyon.json.gz",
+   "bytes": 487600,
+   "rawBytes": 1872217,
+   "sha256": "0311fb848be7edec52ca5d563add319efc447d69fa68e59c6a5aeb007a8a14a7",
+   "fingerprint": "3bb35cddd76f546d94f84542e8dda1cea025f877a0c743f899727eacd99db4bb"
+  },
+  {
+   "slug": "madrid",
+   "name": "Madrid",
+   "aliases": [],
+   "center": [
+    40.418,
+    -3.705
+   ],
+   "areas": [
+    {
+     "name": "Sol",
+     "center": [
+      40.418,
+      -3.705
+     ],
+     "bounds": [
+      40.409,
+      -3.7175,
+      40.427,
+      -3.6925
+     ],
+     "box": [
+      -1060.9,
+      -999.4,
+      1060.9,
+      999.4
+     ],
+     "coverage": [
+      [
+       -1060.9,
+       -999.4,
+       1060.9,
+       999.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 6175,
+    "green": 395,
+    "heightEstimated": 4707,
+    "heightFromParts": 336,
+    "heightLevels": 1121,
+    "heightTagged": 11,
+    "land": 23,
+    "landmarks": 167,
+    "parts": 3243,
+    "paths": 1760,
+    "places": 6226,
+    "rail": 58,
+    "roads": 1560,
+    "rows": 99,
+    "stations": 16,
+    "surfaces": 132,
+    "trees": 4307,
+    "water": 43,
+    "waterways": 0,
+    "railTrackKm": 37.419
+   },
+   "heightShare": {
+    "real": 0.2377,
+    "tagged": 0.0018
+   },
+   "file": "madrid.json.gz",
+   "bytes": 666018,
+   "rawBytes": 2552091,
+   "sha256": "fbe54ee0abcf2c5d66725de0a058ca90e2996e1b0182538f40b10ed014aae6b8",
+   "fingerprint": "ab7197d3b90955634396966db3f805da63e5365647b242aaaa0f916267756634"
+  },
+  {
+   "slug": "manchester",
+   "name": "Manchester",
+   "aliases": [],
+   "center": [
+    53.48,
+    -2.243
+   ],
+   "areas": [
+    {
+     "name": "City Centre",
+     "center": [
+      53.48,
+      -2.243
+     ],
+     "bounds": [
+      53.471,
+      -2.2555,
+      53.489,
+      -2.2305
+     ],
+     "box": [
+      -829.9,
+      -1001.7,
+      829.9,
+      1001.7
+     ],
+     "coverage": [
+      [
+       -829.9,
+       -1001.7,
+       829.9,
+       1001.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2118,
+    "green": 719,
+    "heightEstimated": 1143,
+    "heightFromParts": 54,
+    "heightLevels": 860,
+    "heightTagged": 61,
+    "land": 110,
+    "landmarks": 59,
+    "parts": 584,
+    "paths": 4723,
+    "places": 2121,
+    "rail": 241,
+    "roads": 2520,
+    "rows": 27,
+    "stations": 13,
+    "surfaces": 307,
+    "trees": 608,
+    "water": 26,
+    "waterways": 62,
+    "railTrackKm": 21.646
+   },
+   "heightShare": {
+    "real": 0.4603,
+    "tagged": 0.0288
+   },
+   "file": "manchester.json.gz",
+   "bytes": 359997,
+   "rawBytes": 1378008,
+   "sha256": "4447505fe2748608ee76c4861e1b4c0cf440a2c75aff9c1fb244b4ad8e6421cb",
+   "fingerprint": "7539df5bad43408fbdf63d635715efdff73983258482d9748cb020fd0fc0e76d"
+  },
+  {
+   "slug": "marrakesh",
+   "name": "Marrakesh",
+   "aliases": [],
+   "center": [
+    31.627,
+    -7.989
+   ],
+   "areas": [
+    {
+     "name": "Mechouar Kasbah",
+     "center": [
+      31.627,
+      -7.989
+     ],
+     "bounds": [
+      31.618,
+      -8.0015,
+      31.636,
+      -7.9765
+     ],
+     "box": [
+      -1185.9,
+      -997.9,
+      1185.9,
+      997.9
+     ],
+     "coverage": [
+      [
+       -1185.9,
+       -997.9,
+       1185.9,
+       997.9
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 10882,
+    "green": 190,
+    "heightEstimated": 10825,
+    "heightFromParts": 3,
+    "heightLevels": 35,
+    "heightTagged": 19,
+    "land": 34,
+    "landmarks": 32,
+    "parts": 49,
+    "paths": 551,
+    "places": 1081,
+    "rail": 0,
+    "roads": 1469,
+    "rows": 31,
+    "stations": 0,
+    "surfaces": 23,
+    "trees": 89,
+    "water": 8,
+    "waterways": 1,
+    "railTrackKm": 0.0
+   },
+   "heightShare": {
+    "real": 0.0052,
+    "tagged": 0.0017
+   },
+   "file": "marrakesh.json.gz",
+   "bytes": 369175,
+   "rawBytes": 1509195,
+   "sha256": "3c57462c75d1eb52d831c9e73b4912f82c28392b38606f8c8b420cbb3809cf4d",
+   "fingerprint": "01183c6e2639572a347bf955a31605a8d67ce44a95dfdff469269f40dd168585"
+  },
+  {
+   "slug": "marseille",
+   "name": "Marseille",
+   "aliases": [],
+   "center": [
+    43.296,
+    5.375
+   ],
+   "areas": [
+    {
+     "name": "Opéra",
+     "center": [
+      43.296,
+      5.375
+     ],
+     "bounds": [
+      43.287,
+      5.3625,
+      43.305,
+      5.3875
+     ],
+     "box": [
+      -1014.4,
+      -999.9,
+      1014.4,
+      999.9
+     ],
+     "coverage": [
+      [
+       -1014.4,
+       -999.9,
+       1014.4,
+       999.9
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 15143,
+    "green": 155,
+    "heightEstimated": 12512,
+    "heightFromParts": 8,
+    "heightLevels": 2586,
+    "heightTagged": 37,
+    "land": 20,
+    "landmarks": 60,
+    "parts": 306,
+    "paths": 2057,
+    "places": 2282,
+    "rail": 115,
+    "roads": 1669,
+    "rows": 7,
+    "stations": 28,
+    "surfaces": 170,
+    "trees": 3467,
+    "water": 22,
+    "waterways": 1,
+    "railTrackKm": 31.283
+   },
+   "heightShare": {
+    "real": 0.1737,
+    "tagged": 0.0024
+   },
+   "file": "marseille.json.gz",
+   "bytes": 576140,
+   "rawBytes": 2300790,
+   "sha256": "9f2e98282de1b847b1745f0e0b472c8ac63678f46a449fdfa4fcc1777b4e065b",
+   "fingerprint": "7b2dc87692f34ef940de186f1b4cff9d822727cf03736b55bb13810ad70c95b2"
+  },
+  {
+   "slug": "melbourne",
+   "name": "Melbourne",
+   "aliases": [],
+   "center": [
+    -37.814,
+    144.964
+   ],
+   "areas": [
+    {
+     "name": "Chinatown",
+     "center": [
+      -37.814,
+      144.964
+     ],
+     "bounds": [
+      -37.823,
+      144.9515,
+      -37.805,
+      144.9765
+     ],
+     "box": [
+      -1100.7,
+      -998.9,
+      1100.7,
+      998.9
+     ],
+     "coverage": [
+      [
+       -1100.7,
+       -998.9,
+       1100.7,
+       998.9
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2562,
+    "green": 384,
+    "heightEstimated": 1712,
+    "heightFromParts": 44,
+    "heightLevels": 519,
+    "heightTagged": 287,
+    "land": 69,
+    "landmarks": 183,
+    "parts": 246,
+    "paths": 3561,
+    "places": 3558,
+    "rail": 485,
+    "roads": 2526,
+    "rows": 20,
+    "stations": 71,
+    "surfaces": 109,
+    "trees": 3473,
+    "water": 21,
+    "waterways": 5,
+    "railTrackKm": 87.886
+   },
+   "heightShare": {
+    "real": 0.3318,
+    "tagged": 0.112
+   },
+   "file": "melbourne.json.gz",
+   "bytes": 379444,
+   "rawBytes": 1424066,
+   "sha256": "5c25badaaca1219b9050b84467205c20bbe62be3a04073e061eca6febd2ab53e",
+   "fingerprint": "2ed23a1b566cce393170bf30991f4bf5f9063af139b703e69a3d7375cf8f6f29"
+  },
+  {
    "slug": "mexico-city",
    "name": "Mexico City",
    "aliases": [
@@ -1740,6 +5604,213 @@
    "rawBytes": 604838,
    "sha256": "2adf73b3f59d4c8572b59c28b6eba6f2998c48f05dd5ff6e1ca3f976fd7741ae",
    "fingerprint": "5dc3488fd40686d8e1b84e26ee6ea619adeb747c7f7125044466a84efc9117b8"
+  },
+  {
+   "slug": "milan",
+   "name": "Milan",
+   "aliases": [],
+   "center": [
+    45.465,
+    9.188
+   ],
+   "areas": [
+    {
+     "name": "Cordusio",
+     "center": [
+      45.465,
+      9.188
+     ],
+     "bounds": [
+      45.456,
+      9.1755,
+      45.474,
+      9.2005
+     ],
+     "box": [
+      -977.6,
+      -1000.3,
+      977.6,
+      1000.3
+     ],
+     "coverage": [
+      [
+       -977.6,
+       -1000.3,
+       977.6,
+       1000.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2793,
+    "green": 291,
+    "heightEstimated": 1326,
+    "heightFromParts": 30,
+    "heightLevels": 1320,
+    "heightTagged": 117,
+    "land": 54,
+    "landmarks": 128,
+    "parts": 394,
+    "paths": 3699,
+    "places": 2703,
+    "rail": 417,
+    "roads": 1878,
+    "rows": 96,
+    "stations": 46,
+    "surfaces": 115,
+    "trees": 1486,
+    "water": 9,
+    "waterways": 3,
+    "railTrackKm": 41.54
+   },
+   "heightShare": {
+    "real": 0.5252,
+    "tagged": 0.0419
+   },
+   "file": "milan.json.gz",
+   "bytes": 388999,
+   "rawBytes": 1421193,
+   "sha256": "c91c57481ea8299eff819d49d3550d4545870836005bd697efd1edb7e8c124ab",
+   "fingerprint": "9936bd334703acaf5801642821152263724bb14d40247c53970197738b3961e5"
+  },
+  {
+   "slug": "minneapolis",
+   "name": "Minneapolis",
+   "aliases": [],
+   "center": [
+    44.978,
+    -93.269
+   ],
+   "areas": [
+    {
+     "name": "Central",
+     "center": [
+      44.978,
+      -93.269
+     ],
+     "bounds": [
+      44.969,
+      -93.2815,
+      44.987,
+      -93.2565
+     ],
+     "box": [
+      -986,
+      -1000.2,
+      986,
+      1000.2
+     ],
+     "coverage": [
+      [
+       -986,
+       -1000.2,
+       986,
+       1000.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 763,
+    "green": 370,
+    "heightEstimated": 308,
+    "heightFromParts": 13,
+    "heightLevels": 375,
+    "heightTagged": 67,
+    "land": 258,
+    "landmarks": 41,
+    "parts": 265,
+    "paths": 2246,
+    "places": 810,
+    "rail": 47,
+    "roads": 1520,
+    "rows": 10,
+    "stations": 7,
+    "surfaces": 114,
+    "trees": 1021,
+    "water": 14,
+    "waterways": 23,
+    "railTrackKm": 6.514
+   },
+   "heightShare": {
+    "real": 0.5963,
+    "tagged": 0.0878
+   },
+   "file": "minneapolis.json.gz",
+   "bytes": 198135,
+   "rawBytes": 712933,
+   "sha256": "c003dd08f9b31322c324bc051f21a49accf2b9077c600dd6c8dbafa066e1106a",
+   "fingerprint": "e0afce228ccb82c644d13ac065b0a587e1a046b333b5e25308725ccc846593b3"
+  },
+  {
+   "slug": "montreal",
+   "name": "Montreal",
+   "aliases": [],
+   "center": [
+    45.503,
+    -73.569
+   ],
+   "areas": [
+    {
+     "name": "Quartier des Spectacles",
+     "center": [
+      45.503,
+      -73.569
+     ],
+     "bounds": [
+      45.494,
+      -73.5815,
+      45.512,
+      -73.5565
+     ],
+     "box": [
+      -976.9,
+      -1000.3,
+      976.9,
+      1000.3
+     ],
+     "coverage": [
+      [
+       -976.9,
+       -1000.3,
+       976.9,
+       1000.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2386,
+    "green": 402,
+    "heightEstimated": 1617,
+    "heightFromParts": 97,
+    "heightLevels": 602,
+    "heightTagged": 70,
+    "land": 97,
+    "landmarks": 80,
+    "parts": 833,
+    "paths": 5634,
+    "places": 1739,
+    "rail": 71,
+    "roads": 1957,
+    "rows": 6,
+    "stations": 13,
+    "surfaces": 48,
+    "trees": 6800,
+    "water": 2,
+    "waterways": 0,
+    "railTrackKm": 21.668
+   },
+   "heightShare": {
+    "real": 0.3223,
+    "tagged": 0.0293
+   },
+   "file": "montreal.json.gz",
+   "bytes": 384523,
+   "rawBytes": 1494768,
+   "sha256": "23258947dfb4403b592cd44979d032ee3778fed4d10c58c32652b4f5a10760fb",
+   "fingerprint": "4d813c3781baab3633a3ab4487d28be630fd70eece2d526150c977e54718a523"
   },
   {
    "slug": "moscow",
@@ -2025,6 +6096,282 @@
    "fingerprint": "7530e762e4a1d6d57aa2673faa34fc5dc853deb600d41fbc262b39cfc541bcdb"
   },
   {
+   "slug": "nairobi",
+   "name": "Nairobi",
+   "aliases": [],
+   "center": [
+    -1.285,
+    36.82
+   ],
+   "areas": [
+    {
+     "name": "Milimani",
+     "center": [
+      -1.285,
+      36.82
+     ],
+     "bounds": [
+      -1.294,
+      36.8075,
+      -1.276,
+      36.8325
+     ],
+     "box": [
+      -1391.1,
+      -995.2,
+      1391.1,
+      995.2
+     ],
+     "coverage": [
+      [
+       -1391.1,
+       -995.2,
+       1391.1,
+       995.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3124,
+    "green": 182,
+    "heightEstimated": 2585,
+    "heightFromParts": 42,
+    "heightLevels": 385,
+    "heightTagged": 112,
+    "land": 18,
+    "landmarks": 15,
+    "parts": 203,
+    "paths": 256,
+    "places": 714,
+    "rail": 47,
+    "roads": 1536,
+    "rows": 38,
+    "stations": 1,
+    "surfaces": 20,
+    "trees": 267,
+    "water": 35,
+    "waterways": 10,
+    "railTrackKm": 7.66
+   },
+   "heightShare": {
+    "real": 0.1725,
+    "tagged": 0.0359
+   },
+   "file": "nairobi.json.gz",
+   "bytes": 200422,
+   "rawBytes": 718385,
+   "sha256": "60025c734dabdc54d0f0a7e70538a440f16fd930eaec2eea175c73f892c32f34",
+   "fingerprint": "82bab1d0a2439043177f60d89d457e26295abd0639aaeeed5c323c65647d1f35"
+  },
+  {
+   "slug": "naples",
+   "name": "Naples",
+   "aliases": [],
+   "center": [
+    40.848,
+    14.254
+   ],
+   "areas": [
+    {
+     "name": "San Giuseppe",
+     "center": [
+      40.848,
+      14.254
+     ],
+     "bounds": [
+      40.839,
+      14.2415,
+      40.857,
+      14.2665
+     ],
+     "box": [
+      -1054.1,
+      -999.5,
+      1054.1,
+      999.5
+     ],
+     "coverage": [
+      [
+       -1054.1,
+       -999.5,
+       1054.1,
+       999.5
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 5137,
+    "green": 248,
+    "heightEstimated": 4704,
+    "heightFromParts": 0,
+    "heightLevels": 350,
+    "heightTagged": 83,
+    "land": 14,
+    "landmarks": 79,
+    "parts": 29,
+    "paths": 1447,
+    "places": 1729,
+    "rail": 61,
+    "roads": 1743,
+    "rows": 134,
+    "stations": 19,
+    "surfaces": 156,
+    "trees": 362,
+    "water": 4,
+    "waterways": 0,
+    "railTrackKm": 21.233
+   },
+   "heightShare": {
+    "real": 0.0843,
+    "tagged": 0.0162
+   },
+   "file": "naples.json.gz",
+   "bytes": 335374,
+   "rawBytes": 1212464,
+   "sha256": "4742054d370a51c90b2620aa9159c6768f1bf428d29f65e8f6bd5d375eb0fa85",
+   "fingerprint": "dbb8ce4ef21cb3c43c567480d3419dcd0866a8f55258d9e4b7ff1ee77d070155"
+  },
+  {
+   "slug": "nashville",
+   "name": "Nashville",
+   "aliases": [],
+   "center": [
+    36.163,
+    -86.78
+   ],
+   "areas": [
+    {
+     "name": "Downtown Nashville",
+     "center": [
+      36.163,
+      -86.78
+     ],
+     "bounds": [
+      36.154,
+      -86.7925,
+      36.172,
+      -86.7675
+     ],
+     "box": [
+      -1124.7,
+      -998.7,
+      1124.7,
+      998.7
+     ],
+     "coverage": [
+      [
+       -1124.7,
+       -998.7,
+       1124.7,
+       998.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 695,
+    "green": 73,
+    "heightEstimated": 538,
+    "heightFromParts": 6,
+    "heightLevels": 53,
+    "heightTagged": 98,
+    "land": 50,
+    "landmarks": 28,
+    "parts": 43,
+    "paths": 2029,
+    "places": 347,
+    "rail": 73,
+    "roads": 1609,
+    "rows": 15,
+    "stations": 1,
+    "surfaces": 14,
+    "trees": 24,
+    "water": 15,
+    "waterways": 1,
+    "railTrackKm": 14.031
+   },
+   "heightShare": {
+    "real": 0.2259,
+    "tagged": 0.141
+   },
+   "file": "nashville.json.gz",
+   "bytes": 136715,
+   "rawBytes": 500765,
+   "sha256": "b18dc318074923f5c7fe4f50ec6229c54f737d0a670bde024fa137605ef101d9",
+   "fingerprint": "850be334bcc4aabcde1434cbbdea872989a195c88cd1c4819756d4f3adb1ed30"
+  },
+  {
+   "slug": "new-orleans",
+   "name": "New Orleans",
+   "aliases": [],
+   "center": [
+    29.956,
+    -90.067
+   ],
+   "areas": [
+    {
+     "name": "French Quarter",
+     "center": [
+      29.956,
+      -90.067
+     ],
+     "bounds": [
+      29.947,
+      -90.0795,
+      29.965,
+      -90.0545
+     ],
+     "box": [
+      -1206.6,
+      -997.7,
+      1206.6,
+      997.7
+     ],
+     "coverage": [
+      [
+       -1206.6,
+       -997.7,
+       1206.6,
+       997.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3311,
+    "green": 125,
+    "heightEstimated": 1447,
+    "heightFromParts": 3,
+    "heightLevels": 164,
+    "heightTagged": 1697,
+    "land": 18,
+    "landmarks": 89,
+    "parts": 187,
+    "paths": 1787,
+    "places": 1748,
+    "rail": 82,
+    "roads": 1161,
+    "rows": 4,
+    "stations": 45,
+    "surfaces": 39,
+    "trees": 204,
+    "water": 5,
+    "waterways": 1,
+    "railTrackKm": 17.741
+   },
+   "heightShare": {
+    "real": 0.563,
+    "tagged": 0.5125
+   },
+   "file": "new-orleans.json.gz",
+   "bytes": 230707,
+   "rawBytes": 918976,
+   "sha256": "a1b69f9030c5ca3df1361e33018333cb967d9d38d6cfc73e249d5649e19698d2",
+   "fingerprint": "2e5d400f1ddef29ea0040812b6a6a9be9525ddfdefa6cb73b6724793e3c480c7"
+  },
+  {
    "slug": "new-york",
    "name": "New York",
    "aliases": [
@@ -2181,6 +6528,351 @@
    "fingerprint": "7ebd687ea891dacb5798b9583cf5b3d90af543d2c8a26d06877c5f104bfb5586"
   },
   {
+   "slug": "nice",
+   "name": "Nice",
+   "aliases": [],
+   "center": [
+    43.698,
+    7.269
+   ],
+   "areas": [
+    {
+     "name": "La Buffa",
+     "center": [
+      43.698,
+      7.269
+     ],
+     "bounds": [
+      43.689,
+      7.2565,
+      43.707,
+      7.2815
+     ],
+     "box": [
+      -1007.6,
+      -1000,
+      1007.6,
+      1000
+     ],
+     "coverage": [
+      [
+       -1007.6,
+       -1000,
+       1007.6,
+       1000
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3964,
+    "green": 217,
+    "heightEstimated": 553,
+    "heightFromParts": 0,
+    "heightLevels": 23,
+    "heightTagged": 3388,
+    "land": 24,
+    "landmarks": 48,
+    "parts": 7,
+    "paths": 1148,
+    "places": 2188,
+    "rail": 172,
+    "roads": 980,
+    "rows": 20,
+    "stations": 10,
+    "surfaces": 127,
+    "trees": 4902,
+    "water": 26,
+    "waterways": 4,
+    "railTrackKm": 28.712
+   },
+   "heightShare": {
+    "real": 0.8605,
+    "tagged": 0.8547
+   },
+   "file": "nice.json.gz",
+   "bytes": 282611,
+   "rawBytes": 1019158,
+   "sha256": "805f77c23698eb081dd55a21878993f5308fac0e0c73b34d66381e635cc67d76",
+   "fingerprint": "11f0d637138bef954904d32ee07fc409e0e6dfee16a1aaad0179a71576a6c056"
+  },
+  {
+   "slug": "nuremberg",
+   "name": "Nuremberg",
+   "aliases": [],
+   "center": [
+    49.454,
+    11.077
+   ],
+   "areas": [
+    {
+     "name": "Lorenz",
+     "center": [
+      49.454,
+      11.077
+     ],
+     "bounds": [
+      49.445,
+      11.0645,
+      49.463,
+      11.0895
+     ],
+     "box": [
+      -906.3,
+      -1001,
+      906.3,
+      1001
+     ],
+     "coverage": [
+      [
+       -906.3,
+       -1001,
+       906.3,
+       1001
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4158,
+    "green": 167,
+    "heightEstimated": 1739,
+    "heightFromParts": 235,
+    "heightLevels": 2014,
+    "heightTagged": 170,
+    "land": 66,
+    "landmarks": 238,
+    "parts": 1680,
+    "paths": 1961,
+    "places": 2980,
+    "rail": 336,
+    "roads": 1748,
+    "rows": 18,
+    "stations": 22,
+    "surfaces": 59,
+    "trees": 1212,
+    "water": 7,
+    "waterways": 18,
+    "railTrackKm": 40.229
+   },
+   "heightShare": {
+    "real": 0.5818,
+    "tagged": 0.0409
+   },
+   "file": "nuremberg.json.gz",
+   "bytes": 384796,
+   "rawBytes": 1547996,
+   "sha256": "49903b272e31a68a17e445c3f17f210862dcb54a4efe60f6fc4d331a130cf677",
+   "fingerprint": "7cf2e0b4a842eeabc3b4ff687df17016cc5d39946b32d5d05a62aeaf6718613d"
+  },
+  {
+   "slug": "osaka",
+   "name": "Osaka",
+   "aliases": [],
+   "center": [
+    34.669,
+    135.501
+   ],
+   "areas": [
+    {
+     "name": "Sōemonchō",
+     "center": [
+      34.669,
+      135.501
+     ],
+     "bounds": [
+      34.66,
+      135.4885,
+      34.678,
+      135.5135
+     ],
+     "box": [
+      -1145.7,
+      -998.4,
+      1145.7,
+      998.4
+     ],
+     "coverage": [
+      [
+       -1145.7,
+       -998.4,
+       1145.7,
+       998.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 11699,
+    "green": 205,
+    "heightEstimated": 4417,
+    "heightFromParts": 7,
+    "heightLevels": 1264,
+    "heightTagged": 6011,
+    "land": 36,
+    "landmarks": 56,
+    "parts": 93,
+    "paths": 2044,
+    "places": 2598,
+    "rail": 125,
+    "roads": 963,
+    "rows": 94,
+    "stations": 15,
+    "surfaces": 46,
+    "trees": 215,
+    "water": 5,
+    "waterways": 2,
+    "railTrackKm": 32.453
+   },
+   "heightShare": {
+    "real": 0.6224,
+    "tagged": 0.5138
+   },
+   "file": "osaka.json.gz",
+   "bytes": 447637,
+   "rawBytes": 1753591,
+   "sha256": "65d75b87b42d7f1648e8d42d3b6f7ee34ea5fc3fb8565a80d2d244b7890ab117",
+   "fingerprint": "76d7ff34a3c97ff7954cfa4fee85d80328b352504ba445312c59aa53b3ed8c1c"
+  },
+  {
+   "slug": "oslo",
+   "name": "Oslo",
+   "aliases": [],
+   "center": [
+    59.913,
+    10.745
+   ],
+   "areas": [
+    {
+     "name": "Kvadraturen",
+     "center": [
+      59.913,
+      10.745
+     ],
+     "bounds": [
+      59.904,
+      10.7325,
+      59.922,
+      10.7575
+     ],
+     "box": [
+      -699.3,
+      -1002.7,
+      699.3,
+      1002.7
+     ],
+     "coverage": [
+      [
+       -699.3,
+       -1002.7,
+       699.3,
+       1002.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1791,
+    "green": 303,
+    "heightEstimated": 458,
+    "heightFromParts": 42,
+    "heightLevels": 1231,
+    "heightTagged": 60,
+    "land": 93,
+    "landmarks": 159,
+    "parts": 606,
+    "paths": 2846,
+    "places": 1132,
+    "rail": 175,
+    "roads": 1145,
+    "rows": 41,
+    "stations": 17,
+    "surfaces": 112,
+    "trees": 2282,
+    "water": 24,
+    "waterways": 21,
+    "railTrackKm": 24.944
+   },
+   "heightShare": {
+    "real": 0.7443,
+    "tagged": 0.0335
+   },
+   "file": "oslo.json.gz",
+   "bytes": 262889,
+   "rawBytes": 960664,
+   "sha256": "dcdd8db9de069ca5a1633356fc8ad9a0c903e09cbf53efd07a3769bd6b09c315",
+   "fingerprint": "5063a5f5dedc3b18a43e84abb82317581e3dd3700a76a9e827dad1e5afef0424"
+  },
+  {
+   "slug": "ottawa",
+   "name": "Ottawa",
+   "aliases": [],
+   "center": [
+    45.422,
+    -75.697
+   ],
+   "areas": [
+    {
+     "name": "Centretown",
+     "center": [
+      45.422,
+      -75.697
+     ],
+     "bounds": [
+      45.413,
+      -75.7095,
+      45.431,
+      -75.6845
+     ],
+     "box": [
+      -978.3,
+      -1000.3,
+      978.3,
+      1000.3
+     ],
+     "coverage": [
+      [
+       -978.3,
+       -1000.3,
+       978.3,
+       1000.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2254,
+    "green": 249,
+    "heightEstimated": 1481,
+    "heightFromParts": 15,
+    "heightLevels": 741,
+    "heightTagged": 17,
+    "land": 96,
+    "landmarks": 90,
+    "parts": 875,
+    "paths": 2831,
+    "places": 3138,
+    "rail": 18,
+    "roads": 1285,
+    "rows": 7,
+    "stations": 5,
+    "surfaces": 61,
+    "trees": 4294,
+    "water": 8,
+    "waterways": 11,
+    "railTrackKm": 5.5
+   },
+   "heightShare": {
+    "real": 0.3429,
+    "tagged": 0.0075
+   },
+   "file": "ottawa.json.gz",
+   "bytes": 337862,
+   "rawBytes": 1308034,
+   "sha256": "35cae9890691fa635de9532ce9597bed47e7f62243fa9d3926a10d5313bb91da",
+   "fingerprint": "88804d9484380fc78dcec552e89f6003261ca1149211b1470dd8dd8ef5d17012"
+  },
+  {
    "slug": "paris",
    "name": "Paris",
    "aliases": [],
@@ -2321,6 +7013,627 @@
    "fingerprint": "d08768d694a7a356aca8da07fd099283a82872aae37b25143f8c6d8217727733"
   },
   {
+   "slug": "philadelphia",
+   "name": "Philadelphia",
+   "aliases": [],
+   "center": [
+    39.952,
+    -75.164
+   ],
+   "areas": [
+    {
+     "name": "Rittenhouse Square",
+     "center": [
+      39.952,
+      -75.164
+     ],
+     "bounds": [
+      39.943,
+      -75.1765,
+      39.961,
+      -75.1515
+     ],
+     "box": [
+      -1068.2,
+      -999.3,
+      1068.2,
+      999.3
+     ],
+     "coverage": [
+      [
+       -1068.2,
+       -999.3,
+       1068.2,
+       999.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 6922,
+    "green": 272,
+    "heightEstimated": 2124,
+    "heightFromParts": 61,
+    "heightLevels": 1348,
+    "heightTagged": 3389,
+    "land": 28,
+    "landmarks": 89,
+    "parts": 810,
+    "paths": 3527,
+    "places": 5484,
+    "rail": 211,
+    "roads": 1583,
+    "rows": 40,
+    "stations": 16,
+    "surfaces": 33,
+    "trees": 136,
+    "water": 9,
+    "waterways": 0,
+    "railTrackKm": 36.684
+   },
+   "heightShare": {
+    "real": 0.6932,
+    "tagged": 0.4896
+   },
+   "file": "philadelphia.json.gz",
+   "bytes": 437812,
+   "rawBytes": 1978255,
+   "sha256": "1a47622cc2ac7fcfc32b3ae1020ff8b71d6450c2101e35b2d1b17ff69d1f9291",
+   "fingerprint": "2ace272a4f24d35308feea703666032f7fb0eb23cf65a03a30fd04128e853acb"
+  },
+  {
+   "slug": "phoenix",
+   "name": "Phoenix",
+   "aliases": [],
+   "center": [
+    33.449,
+    -112.074
+   ],
+   "areas": [
+    {
+     "name": "Downtown",
+     "center": [
+      33.449,
+      -112.074
+     ],
+     "bounds": [
+      33.44,
+      -112.0865,
+      33.458,
+      -112.0615
+     ],
+     "box": [
+      -1162.2,
+      -998.2,
+      1162.2,
+      998.2
+     ],
+     "coverage": [
+      [
+       -1162.2,
+       -998.2,
+       1162.2,
+       998.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1487,
+    "green": 197,
+    "heightEstimated": 1318,
+    "heightFromParts": 1,
+    "heightLevels": 132,
+    "heightTagged": 36,
+    "land": 297,
+    "landmarks": 16,
+    "parts": 96,
+    "paths": 2938,
+    "places": 519,
+    "rail": 80,
+    "roads": 1712,
+    "rows": 7,
+    "stations": 11,
+    "surfaces": 16,
+    "trees": 3427,
+    "water": 12,
+    "waterways": 0,
+    "railTrackKm": 17.182
+   },
+   "heightShare": {
+    "real": 0.1137,
+    "tagged": 0.0242
+   },
+   "file": "phoenix.json.gz",
+   "bytes": 198432,
+   "rawBytes": 773578,
+   "sha256": "5b52d64b76ef14b0911555222b209313f0b89d719d532cc8a80c726b1ad25f0d",
+   "fingerprint": "d42c9a291f11b6a78d4fc82665084d936b9f9a384df7ce4149ff9dade369c82c"
+  },
+  {
+   "slug": "pittsburgh",
+   "name": "Pittsburgh",
+   "aliases": [],
+   "center": [
+    40.441,
+    -80.0
+   ],
+   "areas": [
+    {
+     "name": "Fifth & Forbes",
+     "center": [
+      40.441,
+      -80.0
+     ],
+     "bounds": [
+      40.432,
+      -80.0125,
+      40.45,
+      -79.9875
+     ],
+     "box": [
+      -1060.5,
+      -999.4,
+      1060.5,
+      999.4
+     ],
+     "coverage": [
+      [
+       -1060.5,
+       -999.4,
+       1060.5,
+       999.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 852,
+    "green": 693,
+    "heightEstimated": 639,
+    "heightFromParts": 4,
+    "heightLevels": 178,
+    "heightTagged": 31,
+    "land": 27,
+    "landmarks": 36,
+    "parts": 48,
+    "paths": 2258,
+    "places": 594,
+    "rail": 113,
+    "roads": 1500,
+    "rows": 103,
+    "stations": 9,
+    "surfaces": 143,
+    "trees": 2064,
+    "water": 13,
+    "waterways": 18,
+    "railTrackKm": 18.038
+   },
+   "heightShare": {
+    "real": 0.25,
+    "tagged": 0.0364
+   },
+   "file": "pittsburgh.json.gz",
+   "bytes": 194606,
+   "rawBytes": 693198,
+   "sha256": "3f1242efd1f352408685a1d2c9b963cadee3927781a83d7c12c78000ff03ac65",
+   "fingerprint": "bfc167e1e3aadaf97375b0d5d473059063b156102d83686d07e4be4bd6938a63"
+  },
+  {
+   "slug": "portland",
+   "name": "Portland",
+   "aliases": [],
+   "center": [
+    45.519,
+    -122.678
+   ],
+   "areas": [
+    {
+     "name": "Downtown",
+     "center": [
+      45.519,
+      -122.678
+     ],
+     "bounds": [
+      45.51,
+      -122.6905,
+      45.528,
+      -122.6655
+     ],
+     "box": [
+      -976.6,
+      -1000.3,
+      976.6,
+      1000.3
+     ],
+     "coverage": [
+      [
+       -976.6,
+       -1000.3,
+       976.6,
+       1000.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1158,
+    "green": 136,
+    "heightEstimated": 118,
+    "heightFromParts": 1,
+    "heightLevels": 957,
+    "heightTagged": 82,
+    "land": 121,
+    "landmarks": 94,
+    "parts": 429,
+    "paths": 3138,
+    "places": 1782,
+    "rail": 85,
+    "roads": 1689,
+    "rows": 9,
+    "stations": 39,
+    "surfaces": 82,
+    "trees": 962,
+    "water": 13,
+    "waterways": 1,
+    "railTrackKm": 18.12
+   },
+   "heightShare": {
+    "real": 0.8981,
+    "tagged": 0.0708
+   },
+   "file": "portland.json.gz",
+   "bytes": 236794,
+   "rawBytes": 955746,
+   "sha256": "c0bdcc7da2d1fdf4d36165ad737cc293f71a9b6dd1c1142f9aa04e5c4ff07bc8",
+   "fingerprint": "a1207cbe7786ca3beae42d9c34d94284996e2b1e6e1cf34f8a80488703d2d038"
+  },
+  {
+   "slug": "porto",
+   "name": "Porto",
+   "aliases": [],
+   "center": [
+    41.145,
+    -8.613
+   ],
+   "areas": [
+    {
+     "name": "Sé",
+     "center": [
+      41.145,
+      -8.613
+     ],
+     "bounds": [
+      41.136,
+      -8.6255,
+      41.154,
+      -8.6005
+     ],
+     "box": [
+      -1049.4,
+      -999.5,
+      1049.4,
+      999.5
+     ],
+     "coverage": [
+      [
+       -1049.4,
+       -999.5,
+       1049.4,
+       999.5
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 8472,
+    "green": 1550,
+    "heightEstimated": 7204,
+    "heightFromParts": 26,
+    "heightLevels": 1217,
+    "heightTagged": 25,
+    "land": 62,
+    "landmarks": 302,
+    "parts": 416,
+    "paths": 2450,
+    "places": 3555,
+    "rail": 147,
+    "roads": 1385,
+    "rows": 10,
+    "stations": 27,
+    "surfaces": 631,
+    "trees": 3193,
+    "water": 39,
+    "waterways": 32,
+    "railTrackKm": 14.982
+   },
+   "heightShare": {
+    "real": 0.1497,
+    "tagged": 0.003
+   },
+   "file": "porto.json.gz",
+   "bytes": 539192,
+   "rawBytes": 2167709,
+   "sha256": "2c7caf73baabbe77b0bc3c7d4536412dbfc139352ac836b9aab938409d2131dd",
+   "fingerprint": "ddd858eeaffb8c0b20748b481ec9bd323f66a2b33c0bb27b3aa674667b50d277"
+  },
+  {
+   "slug": "prague",
+   "name": "Prague",
+   "aliases": [],
+   "center": [
+    50.087,
+    14.421
+   ],
+   "areas": [
+    {
+     "name": "Old Town",
+     "center": [
+      50.087,
+      14.421
+     ],
+     "bounds": [
+      50.078,
+      14.4085,
+      50.096,
+      14.4335
+     ],
+     "box": [
+      -894.6,
+      -1001.1,
+      894.6,
+      1001.1
+     ],
+     "coverage": [
+      [
+       -894.6,
+       -1001.1,
+       894.6,
+       1001.1
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2601,
+    "green": 507,
+    "heightEstimated": 577,
+    "heightFromParts": 11,
+    "heightLevels": 1946,
+    "heightTagged": 67,
+    "land": 112,
+    "landmarks": 164,
+    "parts": 729,
+    "paths": 3519,
+    "places": 2405,
+    "rail": 297,
+    "roads": 1315,
+    "rows": 134,
+    "stations": 24,
+    "surfaces": 133,
+    "trees": 636,
+    "water": 16,
+    "waterways": 18,
+    "railTrackKm": 31.045
+   },
+   "heightShare": {
+    "real": 0.7782,
+    "tagged": 0.0258
+   },
+   "file": "prague.json.gz",
+   "bytes": 389677,
+   "rawBytes": 1394915,
+   "sha256": "dad06ac9ebd5da3fb7963db3ab77acb7f456999bc8cf827bf0c9d5404e23da4a",
+   "fingerprint": "960466cee0a97c99f509f521d1bfc8fe58040dd8034eaaeb7a115b0deecf39a8"
+  },
+  {
+   "slug": "reykjavik",
+   "name": "Reykjavik",
+   "aliases": [],
+   "center": [
+    64.147,
+    -21.937
+   ],
+   "areas": [
+    {
+     "name": "Kvosin",
+     "center": [
+      64.147,
+      -21.937
+     ],
+     "bounds": [
+      64.138,
+      -21.9495,
+      64.156,
+      -21.9245
+     ],
+     "box": [
+      -608.4,
+      -1003.3,
+      608.4,
+      1003.3
+     ],
+     "coverage": [
+      [
+       -608.4,
+       -1003.3,
+       608.4,
+       1003.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2209,
+    "green": 288,
+    "heightEstimated": 1653,
+    "heightFromParts": 22,
+    "heightLevels": 522,
+    "heightTagged": 12,
+    "land": 32,
+    "landmarks": 79,
+    "parts": 219,
+    "paths": 1120,
+    "places": 1616,
+    "rail": 1,
+    "roads": 709,
+    "rows": 32,
+    "stations": 1,
+    "surfaces": 59,
+    "trees": 258,
+    "water": 13,
+    "waterways": 6,
+    "railTrackKm": 0.01
+   },
+   "heightShare": {
+    "real": 0.2517,
+    "tagged": 0.0054
+   },
+   "file": "reykjavik.json.gz",
+   "bytes": 172999,
+   "rawBytes": 677784,
+   "sha256": "f062368edd4df77b8d94fafe6c62e6101f6945290c475ed4b16e6bb3cc497b0c",
+   "fingerprint": "3c68b8676671e204af01ff5ab884bc8806e38990e42f1a6e260e4cc13addf219"
+  },
+  {
+   "slug": "riga",
+   "name": "Riga",
+   "aliases": [],
+   "center": [
+    56.949,
+    24.106
+   ],
+   "areas": [
+    {
+     "name": "Old Riga",
+     "center": [
+      56.949,
+      24.106
+     ],
+     "bounds": [
+      56.94,
+      24.0935,
+      56.958,
+      24.1185
+     ],
+     "box": [
+      -760.7,
+      -1002.2,
+      760.7,
+      1002.2
+     ],
+     "coverage": [
+      [
+       -760.7,
+       -1002.2,
+       760.7,
+       1002.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1211,
+    "green": 635,
+    "heightEstimated": 506,
+    "heightFromParts": 13,
+    "heightLevels": 682,
+    "heightTagged": 10,
+    "land": 130,
+    "landmarks": 88,
+    "parts": 293,
+    "paths": 2100,
+    "places": 1646,
+    "rail": 128,
+    "roads": 1213,
+    "rows": 171,
+    "stations": 15,
+    "surfaces": 91,
+    "trees": 2354,
+    "water": 21,
+    "waterways": 31,
+    "railTrackKm": 14.063
+   },
+   "heightShare": {
+    "real": 0.5822,
+    "tagged": 0.0083
+   },
+   "file": "riga.json.gz",
+   "bytes": 236699,
+   "rawBytes": 872517,
+   "sha256": "4d174c675a573413bead718e215ef624a54e6c495a141f95f531f82d95d92026",
+   "fingerprint": "d7ffa4733988e8d8a6ea12be4e79fdfbb7b77c80c2b67ac01f5d61c04c0796ee"
+  },
+  {
+   "slug": "rio-de-janeiro",
+   "name": "Rio De Janeiro",
+   "aliases": [],
+   "center": [
+    -22.906,
+    -43.177
+   ],
+   "areas": [
+    {
+     "name": "Centro",
+     "center": [
+      -22.906,
+      -43.177
+     ],
+     "bounds": [
+      -22.915,
+      -43.1895,
+      -22.897,
+      -43.1645
+     ],
+     "box": [
+      -1282.4,
+      -996.7,
+      1282.4,
+      996.7
+     ],
+     "coverage": [
+      [
+       -1282.4,
+       -996.7,
+       1282.4,
+       996.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 7240,
+    "green": 433,
+    "heightEstimated": 567,
+    "heightFromParts": 14,
+    "heightLevels": 45,
+    "heightTagged": 6614,
+    "land": 181,
+    "landmarks": 111,
+    "parts": 502,
+    "paths": 1116,
+    "places": 1632,
+    "rail": 78,
+    "roads": 1661,
+    "rows": 110,
+    "stations": 24,
+    "surfaces": 76,
+    "trees": 1589,
+    "water": 18,
+    "waterways": 0,
+    "railTrackKm": 15.856
+   },
+   "heightShare": {
+    "real": 0.9217,
+    "tagged": 0.9135
+   },
+   "file": "rio-de-janeiro.json.gz",
+   "bytes": 383279,
+   "rawBytes": 1443750,
+   "sha256": "9c94df04b9627888f4bbc24c8451de5b111b9cf040d140429fec36140a4706ed",
+   "fingerprint": "44e9c9ddb7871a66c0f25e42f1f05d169942ff0e398675876fac6ef6edc95d8d"
+  },
+  {
    "slug": "rome",
    "name": "Rome",
    "aliases": [
@@ -2408,6 +7721,213 @@
    "rawBytes": 1862472,
    "sha256": "7eebbb32344b85681fcaf9df48484846ca91d970deb9e6be4587ad73e80d4565",
    "fingerprint": "1fdbf5f8ec4d681a39d5363777bf7d6f2583246060fc4bb2238268988b1cbaf6"
+  },
+  {
+   "slug": "rotterdam",
+   "name": "Rotterdam",
+   "aliases": [],
+   "center": [
+    51.921,
+    4.48
+   ],
+   "areas": [
+    {
+     "name": "Centrum",
+     "center": [
+      51.921,
+      4.48
+     ],
+     "bounds": [
+      51.912,
+      4.4675,
+      51.93,
+      4.4925
+     ],
+     "box": [
+      -860,
+      -1001.4,
+      860,
+      1001.4
+     ],
+     "coverage": [
+      [
+       -860,
+       -1001.4,
+       860,
+       1001.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3572,
+    "green": 673,
+    "heightEstimated": 3136,
+    "heightFromParts": 58,
+    "heightLevels": 245,
+    "heightTagged": 133,
+    "land": 83,
+    "landmarks": 140,
+    "parts": 585,
+    "paths": 1904,
+    "places": 1370,
+    "rail": 322,
+    "roads": 1469,
+    "rows": 69,
+    "stations": 26,
+    "surfaces": 187,
+    "trees": 4719,
+    "water": 41,
+    "waterways": 30,
+    "railTrackKm": 45.906
+   },
+   "heightShare": {
+    "real": 0.1221,
+    "tagged": 0.0372
+   },
+   "file": "rotterdam.json.gz",
+   "bytes": 328502,
+   "rawBytes": 1226471,
+   "sha256": "4f69fb9b11d558a35540b35018d334d465c6d12136788750e7245345c48377c2",
+   "fingerprint": "dc7a324a6458f51036ce43b7c994ab3ad5f187312c6ef57657f927b8f2c8feb4"
+  },
+  {
+   "slug": "salt-lake-city",
+   "name": "Salt Lake City",
+   "aliases": [],
+   "center": [
+    40.765,
+    -111.891
+   ],
+   "areas": [
+    {
+     "name": "Central City",
+     "center": [
+      40.765,
+      -111.891
+     ],
+     "bounds": [
+      40.756,
+      -111.9035,
+      40.774,
+      -111.8785
+     ],
+     "box": [
+      -1055.4,
+      -999.4,
+      1055.4,
+      999.4
+     ],
+     "coverage": [
+      [
+       -1055.4,
+       -999.4,
+       1055.4,
+       999.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1368,
+    "green": 668,
+    "heightEstimated": 934,
+    "heightFromParts": 30,
+    "heightLevels": 358,
+    "heightTagged": 46,
+    "land": 82,
+    "landmarks": 34,
+    "parts": 424,
+    "paths": 2813,
+    "places": 1369,
+    "rail": 28,
+    "roads": 2129,
+    "rows": 7,
+    "stations": 7,
+    "surfaces": 39,
+    "trees": 5821,
+    "water": 27,
+    "waterways": 31,
+    "railTrackKm": 9.441
+   },
+   "heightShare": {
+    "real": 0.3173,
+    "tagged": 0.0336
+   },
+   "file": "salt-lake-city.json.gz",
+   "bytes": 251182,
+   "rawBytes": 998877,
+   "sha256": "c4a542decf5b388519b5965664d74c6d94185fc9e24d1f747fca14295907cdae",
+   "fingerprint": "37dc50a55568c2818df1f6d406572fa695099ca35ec2d62c9775b50dda55c136"
+  },
+  {
+   "slug": "salzburg",
+   "name": "Salzburg",
+   "aliases": [],
+   "center": [
+    47.8,
+    13.044
+   ],
+   "areas": [
+    {
+     "name": "Nonntal",
+     "center": [
+      47.8,
+      13.044
+     ],
+     "bounds": [
+      47.791,
+      13.0315,
+      47.809,
+      13.0565
+     ],
+     "box": [
+      -936.4,
+      -1000.7,
+      936.4,
+      1000.7
+     ],
+     "coverage": [
+      [
+       -936.4,
+       -1000.7,
+       936.4,
+       1000.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2728,
+    "green": 364,
+    "heightEstimated": 1419,
+    "heightFromParts": 18,
+    "heightLevels": 1215,
+    "heightTagged": 76,
+    "land": 55,
+    "landmarks": 153,
+    "parts": 306,
+    "paths": 2435,
+    "places": 1390,
+    "rail": 51,
+    "roads": 1369,
+    "rows": 105,
+    "stations": 4,
+    "surfaces": 72,
+    "trees": 1321,
+    "water": 28,
+    "waterways": 100,
+    "railTrackKm": 2.932
+   },
+   "heightShare": {
+    "real": 0.4798,
+    "tagged": 0.0279
+   },
+   "file": "salzburg.json.gz",
+   "bytes": 277812,
+   "rawBytes": 1020851,
+   "sha256": "f07ec3d6e8e07cb119878c89ed0686d8df01a35db7fd95f950da537c02742f1f",
+   "fingerprint": "d093d562d9816b90afd2083e990b75e75bd36a9c4c9de4cb9c6c099052699e9e"
   },
   {
    "slug": "san-diego",
@@ -2700,6 +8220,75 @@
    "fingerprint": "04545ae240ff6707542ae08875e912ab54d7a2d6c3a7caa55aaae15906340255"
   },
   {
+   "slug": "santiago",
+   "name": "Santiago",
+   "aliases": [],
+   "center": [
+    -33.439,
+    -70.65
+   ],
+   "areas": [
+    {
+     "name": "Centro Histórico",
+     "center": [
+      -33.439,
+      -70.65
+     ],
+     "bounds": [
+      -33.448,
+      -70.6625,
+      -33.43,
+      -70.6375
+     ],
+     "box": [
+      -1162.3,
+      -998.2,
+      1162.3,
+      998.2
+     ],
+     "coverage": [
+      [
+       -1162.3,
+       -998.2,
+       1162.3,
+       998.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4140,
+    "green": 396,
+    "heightEstimated": 3756,
+    "heightFromParts": 3,
+    "heightLevels": 251,
+    "heightTagged": 130,
+    "land": 44,
+    "landmarks": 111,
+    "parts": 97,
+    "paths": 1029,
+    "places": 2359,
+    "rail": 23,
+    "roads": 1339,
+    "rows": 13,
+    "stations": 9,
+    "surfaces": 89,
+    "trees": 2414,
+    "water": 17,
+    "waterways": 1,
+    "railTrackKm": 21.228
+   },
+   "heightShare": {
+    "real": 0.0928,
+    "tagged": 0.0314
+   },
+   "file": "santiago.json.gz",
+   "bytes": 324953,
+   "rawBytes": 1158235,
+   "sha256": "aeb075c310b9535711ea4a90303425b26f7c7644cc910e4715608ded3b712257",
+   "fingerprint": "803b0289cb39331c10da239a99c6f9690158b689f85d3e6e973ed2a83b227893"
+  },
+  {
    "slug": "sao-paulo",
    "name": "São Paulo",
    "aliases": [
@@ -2963,6 +8552,75 @@
    "fingerprint": "9cfb75bd2d77097e34d4c40cb16386c0923de152d89588bb52cc787b725cb406"
   },
   {
+   "slug": "seville",
+   "name": "Seville",
+   "aliases": [],
+   "center": [
+    37.388,
+    -5.994
+   ],
+   "areas": [
+    {
+     "name": "El Arenal",
+     "center": [
+      37.388,
+      -5.994
+     ],
+     "bounds": [
+      37.379,
+      -6.0065,
+      37.397,
+      -5.9815
+     ],
+     "box": [
+      -1107,
+      -998.9,
+      1107,
+      998.9
+     ],
+     "coverage": [
+      [
+       -1107,
+       -998.9,
+       1107,
+       998.9
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 8397,
+    "green": 383,
+    "heightEstimated": 5016,
+    "heightFromParts": 6,
+    "heightLevels": 3345,
+    "heightTagged": 30,
+    "land": 17,
+    "landmarks": 117,
+    "parts": 317,
+    "paths": 1181,
+    "places": 4799,
+    "rail": 48,
+    "roads": 1630,
+    "rows": 36,
+    "stations": 7,
+    "surfaces": 152,
+    "trees": 2905,
+    "water": 36,
+    "waterways": 1,
+    "railTrackKm": 7.996
+   },
+   "heightShare": {
+    "real": 0.4026,
+    "tagged": 0.0036
+   },
+   "file": "seville.json.gz",
+   "bytes": 536441,
+   "rawBytes": 2089285,
+   "sha256": "10fd994223819b5c7966fc1fbba52e1beb57d141e9e0e240a03f332dc34e68d7",
+   "fingerprint": "2979b4597240bd6a56ec3dc8542acece823be747a1dc323c60caacc74cee5422"
+  },
+  {
    "slug": "shanghai",
    "name": "Shanghai",
    "aliases": [],
@@ -3137,6 +8795,213 @@
    "fingerprint": "629322db94982a80e3ffa29b14a7a04bc440f079e09cc4dea194cc5a30d67bb1"
   },
   {
+   "slug": "sofia",
+   "name": "Sofia",
+   "aliases": [],
+   "center": [
+    42.697,
+    23.322
+   ],
+   "areas": [
+    {
+     "name": "Centre",
+     "center": [
+      42.697,
+      23.322
+     ],
+     "bounds": [
+      42.688,
+      23.3095,
+      42.706,
+      23.3345
+     ],
+     "box": [
+      -1024.3,
+      -999.8,
+      1024.3,
+      999.8
+     ],
+     "coverage": [
+      [
+       -1024.3,
+       -999.8,
+       1024.3,
+       999.8
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 5454,
+    "green": 444,
+    "heightEstimated": 3624,
+    "heightFromParts": 29,
+    "heightLevels": 1790,
+    "heightTagged": 11,
+    "land": 86,
+    "landmarks": 129,
+    "parts": 231,
+    "paths": 2541,
+    "places": 8630,
+    "rail": 119,
+    "roads": 1824,
+    "rows": 53,
+    "stations": 27,
+    "surfaces": 73,
+    "trees": 759,
+    "water": 8,
+    "waterways": 11,
+    "railTrackKm": 31.475
+   },
+   "heightShare": {
+    "real": 0.3355,
+    "tagged": 0.002
+   },
+   "file": "sofia.json.gz",
+   "bytes": 483672,
+   "rawBytes": 2136053,
+   "sha256": "a8a06968ca55968c780cb52a8587d7cc2f29796d6241571add71e86b09070eb1",
+   "fingerprint": "cb303a58a26c694214934d274006dd99e24d989316e2c8f4c71c08735f2927f4"
+  },
+  {
+   "slug": "strasbourg",
+   "name": "Strasbourg",
+   "aliases": [],
+   "center": [
+    48.583,
+    7.748
+   ],
+   "areas": [
+    {
+     "name": "Krutenau",
+     "center": [
+      48.583,
+      7.748
+     ],
+     "bounds": [
+      48.574,
+      7.7355,
+      48.592,
+      7.7605
+     ],
+     "box": [
+      -922.3,
+      -1000.8,
+      922.3,
+      1000.8
+     ],
+     "coverage": [
+      [
+       -922.3,
+       -1000.8,
+       922.3,
+       1000.8
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4918,
+    "green": 367,
+    "heightEstimated": 3799,
+    "heightFromParts": 29,
+    "heightLevels": 1058,
+    "heightTagged": 32,
+    "land": 18,
+    "landmarks": 84,
+    "parts": 1090,
+    "paths": 1550,
+    "places": 2079,
+    "rail": 320,
+    "roads": 1628,
+    "rows": 25,
+    "stations": 13,
+    "surfaces": 127,
+    "trees": 4401,
+    "water": 25,
+    "waterways": 52,
+    "railTrackKm": 23.125
+   },
+   "heightShare": {
+    "real": 0.2275,
+    "tagged": 0.0065
+   },
+   "file": "strasbourg.json.gz",
+   "bytes": 416148,
+   "rawBytes": 1548960,
+   "sha256": "d22e0b1118728ce1fb8492f833da776fb49c09497014c439e978c3045fd8e351",
+   "fingerprint": "62bae816778fb763665314139f390e76844b0db67eef27d45cb41a043dde5e46"
+  },
+  {
+   "slug": "stuttgart",
+   "name": "Stuttgart",
+   "aliases": [],
+   "center": [
+    48.777,
+    9.179
+   ],
+   "areas": [
+    {
+     "name": "Stuttgart-Mitte",
+     "center": [
+      48.777,
+      9.179
+     ],
+     "bounds": [
+      48.768,
+      9.1665,
+      48.786,
+      9.1915
+     ],
+     "box": [
+      -918.7,
+      -1000.8,
+      918.7,
+      1000.8
+     ],
+     "coverage": [
+      [
+       -918.7,
+       -1000.8,
+       918.7,
+       1000.8
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4621,
+    "green": 429,
+    "heightEstimated": 3937,
+    "heightFromParts": 24,
+    "heightLevels": 639,
+    "heightTagged": 21,
+    "land": 71,
+    "landmarks": 156,
+    "parts": 419,
+    "paths": 2488,
+    "places": 3903,
+    "rail": 204,
+    "roads": 1982,
+    "rows": 77,
+    "stations": 23,
+    "surfaces": 111,
+    "trees": 2071,
+    "water": 19,
+    "waterways": 11,
+    "railTrackKm": 26.397
+   },
+   "heightShare": {
+    "real": 0.148,
+    "tagged": 0.0045
+   },
+   "file": "stuttgart.json.gz",
+   "bytes": 409108,
+   "rawBytes": 1590514,
+   "sha256": "16f1e24a88aa3444c4359cac9e6d4dbeb8840758b2758e39fcfc5d3edb3560e5",
+   "fingerprint": "31b56001762b1910e6d664e3c3477b4a9d6bd1bf3864af6851e91fb2a7636beb"
+  },
+  {
    "slug": "sydney",
    "name": "Sydney",
    "aliases": [],
@@ -3222,6 +9087,351 @@
    "rawBytes": 1634922,
    "sha256": "c3423612ec90ba4333082d55e04a0cd47fb4775adbd684e9c80f5ab732b35ee5",
    "fingerprint": "b1306ddec2125a9332556e62f4564a6866e4b70f19e65829149e47a38e365e91"
+  },
+  {
+   "slug": "taipei",
+   "name": "Taipei",
+   "aliases": [],
+   "center": [
+    25.046,
+    121.515
+   ],
+   "areas": [
+    {
+     "name": "Yuanhuang",
+     "center": [
+      25.046,
+      121.515
+     ],
+     "bounds": [
+      25.037,
+      121.5025,
+      25.055,
+      121.5275
+     ],
+     "box": [
+      -1261.4,
+      -997,
+      1261.4,
+      997
+     ],
+     "coverage": [
+      [
+       -1261.4,
+       -997,
+       1261.4,
+       997
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4319,
+    "green": 795,
+    "heightEstimated": 2121,
+    "heightFromParts": 133,
+    "heightLevels": 1527,
+    "heightTagged": 538,
+    "land": 169,
+    "landmarks": 62,
+    "parts": 1212,
+    "paths": 1872,
+    "places": 3607,
+    "rail": 88,
+    "roads": 1556,
+    "rows": 115,
+    "stations": 9,
+    "surfaces": 38,
+    "trees": 782,
+    "water": 23,
+    "waterways": 1,
+    "railTrackKm": 38.426
+   },
+   "heightShare": {
+    "real": 0.5089,
+    "tagged": 0.1246
+   },
+   "file": "taipei.json.gz",
+   "bytes": 414251,
+   "rawBytes": 1551755,
+   "sha256": "650dc7c3364b8f1286abee4406331cbda84f6987fde17af95d348f4912fa8330",
+   "fingerprint": "66c3fd4094b7b77a9c60890d2897f86f3f43997e1012d8de68fa87e58884a896"
+  },
+  {
+   "slug": "tallinn",
+   "name": "Tallinn",
+   "aliases": [],
+   "center": [
+    59.437,
+    24.745
+   ],
+   "areas": [
+    {
+     "name": "All-linn",
+     "center": [
+      59.437,
+      24.745
+     ],
+     "bounds": [
+      59.428,
+      24.7325,
+      59.446,
+      24.7575
+     ],
+     "box": [
+      -709.3,
+      -1002.6,
+      709.3,
+      1002.6
+     ],
+     "coverage": [
+      [
+       -709.3,
+       -1002.6,
+       709.3,
+       1002.6
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2106,
+    "green": 958,
+    "heightEstimated": 519,
+    "heightFromParts": 38,
+    "heightLevels": 218,
+    "heightTagged": 1331,
+    "land": 72,
+    "landmarks": 83,
+    "parts": 859,
+    "paths": 2257,
+    "places": 3114,
+    "rail": 66,
+    "roads": 1393,
+    "rows": 255,
+    "stations": 11,
+    "surfaces": 50,
+    "trees": 1886,
+    "water": 11,
+    "waterways": 1,
+    "railTrackKm": 12.329
+   },
+   "heightShare": {
+    "real": 0.7536,
+    "tagged": 0.632
+   },
+   "file": "tallinn.json.gz",
+   "bytes": 315792,
+   "rawBytes": 1205756,
+   "sha256": "d86079cfc98b1f06ab6d44531459020f669605965a8a4d2d420cae5b3c145a1a",
+   "fingerprint": "bd7e0a69f7e99ab61a4cd9e0b46c7c6b606b0cd56ec8831778f3b85c0849dae6"
+  },
+  {
+   "slug": "tel-aviv",
+   "name": "Tel Aviv",
+   "aliases": [],
+   "center": [
+    32.068,
+    34.773
+   ],
+   "areas": [
+    {
+     "name": "Lev Tel Aviv",
+     "center": [
+      32.068,
+      34.773
+     ],
+     "bounds": [
+      32.059,
+      34.7605,
+      32.077,
+      34.7855
+     ],
+     "box": [
+      -1180.3,
+      -998,
+      1180.3,
+      998
+     ],
+     "coverage": [
+      [
+       -1180.3,
+       -998,
+       1180.3,
+       998
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4291,
+    "green": 74,
+    "heightEstimated": 3258,
+    "heightFromParts": 12,
+    "heightLevels": 966,
+    "heightTagged": 55,
+    "land": 72,
+    "landmarks": 25,
+    "parts": 238,
+    "paths": 781,
+    "places": 898,
+    "rail": 6,
+    "roads": 1301,
+    "rows": 3,
+    "stations": 2,
+    "surfaces": 34,
+    "trees": 152,
+    "water": 13,
+    "waterways": 0,
+    "railTrackKm": 4.688
+   },
+   "heightShare": {
+    "real": 0.2407,
+    "tagged": 0.0128
+   },
+   "file": "tel-aviv.json.gz",
+   "bytes": 218316,
+   "rawBytes": 849347,
+   "sha256": "71a4650aa80401b805ecf86dc8bd802c47c47a5f8208bcd602e488aff4d668a1",
+   "fingerprint": "11eff5872c82c92d629f2e8940e7543f7b22eb3b5944e3752342c5bfa969f5a5"
+  },
+  {
+   "slug": "the-hague",
+   "name": "The Hague",
+   "aliases": [],
+   "center": [
+    52.079,
+    4.311
+   ],
+   "areas": [
+    {
+     "name": "Centrum",
+     "center": [
+      52.079,
+      4.311
+     ],
+     "bounds": [
+      52.07,
+      4.2985,
+      52.088,
+      4.3235
+     ],
+     "box": [
+      -857,
+      -1001.4,
+      857,
+      1001.4
+     ],
+     "coverage": [
+      [
+       -857,
+       -1001.4,
+       857,
+       1001.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 7967,
+    "green": 626,
+    "heightEstimated": 7320,
+    "heightFromParts": 18,
+    "heightLevels": 535,
+    "heightTagged": 94,
+    "land": 104,
+    "landmarks": 108,
+    "parts": 151,
+    "paths": 1287,
+    "places": 2004,
+    "rail": 191,
+    "roads": 1539,
+    "rows": 143,
+    "stations": 24,
+    "surfaces": 87,
+    "trees": 1574,
+    "water": 20,
+    "waterways": 27,
+    "railTrackKm": 22.545
+   },
+   "heightShare": {
+    "real": 0.0812,
+    "tagged": 0.0118
+   },
+   "file": "the-hague.json.gz",
+   "bytes": 415677,
+   "rawBytes": 1618018,
+   "sha256": "7e1e9faeaab9d9beb5f09a2683edba7776244cd300364b829df02338b42aaca3",
+   "fingerprint": "8b2e2c93afedc1ca8f7b0d4a5769b5e4b5ed58e0af7e5767595f7849fab80254"
+  },
+  {
+   "slug": "thessaloniki",
+   "name": "Thessaloniki",
+   "aliases": [],
+   "center": [
+    40.634,
+    22.942
+   ],
+   "areas": [
+    {
+     "name": "Louloudadika",
+     "center": [
+      40.634,
+      22.942
+     ],
+     "bounds": [
+      40.625,
+      22.9295,
+      40.643,
+      22.9545
+     ],
+     "box": [
+      -1057.5,
+      -999.4,
+      1057.5,
+      999.4
+     ],
+     "coverage": [
+      [
+       -1057.5,
+       -999.4,
+       1057.5,
+       999.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4929,
+    "green": 279,
+    "heightEstimated": 3411,
+    "heightFromParts": 14,
+    "heightLevels": 1392,
+    "heightTagged": 112,
+    "land": 53,
+    "landmarks": 72,
+    "parts": 297,
+    "paths": 502,
+    "places": 3817,
+    "rail": 18,
+    "roads": 1171,
+    "rows": 109,
+    "stations": 7,
+    "surfaces": 44,
+    "trees": 307,
+    "water": 4,
+    "waterways": 2,
+    "railTrackKm": 7.254
+   },
+   "heightShare": {
+    "real": 0.308,
+    "tagged": 0.0227
+   },
+   "file": "thessaloniki.json.gz",
+   "bytes": 320516,
+   "rawBytes": 1299410,
+   "sha256": "5b7314ece2f9f620efa69aabf1ee94377a7c10667839b8fc5338095ca14c5348",
+   "fingerprint": "b8b44f8c6d74cbd4544ac85a3bb6d90c5fe568bf08b4dba19dca8e89d80fd142"
   },
   {
    "slug": "tokyo",
@@ -3443,6 +9653,282 @@
    "fingerprint": "001e20ab0fdba38f418e19d82b90d17c40d851818d1b21aac06f0b13763489e4"
   },
   {
+   "slug": "toulouse",
+   "name": "Toulouse",
+   "aliases": [],
+   "center": [
+    43.604,
+    1.444
+   ],
+   "areas": [
+    {
+     "name": "Capitole",
+     "center": [
+      43.604,
+      1.444
+     ],
+     "bounds": [
+      43.595,
+      1.4315,
+      43.613,
+      1.4565
+     ],
+     "box": [
+      -1009.2,
+      -999.9,
+      1009.2,
+      999.9
+     ],
+     "coverage": [
+      [
+       -1009.2,
+       -999.9,
+       1009.2,
+       999.9
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 8452,
+    "green": 290,
+    "heightEstimated": 6028,
+    "heightFromParts": 15,
+    "heightLevels": 2342,
+    "heightTagged": 67,
+    "land": 19,
+    "landmarks": 150,
+    "parts": 228,
+    "paths": 3715,
+    "places": 3683,
+    "rail": 84,
+    "roads": 1810,
+    "rows": 62,
+    "stations": 9,
+    "surfaces": 151,
+    "trees": 5697,
+    "water": 22,
+    "waterways": 41,
+    "railTrackKm": 20.858
+   },
+   "heightShare": {
+    "real": 0.2868,
+    "tagged": 0.0079
+   },
+   "file": "toulouse.json.gz",
+   "bytes": 555718,
+   "rawBytes": 2094857,
+   "sha256": "d9c80c87d02518bbca15bf395d17a4e446d0da55e5378bfa6d3ac5654237c8f4",
+   "fingerprint": "10b309aa4006ebf5b0c45324f55a525fb1aba7ffe3043144297a465f0bd19175"
+  },
+  {
+   "slug": "turin",
+   "name": "Turin",
+   "aliases": [],
+   "center": [
+    45.069,
+    7.685
+   ],
+   "areas": [
+    {
+     "name": "Centro",
+     "center": [
+      45.069,
+      7.685
+     ],
+     "bounds": [
+      45.06,
+      7.6725,
+      45.078,
+      7.6975
+     ],
+     "box": [
+      -984.4,
+      -1000.2,
+      984.4,
+      1000.2
+     ],
+     "coverage": [
+      [
+       -984.4,
+       -1000.2,
+       984.4,
+       1000.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2977,
+    "green": 126,
+    "heightEstimated": 2192,
+    "heightFromParts": 11,
+    "heightLevels": 737,
+    "heightTagged": 37,
+    "land": 17,
+    "landmarks": 91,
+    "parts": 94,
+    "paths": 2344,
+    "places": 1961,
+    "rail": 251,
+    "roads": 1549,
+    "rows": 165,
+    "stations": 49,
+    "surfaces": 76,
+    "trees": 420,
+    "water": 7,
+    "waterways": 3,
+    "railTrackKm": 33.031
+   },
+   "heightShare": {
+    "real": 0.2637,
+    "tagged": 0.0124
+   },
+   "file": "turin.json.gz",
+   "bytes": 275655,
+   "rawBytes": 1032092,
+   "sha256": "36a70b2ab19e4265897ae64e18cddeec4cfd2db0cdb459d0ee3721d5998ed2f4",
+   "fingerprint": "55e6feed7cccf665436a53573e5424a9800a22132d095f3357ec7389ceaa6cf9"
+  },
+  {
+   "slug": "utrecht",
+   "name": "Utrecht",
+   "aliases": [],
+   "center": [
+    52.091,
+    5.12
+   ],
+   "areas": [
+    {
+     "name": "Binnenstad",
+     "center": [
+      52.091,
+      5.12
+     ],
+     "bounds": [
+      52.082,
+      5.1075,
+      52.1,
+      5.1325
+     ],
+     "box": [
+      -856.7,
+      -1001.4,
+      856.7,
+      1001.4
+     ],
+     "coverage": [
+      [
+       -856.7,
+       -1001.4,
+       856.7,
+       1001.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 11041,
+    "green": 876,
+    "heightEstimated": 10539,
+    "heightFromParts": 9,
+    "heightLevels": 393,
+    "heightTagged": 100,
+    "land": 34,
+    "landmarks": 160,
+    "parts": 691,
+    "paths": 2160,
+    "places": 1499,
+    "rail": 350,
+    "roads": 1595,
+    "rows": 150,
+    "stations": 3,
+    "surfaces": 189,
+    "trees": 2395,
+    "water": 66,
+    "waterways": 65,
+    "railTrackKm": 28.406
+   },
+   "heightShare": {
+    "real": 0.0455,
+    "tagged": 0.0091
+   },
+   "file": "utrecht.json.gz",
+   "bytes": 542866,
+   "rawBytes": 2152975,
+   "sha256": "055e3cbcf89c90e519cc27fbb0cc8edf1ea209251b9505c89ffc6aef33efd4ed",
+   "fingerprint": "593c9ca1728235991cad189aecd14245f96767178ee6622cf970603e5b6e8730"
+  },
+  {
+   "slug": "valencia",
+   "name": "Valencia",
+   "aliases": [],
+   "center": [
+    39.474,
+    -0.377
+   ],
+   "areas": [
+    {
+     "name": "Ciutat Vella",
+     "center": [
+      39.474,
+      -0.377
+     ],
+     "bounds": [
+      39.465,
+      -0.3895,
+      39.483,
+      -0.3645
+     ],
+     "box": [
+      -1075.6,
+      -999.2,
+      1075.6,
+      999.2
+     ],
+     "coverage": [
+      [
+       -1075.6,
+       -999.2,
+       1075.6,
+       999.2
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 4947,
+    "green": 1122,
+    "heightEstimated": 3197,
+    "heightFromParts": 204,
+    "heightLevels": 1539,
+    "heightTagged": 7,
+    "land": 79,
+    "landmarks": 118,
+    "parts": 8645,
+    "paths": 3090,
+    "places": 2912,
+    "rail": 57,
+    "roads": 1555,
+    "rows": 388,
+    "stations": 7,
+    "surfaces": 116,
+    "trees": 4326,
+    "water": 34,
+    "waterways": 0,
+    "railTrackKm": 11.663
+   },
+   "heightShare": {
+    "real": 0.3537,
+    "tagged": 0.0014
+   },
+   "file": "valencia.json.gz",
+   "bytes": 718599,
+   "rawBytes": 2926296,
+   "sha256": "759afdbbdf0df31e9cef87bbd0624070087936e8dc050000cd2f0b6e65935367",
+   "fingerprint": "d77ba08fb948dd487275ea48fbe06205821d62924c998786dc6c787426621a54"
+  },
+  {
    "slug": "vancouver",
    "name": "Vancouver",
    "aliases": [],
@@ -3528,6 +10014,213 @@
    "rawBytes": 1238366,
    "sha256": "866926d7ee8a23bf0403df4017c0faca0f7f07db67b576b3b64f688f90e43a80",
    "fingerprint": "a69da7b25f93c8b2eaee65bdb0ea9c616f7351f0f4c34a069149bbc1145fcc24"
+  },
+  {
+   "slug": "vienna",
+   "name": "Vienna",
+   "aliases": [],
+   "center": [
+    48.209,
+    16.371
+   ],
+   "areas": [
+    {
+     "name": "Bermudadreieck",
+     "center": [
+      48.209,
+      16.371
+     ],
+     "bounds": [
+      48.2,
+      16.3585,
+      48.218,
+      16.3835
+     ],
+     "box": [
+      -929,
+      -1000.7,
+      929,
+      1000.7
+     ],
+     "coverage": [
+      [
+       -929,
+       -1000.7,
+       929,
+       1000.7
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 2133,
+    "green": 1248,
+    "heightEstimated": 221,
+    "heightFromParts": 10,
+    "heightLevels": 527,
+    "heightTagged": 1375,
+    "land": 38,
+    "landmarks": 210,
+    "parts": 545,
+    "paths": 5113,
+    "places": 3171,
+    "rail": 278,
+    "roads": 1808,
+    "rows": 147,
+    "stations": 31,
+    "surfaces": 132,
+    "trees": 5999,
+    "water": 21,
+    "waterways": 6,
+    "railTrackKm": 45.019
+   },
+   "heightShare": {
+    "real": 0.8964,
+    "tagged": 0.6446
+   },
+   "file": "vienna.json.gz",
+   "bytes": 496467,
+   "rawBytes": 1753449,
+   "sha256": "252b7f9c03b865b66bf7f92930d59745afacff5dea87cc2104f526fd9f4ed904",
+   "fingerprint": "11ae912ae2e0a358a734422d6cac723e23b50fb8a6a91aad8aef8337b2a78be3"
+  },
+  {
+   "slug": "vilnius",
+   "name": "Vilnius",
+   "aliases": [],
+   "center": [
+    54.683,
+    25.285
+   ],
+   "areas": [
+    {
+     "name": "Old Town",
+     "center": [
+      54.683,
+      25.285
+     ],
+     "bounds": [
+      54.674,
+      25.2725,
+      54.692,
+      25.2975
+     ],
+     "box": [
+      -806.2,
+      -1001.9,
+      806.2,
+      1001.9
+     ],
+     "coverage": [
+      [
+       -806.2,
+       -1001.9,
+       806.2,
+       1001.9
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1878,
+    "green": 302,
+    "heightEstimated": 1215,
+    "heightFromParts": 24,
+    "heightLevels": 503,
+    "heightTagged": 136,
+    "land": 51,
+    "landmarks": 126,
+    "parts": 569,
+    "paths": 1301,
+    "places": 2047,
+    "rail": 1,
+    "roads": 1751,
+    "rows": 147,
+    "stations": 0,
+    "surfaces": 31,
+    "trees": 3925,
+    "water": 5,
+    "waterways": 13,
+    "railTrackKm": 0.051
+   },
+   "heightShare": {
+    "real": 0.353,
+    "tagged": 0.0724
+   },
+   "file": "vilnius.json.gz",
+   "bytes": 262366,
+   "rawBytes": 978297,
+   "sha256": "c09430916d66dd07239e3923e9e7d26d9d48e5b39890038d107b021e11625776",
+   "fingerprint": "877e6e72490516e8c2ab9a102de5719bac521ec9e7338e4efb89563a82d69c16"
+  },
+  {
+   "slug": "warsaw",
+   "name": "Warsaw",
+   "aliases": [],
+   "center": [
+    52.232,
+    21.012
+   ],
+   "areas": [
+    {
+     "name": "Śródmieście",
+     "center": [
+      52.232,
+      21.012
+     ],
+     "bounds": [
+      52.223,
+      20.9995,
+      52.241,
+      21.0245
+     ],
+     "box": [
+      -854,
+      -1001.4,
+      854,
+      1001.4
+     ],
+     "coverage": [
+      [
+       -854,
+       -1001.4,
+       854,
+       1001.4
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 1706,
+    "green": 2702,
+    "heightEstimated": 95,
+    "heightFromParts": 9,
+    "heightLevels": 1442,
+    "heightTagged": 160,
+    "land": 384,
+    "landmarks": 70,
+    "parts": 1632,
+    "paths": 4990,
+    "places": 3283,
+    "rail": 63,
+    "roads": 2012,
+    "rows": 152,
+    "stations": 25,
+    "surfaces": 57,
+    "trees": 5974,
+    "water": 16,
+    "waterways": 0,
+    "railTrackKm": 29.54
+   },
+   "heightShare": {
+    "real": 0.9443,
+    "tagged": 0.0938
+   },
+   "file": "warsaw.json.gz",
+   "bytes": 497637,
+   "rawBytes": 1933888,
+   "sha256": "2b0fdb2b276cbb395c52141aeb0f12ed38a7a211047cdc0b104781aa8e54184b",
+   "fingerprint": "deafa0a7df238f79cc30371d25aa0a59e6d5cbc0538616ddd1d857193acf73fc"
   },
   {
    "slug": "washington",
@@ -3643,6 +10336,144 @@
    "rawBytes": 1578848,
    "sha256": "9ee6ecdbd216c48476a368bd76b592adf4fbbb7a2ea9a07ea47b5ecdd866c4f5",
    "fingerprint": "677bab8658a602426de020aabad1e5fb59386b9e7593f33e56a4de8fea5fdffa"
+  },
+  {
+   "slug": "zagreb",
+   "name": "Zagreb",
+   "aliases": [],
+   "center": [
+    45.813,
+    15.977
+   ],
+   "areas": [
+    {
+     "name": "Kaptol",
+     "center": [
+      45.813,
+      15.977
+     ],
+     "bounds": [
+      45.804,
+      15.9645,
+      45.822,
+      15.9895
+     ],
+     "box": [
+      -971.5,
+      -1000.3,
+      971.5,
+      1000.3
+     ],
+     "coverage": [
+      [
+       -971.5,
+       -1000.3,
+       971.5,
+       1000.3
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3705,
+    "green": 883,
+    "heightEstimated": 2698,
+    "heightFromParts": 7,
+    "heightLevels": 980,
+    "heightTagged": 20,
+    "land": 144,
+    "landmarks": 148,
+    "parts": 151,
+    "paths": 2804,
+    "places": 3664,
+    "rail": 216,
+    "roads": 1556,
+    "rows": 83,
+    "stations": 18,
+    "surfaces": 75,
+    "trees": 3193,
+    "water": 20,
+    "waterways": 3,
+    "railTrackKm": 38.985
+   },
+   "heightShare": {
+    "real": 0.2718,
+    "tagged": 0.0054
+   },
+   "file": "zagreb.json.gz",
+   "bytes": 391692,
+   "rawBytes": 1559044,
+   "sha256": "30f1f16b2773957987b05549ec9e21fde2784eaff0768d88ba71890115b8c294",
+   "fingerprint": "9b4df1a762725882564e3b15f7ba80ffe8c68f49c715f4b17d3716dd19a35dea"
+  },
+  {
+   "slug": "zurich",
+   "name": "Zurich",
+   "aliases": [],
+   "center": [
+    47.372,
+    8.541
+   ],
+   "areas": [
+    {
+     "name": "Altstadt",
+     "center": [
+      47.372,
+      8.541
+     ],
+     "bounds": [
+      47.363,
+      8.5285,
+      47.381,
+      8.5535
+     ],
+     "box": [
+      -944.1,
+      -1000.6,
+      944.1,
+      1000.6
+     ],
+     "coverage": [
+      [
+       -944.1,
+       -1000.6,
+       944.1,
+       1000.6
+      ]
+     ]
+    }
+   ],
+   "counts": {
+    "buildings": 3522,
+    "green": 252,
+    "heightEstimated": 2505,
+    "heightFromParts": 6,
+    "heightLevels": 971,
+    "heightTagged": 40,
+    "land": 39,
+    "landmarks": 132,
+    "parts": 280,
+    "paths": 5183,
+    "places": 5225,
+    "rail": 652,
+    "roads": 2375,
+    "rows": 89,
+    "stations": 41,
+    "surfaces": 152,
+    "trees": 2506,
+    "water": 18,
+    "waterways": 12,
+    "railTrackKm": 71.33
+   },
+   "heightShare": {
+    "real": 0.2888,
+    "tagged": 0.0114
+   },
+   "file": "zurich.json.gz",
+   "bytes": 474985,
+   "rawBytes": 1830763,
+   "sha256": "086d08c48a6880d0a88cdb63f44c62d2facf7fd6f2b88292925c7ac8a1f09269",
+   "fingerprint": "97be8f7207a6dbf7bd9b00def1d6f6beb10015c9f6bcdb48b931ae1ce7a68757"
   }
  ]
 }
