@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync,readdirSync} from "node:fs";
 import {gunzipSync} from "node:zlib";
-import {plainCommand,movesNothing,withoutPoliteness,answeredFirst} from "../../scripts/plain_command.js";
+import {plainCommand,movesNothing,withoutPoliteness,answeredFirst,mayNameWorld} from "../../scripts/plain_command.js";
 import {expedition,regions,worldRequest,command,airspace,packagesFor,understands} from "../../scripts/flight.js";
 import {INTENTS} from "../../scripts/audio_intents.js";
 import {placeIndex} from "../../scripts/places.js";
@@ -93,7 +93,8 @@ test("no name on any mapped city is taken as a question or a refusal, since a pl
   for(const file of readdirSync(folder).filter(name=>name.endsWith(".json.gz")))gather(JSON.parse(gunzipSync(readFileSync(new URL(file,folder)))));
   assert.ok(names.size>5000,"only "+names.size+" names");
   assert.deepEqual([...names].filter(name=>answeredFirst(name,words=>names.has(words))),[]);
-  assert.deepEqual([...names].filter(name=>answeredFirst(name,()=>false)).sort(),["Don't waste your youth growing up","Not Out Of The Woods Yet"]);
+  const wouldRefuse=[...names].filter(name=>answeredFirst(name,()=>false));
+  for(const name of ["Not Out Of The Woods Yet","Why Not?","Can't Believe It's Not Meat"])assert.ok(wouldRefuse.includes(name),name);
 });
 
 const places=new URL("../../assets/places.json",import.meta.url);
@@ -110,4 +111,37 @@ test("the new phrases name no town, no world and no spot in downtown Chicago",{s
     assert.equal(worldRequest(text),null,text);
     assert.equal(chicago.place(text,{x:0,z:0},null),null,text);
   }
+});
+
+test("every town, region, country and built-in world still reaches the world lookup, alone and in a plain request",{skip:!existsSync(places)},()=>{
+  const {cities,countries,regions:areas}=JSON.parse(readFileSync(places)),none=()=>false;
+  const names=new Set([...cities.flatMap(city=>[city[0],city[1],city[0]+", "+city[2].split(".")[0]]),...Object.values(countries).map(([name])=>name),...Object.values(areas),...Object.values(regions),"Lake Synevyr","real Ukraine","a large spider biome","container terminal"]);
+  const blocked=[...names].flatMap(name=>[name,"show me "+name,"go to "+name,"take me to "+name,"please go to "+name,"I want to see "+name].filter(text=>!mayNameWorld(text,none)));
+  assert.deepEqual(blocked,[]);
+});
+
+test("a place named in full may hold any word, and the same words not on the map may not",()=>{
+  for(const name of ["Not Out Of The Woods Yet","Why Not Island","D4 Desert Diner","Are You River Cafe"]){
+    assert.equal(mayNameWorld(name,words=>words===name),true,name);
+    assert.equal(mayNameWorld(name,()=>false),false,name);
+  }
+});
+
+test("wordings the rules were not written from: none about a vehicle, refused or asked reaches a world, and every plain one does",()=>{
+  const none=()=>false;
+  const kept=["I never said the forest","can't we skip the lake","drone eleven, back to the depot","please have rover 3 leave the village","D1 and D2 to the river","does anybody work at the factory?","where exactly is the canyon","you'd better not fly near the beach","is everyone out of the valley?","we don't need the warehouse any more","was that the island?","courier four should come to the office building","make them go to the lake","it isn't safe at the mountain","who's in the forest?","send all the rovers to the harbour","did it land on the beach","wouldn't the desert be too hot?","R3: factory"];
+  const plain=["how about a big forest?","could I see the island please","show me the farmland","put me in a desert","an office with lots of storage","switch the scene to a valley","a village by the coast","let's try the canyon","create a suburb for me","would you please load the camp","new world: a shipping port","a factory floor with robots","please make it a mountain now"];
+  for(const text of [...kept,...plain])assert.ok(worldRequest(text),text+" no longer names a world, so it proves nothing");
+  assert.deepEqual(kept.filter(text=>mayNameWorld(text,none)),[]);
+  assert.deepEqual(plain.filter(text=>!mayNameWorld(text,none)),[]);
+});
+
+test("San Francisco's Not Out Of The Woods Yet is found by its full name, and not by part of it in a refusal",()=>{
+  const city=cityLookup(cityArea(JSON.parse(gunzipSync(readFileSync(new URL("../../assets/cities/san-francisco.json.gz",import.meta.url)))),0));
+  const isPlace=words=>Boolean(city.place(words,{x:0,z:0},null)?.exact);
+  for(const text of ["Not Out Of The Woods Yet","go to Not Out Of The Woods Yet"]){
+    assert.equal(mayNameWorld(text,isPlace),true,text);
+    assert.equal(answeredFirst(text,isPlace),null,text);
+  }
+  assert.equal(mayNameWorld("we are not out of the woods yet",isPlace),false);
 });

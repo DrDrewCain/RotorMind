@@ -10,7 +10,7 @@ import {createDecisionKeeper} from "../../scripts/decision_keeper.js";
 import {reasonFor,UNEXPLAINED} from "../../scripts/decision_view.js";
 import {createTalk} from "../../scripts/vehicle_talk.js";
 import {natural,causeWords,changeWords} from "../../scripts/vehicle_replies.js";
-import {answeredFirst,readAfter} from "../../scripts/plain_command.js";
+import {answeredFirst,mayNameWorld,readAfter} from "../../scripts/plain_command.js";
 import * as LW from "../../scripts/living_world.js";
 
 const T=await import("../../data/robots-10/three.module.min.js");
@@ -49,9 +49,9 @@ function lab({watching=true,followed="D1",failing=false,extra=[]}={}){
   const from=page.indexOf("function sendCommand(text){"),to=page.indexOf("let changing=false;"),begin=page.indexOf("async function obeyText(text){"),end=page.indexOf('$("command").onsubmit=');
   assert.ok(from>0&&to>from&&begin>to&&end>begin);
   const worlds=[],own={rows};
-  const obeyText=new Function("$","put","drone","site","state","droneModule","talk","answeredFirst","readAfter","gazetteer","switchWorld","own",
+  const obeyText=new Function("$","put","drone","site","state","droneModule","talk","answeredFirst","mayNameWorld","readAfter","gazetteer","switchWorld","own",
     "let trackRobot=false,acceptedCommand=false;own.hear=row=>{if(row.event==='command')acceptedCommand=true;if(row.event==='rejected')acceptedCommand=false;};"+page.slice(from,to)+page.slice(begin,end)+"return obeyText;")(
-    name=>elements.get(name),(name,text)=>{elements.get(name).textContent=text;},drone,site,{busy:false},{vehicleCommand,worldRequest,understands},talk,answeredFirst,readAfter,Promise.resolve(()=>null),async request=>{worlds.push(request);},own);
+    name=>elements.get(name),(name,text)=>{elements.get(name).textContent=text;},drone,site,{busy:false},{vehicleCommand,worldRequest,understands},talk,answeredFirst,mayNameWorld,readAfter,Promise.resolve(()=>null),async request=>{worlds.push(request);},own);
   const push=rows.push.bind(rows);
   rows.push=row=>{own.hear(row);return push(row);};
   async function hear(text){
@@ -185,6 +185,30 @@ test("an order for a drone never rebuilds the world, however it ends",async()=>{
     assert.deepEqual(s.worlds,[],text);
     assert.equal(notice,old,text);
     assert.deepEqual(moved(rows),[],text);
+  }
+});
+
+const NEVER_A_WORLD=["I don't want you to go to the lake","let's not go to the river","why didn't you go to the river?","are you going to the forest?","D3, please go to the river","rover 1, go to the lake",
+  "you don't have to go to the forest","why can't you go to the lake?","D3, could you go to the lake","drone three, go to the river","tell D3 to go to the forest"];
+const NEVER_A_WORLD_EITHER=["we shouldn't be anywhere near the canyon","there's no need to visit the desert","avoid the valley","stay away from the village","is the harbour far from here?","how long until the beach?","did anyone see the warehouse?",
+  "you went over the island, right?","have the courier drive up the mountain","walker number two should be by the depot","I'd like R2 at the factory","could the second drone fly over the ocean","somebody said drone 4 is in the desert","send it to the canyon"];
+
+test("text that names a vehicle, refuses or asks never rebuilds the world",async()=>{
+  const s=lab();
+  for(const text of [...NEVER_A_WORLD,...NEVER_A_WORLD_EITHER]){
+    const {said,rows}=await s.hear(text);
+    assert.deepEqual(s.worlds,[],text);
+    assert.equal(said.length,1,text);
+    if(/n't|not/.test(text))assert.deepEqual(moved(rows),[],text);
+  }
+});
+
+test("a plain request for a world still builds it, however politely it is asked",async()=>{
+  for(const [text,kind] of [["a forest","camp"],["show me a desert","canyon"],["can you show me a forest?","camp"],["I want you to build a beach please","coast"],["could we have a valley","valley"],["if you don't mind, make it a factory","workshop"],
+    ["a drone depot","yard"],["a river without a bridge","camp"],["take me to the lake","synevyr"],["how about a canyon?","canyon"],["the biggest warehouse you can make","racking"]]){
+    const s=lab();
+    await s.hear(text);
+    assert.deepEqual(s.worlds.map(world=>world.kind),[kind],text);
   }
 });
 

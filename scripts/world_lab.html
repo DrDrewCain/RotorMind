@@ -282,7 +282,7 @@ import {createPanorama,FACE_SIZE} from "/panorama.js";
 import {createDecisionSheet,createDecisionRecord,recordLine} from "/decision_view.js";
 import {modelName,modelWanted,offStatus,statusOf,createMachines,isRunning} from "/machine_model.js";
 import {createLedger,browserStore} from "/ledger.js";
-import {answeredFirst,readAfter} from "/plain_command.js";
+import {answeredFirst,mayNameWorld,readAfter} from "/plain_command.js";
 import {createTalk} from "/vehicle_talk.js";
 import {createVehicleVoice} from "/vehicle_voice.js";
 import {SITE_WATER,exposureFor,createSkyEnvironment,installSpecularSky,placeFor,createSkyDome,createPrecipitation,FALL_ALPHA,labelSight,veilLabel,writeSkyUniforms,advanceSkyDrift,installHeightFog,edgeColours,SKY_COLOURS,TICK_SECONDS,SKY_RATE,AIR_SCALE,nextLive,liveWeatherWanted,weatherCredit} from "/sky.js";
@@ -1500,7 +1500,8 @@ async function switchWorld(request){
   }
 }
 async function obeyText(text){
-  const first=answeredFirst(text,words=>Boolean(site.city?.place(words,drone.focus,null)?.exact));
+  const isPlace=words=>Boolean(site.city?.place(words,drone.focus,null)?.exact);
+  const first=answeredFirst(text,isPlace);
   if(first){clearInstruction(talk.follow(first));return;}
   const addressed=droneModule.vehicleCommand(text),by=addressed&&addressed.drones!=="all"?"D"+(addressed.drones[0]+1):null;
   const where=addressed?.place&&addressed.drones!=="all"?site.city?.place(addressed.place,drone.focus,null):null;
@@ -1521,7 +1522,7 @@ async function obeyText(text){
   if(where){sentTo(()=>drone.sendTo(addressed.drones,where.x,where.z,where.name));return;}
   if(addressed){await otherwise();return;}
   const local=site.zones.some(z=>z.name.toLowerCase()===text.toLowerCase())||site.tags.includes(text.toLowerCase());
-  const named=local?null:((await gazetteer)(text)??droneModule.worldRequest(text));
+  const named=local||!mayNameWorld(text,isPlace)?null:((await gazetteer)(text)??droneModule.worldRequest(text));
   const spot=local?null:site.city?.place(text,drone.focus,named);
   const request=spot?null:named;
   if(request){await switchWorld(request);return;}

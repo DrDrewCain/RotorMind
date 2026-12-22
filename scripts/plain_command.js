@@ -30,7 +30,7 @@ const TRAILING=/ (?:please|now|right now|for me|thanks|thank you|then|immediatel
 const CALLED=new RegExp("^(?:(?:send|tell|ask|get|have) )?(?<name>"+VEHICLE+"|"+FLEET+")(?: (?<rest>.+))?$");
 const CALLED_LAST=new RegExp("^(?<rest>.+) (?<name>"+VEHICLE+")$");
 const NAMED=new RegExp("\\b(?<name>"+VEHICLE+")\\b");
-const NEGATED=/^(?:no )?(?:dont|do not|never|not|you (?:shouldnt|should not|mustnt|must not))(?: |$)/;
+const REFUSED=/\b(?:not(?= .)|(?:better|rather|hope|think|course|please|certainly|definitely|probably|why|or) not|never|cannot|neither|nobody|no one|hardly|(?:do|does|did|wo|would|ca|could|should|must|is|are|was|were|have|has|had|need|ai)nt)\b/;
 
 const PARCEL_WORDS=[whole("(?:"+REACH+"|"+FETCH+") "+PARCEL),whole("(?:"+REACH+"|"+FETCH+") "+COLOURED),whole("(?:go )?(?:and )?pick "+PARCEL+" up")];
 const DELIVER_WORDS=[whole("(?:take|bring|carry|fly|drive|get) "+LOAD+"(?: over)? to "+DROP),whole("deliver(?: "+LOAD+")?"),whole("drop "+LOAD+" off|drop off "+LOAD),whole("make (?:the|your) delivery")];
@@ -44,9 +44,9 @@ const ORDER_WORDS=[
 const ABOUT_YOU="(?:you|"+VEHICLE+")";
 /** @type {ReadonlyArray<readonly [Question,RegExp]>} */
 const QUESTIONS=[
-  ["why",whole("(?:why|how come)(?: (?:did|are|were|have|do|is|was|has|does) "+ABOUT_YOU+"(?: .+)?| "+ABOUT_YOU+" .+| (?:that|there|this)(?: .+)?)?|what made "+ABOUT_YOU+" .+|(?:what is|whats) your reason(?: .+)?|explain (?:yourself|your (?:decision|choice)|that)")],
+  ["why",whole("(?:why|how come)(?: (?:did|are|were|have|do|is|was|has|does|can|could|will|would|should)(?:nt)? "+ABOUT_YOU+"(?: .+)?| cant "+ABOUT_YOU+"(?: .+)?| wont "+ABOUT_YOU+"(?: .+)?| "+ABOUT_YOU+" .+| (?:that|there|this)(?: .+)?)?|what made "+ABOUT_YOU+" .+|(?:what is|whats) your reason(?: .+)?|explain (?:yourself|your (?:decision|choice)|that)")],
   ["doing",whole("(?:what (?:are|is)|whats) "+ABOUT_YOU+" (?:doing|up to)(?: .+)?|(?:what is|whats) your status")],
-  ["where",whole("where (?:are|is) "+ABOUT_YOU+"(?: (?:going|headed|heading|flying|driving|walking|off)(?: to)?)?|where to|(?:what is|whats) your destination")],
+  ["where",whole("where (?:are|is) "+ABOUT_YOU+"(?: (?:going|headed|heading|flying|driving|walking|off)(?: to)?)?|(?:are|is|were|was) "+ABOUT_YOU+" (?:going|headed|heading|flying|driving|walking|on (?:your|its) way) .+|where to|(?:what is|whats) your destination")],
   ["charge",whole("how (?:much (?:charge|battery|power) (?:do you have|have you got|is)|charged are you|is your battery)(?: left)?|(?:what is|whats) your (?:battery|charge)(?: level)?")]
 ];
 
@@ -84,11 +84,19 @@ function addressedIn(text){
 
 /** @typedef {{kind:"parcel",colour:string|null}|{kind:"deliver"}|{kind:"order",action:OrderAction}|{kind:"ask",about:Question}|{kind:"negated"}} Body */
 
+const COURTESY=/\b(?:(?:if|when|whenever|as) you (?:can|could|like|want|would|wish|please|dont mind|wouldnt mind|have time|get a chance|are ready)|(?:would|do) you mind|are you able to|thank(?:s| you)(?: (?:so|very) much)?|you (?:(?:can|could|to|please|just) )*(?:make|show|build|create|generate|load|render|draw|open|switch|change))\b/g;
+
+/** @param {string} text */
+const withoutCourtesy=text=>withoutFiller(text.replace(COURTESY," ").replace(/\s+/g," ").trim());
+
+/** @param {string} text */
+const inPlainLetters=text=>text.replace(/[^\x00-\x7f]/g,"x");
+
 /** @param {string} text @returns {Body|null} */
 function bodyOf(text){
-  if(NEGATED.test(text))return {kind:"negated"};
   const question=QUESTIONS.find(([,pattern])=>pattern.test(text));
   if(question)return {kind:"ask",about:question[0]};
+  if(REFUSED.test(inPlainLetters(withoutCourtesy(text))))return {kind:"negated"};
   for(const pattern of PARCEL_WORDS){
     const found=text.match(pattern);
     if(found)return {kind:"parcel",colour:found.groups?.colour??null};
@@ -102,12 +110,12 @@ function bodyOf(text){
 export function plainCommand(raw){
   const text=withoutFiller(spokenWords(raw)),{who,rest}=addressedIn(text),body=bodyOf(rest);
   if(!body)return null;
-  if(who!==null||body.kind!=="ask")return {who,...body};
+  if(who!==null||!movesNothing(body))return {who,...body};
   const named=rest.match(NAMED)?.groups?.name;
   return {who:named?idOf(named):null,...body};
 }
 
-/** @param {PlainRequest} request */
+/** @param {Body} request */
 export const movesNothing=request=>request.kind==="ask"||request.kind==="negated";
 
 /** @param {string} raw @returns {string|null} */
@@ -132,4 +140,34 @@ export function readAfter(raw,known,addressed){
   if(request)return {request,again:null};
   const again=withoutPoliteness(raw);
   return again===null||addressed(raw)&&!addressed(again)?null:{request:null,again};
+}
+
+const ABOUT_VEHICLE=/\b(?:you|youre|youve|youll|youd|yourself)\b/;
+const MOVING="go|goes|going|gone|went|fly|flies|flying|flew|head|heads|heading|headed|move|moves|moving|moved|drive|drives|driving|walk|walks|walking|travel|travels|travelling|traveling|navigate|navigating|return|returns|returning|land|lands|landing|roll|rolling|stop|wait|hold|hover|come|comes|coming|deliver";
+const TOLD=MOVING+"|get|be";
+const MOVES=new RegExp("\\b(?:"+MOVING+")\\b");
+const STARTS_MOVING=new RegExp("^(?:"+MOVING+")\\b");
+const MACHINE="(?:drones?|rovers?|walkers?|couriers?|robots?|vehicles?|aircraft|fleet|everyone|everybody)";
+const MACHINE_TOLD=[new RegExp("\\b"+MACHINE+"\\b.*\\b(?:"+TOLD+")\\b"),new RegExp("\\b(?:send|tell|ask|order|let)\\b(?: \\w+){0,4} "+MACHINE+"\\b"),
+  /\b(?:send|tell|bring|take) (?:it|them|him|her|that one)\b/,new RegExp("\\b(?:have|make|let|get) (?:it|them|him|her|that one) (?:to )?(?:"+TOLD+")\\b"),
+  new RegExp("^(?:number )?(?:\\d+|"+NUMBERS.join("|")+") (?:"+MOVING+")\\b"),new RegExp("\\b[drw][ -]?(?:\\d+|"+NUMBERS.join("|")+")\\b")];
+const DECLINED=/^(?:no|nope|nah|avoid|skip|cancel|abort|forget|quit|stop|leave)\b|\b(?:no (?:need|circumstances|reason|point|way|longer)|(?:stay|keep|steer|get|go) (?:well |right )?(?:away|clear|out|off)|any(?:thing|where) (?:but|except)|refuse|forbid|forbidden|off limits)\b/;
+const ASKS_WHAT=/^(?:(?:and|but|so) )?(?:why|where|when|who|whom|whose|which|what|how|whys|wheres|whens|whos|whats|hows)\b(?! about\b) ./;
+const TAGGED=/ (?:is|are|was|were|does|do|did|can|could|will|would|should) (?:it|you|they|we|he|she)$/;
+const SUBJECT="(?:you|it|he|she|they|we|i|the|that|this|those|these|there|any|anyone|anybody|anything|some|someone|my|your|all|every|each|"+MACHINE+")";
+const ASKS_WHETHER=new RegExp("^(?:(?:and|but|so) )?(?:(?:is|are|was|were|does|did|has|had|can|could|will|would|shall|should|might|must) "+SUBJECT+"|(?:do|have|may) (?:you|they|we|i|any|all))\\b");
+const ASKS_TO_SEE=/^(?:can|could|may|might|shall|should) (?:i|we) (?:please |just )*(?:see|have|get|try|use|visit)\b/;
+
+/** @param {string} raw @param {string} text */
+const asks=(raw,text)=>ASKS_WHAT.test(text)||TAGGED.test(text)||ASKS_WHETHER.test(text)&&!ASKS_TO_SEE.test(text)||raw.includes("?")&&MOVES.test(text);
+
+/** @param {string} text */
+const speaksOfVehicle=text=>NAMED.test(text)||ABOUT_VEHICLE.test(text)||MACHINE_TOLD.some(pattern=>pattern.test(text));
+
+/** @param {string} raw @param {(text:string)=>boolean} isPlace */
+export function mayNameWorld(raw,isPlace){
+  if(isPlace(raw))return true;
+  const said=withoutFiller(spokenWords(raw.replace(/^\s*please\s+/i,""))),text=inPlainLetters(withoutCourtesy(said));
+  if(REFUSED.test(text)||DECLINED.test(text)||asks(raw,text)||speaksOfVehicle(text))return false;
+  return !STARTS_MOVING.test(text)||text===inPlainLetters(spokenWords(raw).replace(/^please /,""));
 }
