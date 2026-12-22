@@ -3,5 +3,5 @@ numpy
 regex
 tqdm
 PyYAML
-webrtcvad-wheels==2.0.14
+webrtcvad-wheels==2.0.14.post1
 pocketsphinx==5.1.1
