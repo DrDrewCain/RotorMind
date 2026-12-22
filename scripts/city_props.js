@@ -1,0 +1,315 @@
+import {seeded,insideRings,gridMax,fillRings,drawnSolids,footprintArea,unitRing} from "./city_layer.js";
+import {rotorOf} from "./model_loader.js";
+
+const SEGMENT_CELL=8,SPOT_CELL=4,KEEP=Object.freeze({start:12,charger:4,point:4,crate:2,zone:1});
+const KERB=Object.freeze({step:7,setback:.5,least:5}),PATH_GAP_M=.3,ROAD_GAP_M=.25,ROOF_EDGE_M=.7,WALL_REACH_M=16,LANE_GAP_M=6;
+const TRIES=60,NEAR_BIAS=[.35,1.3];
+
+const rule=(on,cap,gap,...models)=>models.map(model=>({model,on,cap,gap}));
+
+export const PROP_RULES=Object.freeze([
+  ...rule("roof",26,60,"craft_helipad"),
+  ...rule("kerb",14,70,"craft_rover_six","craft_rover_barrel","craft_rover_tower","craft_robot_dog"),
+  ...rule("kerb",10,90,"craft_rover_tracked","craft_cargo_pod"),
+  ...rule("yard",8,60,"craft_warehouse_tug","craft_arm_rover","craft_shelf_lifter")
+]);
+
+export const PAD_CRAFT=Object.freeze(["craft_cargo_helicopter","craft_tilt_rotor","craft_octo_coaxial","craft_fixed_wing","craft_tandem_copter",
+  "craft_hexa_lifter","craft_tailsitter","craft_ducted_quad","craft_quad_courier"]);
+export const PLANT_MODELS=Object.freeze([]);
+
+function segmentsOf(lists){
+  const cells=new Map();
+  for(const {line,half} of lists)for(let i=1;i<line.length;i++){
+    const [ax,az]=line[i-1],[bx,bz]=line[i],pad=half+2,item=[ax,az,bx,bz,half];
+    const i0=Math.floor((Math.min(ax,bx)-pad)/SEGMENT_CELL),i1=Math.floor((Math.max(ax,bx)+pad)/SEGMENT_CELL);
+    const j0=Math.floor((Math.min(az,bz)-pad)/SEGMENT_CELL),j1=Math.floor((Math.max(az,bz)+pad)/SEGMENT_CELL);
+    for(let a=i0;a<=i1;a++)for(let b=j0;b<=j1;b++){
+      const key=a+":"+b;
+      if(!cells.has(key))cells.set(key,[]);
+      cells.get(key).push(item);
+    }
+  }
+  return cells;
+}
+
+function lineGap(cells,x,z){
+  let least=2;
+  for(const [ax,az,bx,bz,half] of cells.get(Math.floor(x/SEGMENT_CELL)+":"+Math.floor(z/SEGMENT_CELL))??[]){
+    const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));
+    least=Math.min(least,Math.hypot(x-ax-t*dx,z-az-t*dz)-half);
+  }
+  return least;
+}
+
+function spotKeeper(){
+  const cells=new Map(),keyOf=(x,z)=>Math.floor(x/SPOT_CELL)+":"+Math.floor(z/SPOT_CELL);
+  const add=(x,z,r)=>{
+    const key=keyOf(x,z);
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push([x,z,r]);
+  };
+  const free=(x,z,r)=>{
+    const reach=Math.ceil((r+SPOT_CELL*1.5)/SPOT_CELL),i=Math.floor(x/SPOT_CELL),j=Math.floor(z/SPOT_CELL);
+    for(let a=-reach;a<=reach;a++)for(let b=-reach;b<=reach;b++)
+      for(const [px,pz,pr] of cells.get((i+a)+":"+(j+b))??[])if(Math.hypot(px-x,pz-z)<pr+r)return false;
+    return true;
+  };
+  return {add,free};
+}
+
+function keptClear(site){
+  const boxes=[],around=([x,z,w,d],pad)=>boxes.push([x-w/2-pad,x+w/2+pad,z-d/2-pad,z+d/2+pad]);
+  const special=new Map();
+  for(const charger of site.chargers??[]){
+    special.set(charger.box,KEEP.charger);
+    for(const bay of charger.bays)around([bay.x,bay.z,0,0],KEEP.charger);
+  }
+  for(const point of site.points??[]){
+    special.set(point.box,KEEP.point);
+    around([point.set?.x??point.x,point.set?.z??point.z,0,0],KEEP.point);
+  }
+  site.boxes.forEach((box,i)=>around(box,special.get(i)??KEEP.crate));
+  for(const {rect:[x0,x1,z0,z1]} of site.zones??[])around([(x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0],KEEP.zone);
+  around([site.start[0],site.start[1],0,0],KEEP.start);
+  return boxes;
+}
+
+function probesOf(unit){
+  const ring=unitRing(unit);
+  return [...ring,...ring.map((p,i)=>[(p[0]+ring[(i+1)%4][0])/2,(p[1]+ring[(i+1)%4][1])/2]),[unit.x,unit.z]];
+}
+
+function boundsOf(ring){
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
+  return [Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
+}
+
+const heightOver=(world,ring)=>{const [x0,x1,z0,z1]=boundsOf(ring);return gridMax(world.heights,x0,x1,z0,z1);};
+
+function kerbSpots(area){
+  const s=area.scale,out=[];
+  for(const r of area.roads){
+    if(r.t||r.b||r.w<KERB.least*s)continue;
+    let carry=KERB.step*s*.5;
+    for(let i=1;i<r.line.length;i++){
+      const [px,pz]=r.line[i-1],[qx,qz]=r.line[i],length=Math.hypot(qx-px,qz-pz);
+      if(length<1e-6)continue;
+      const ux=(qx-px)/length,uz=(qz-pz)/length;
+      for(;carry<length;carry+=KERB.step*s)for(const side of [-1,1])
+        out.push({x:px+ux*carry-uz*side*r.w/2,z:pz+uz*carry+ux*side*r.w/2,nx:-uz*side,nz:ux*side});
+      carry-=length;
+    }
+  }
+  return out;
+}
+
+function groundSpots(patches,random,each){
+  return patches.flatMap(({rings})=>{
+    const [x0,x1,z0,z1]=boundsOf(rings[0]),count=Math.min(24,Math.max(2,Math.round(footprintArea(rings)/each))),out=[];
+    for(let k=0;k<count*2;k++){
+      const x=x0+random()*(x1-x0),z=z0+random()*(z1-z0);
+      if(insideRings(rings,x,z))out.push({x,z,turn:Math.floor(random()*8)*Math.PI/4,rings});
+    }
+    return out;
+  });
+}
+
+function longestEdge(ring){
+  let best=[0,0];
+  for(let i=0;i<ring.length;i++){
+    const [px,pz]=ring[i],[qx,qz]=ring[(i+1)%ring.length],length=Math.hypot(qx-px,qz-pz);
+    if(length>best[0])best=[length,Math.atan2(qz-pz,qx-px)];
+  }
+  return best[1];
+}
+
+const flat=f=>!f.rs||f.rs==="flat";
+
+function roofSpots(solids,random,scale){
+  return solids.filter(f=>flat(f)&&f.h>=5*scale&&footprintArea(f.rings)>=40*scale*scale).flatMap(f=>{
+    const [x0,x1,z0,z1]=boundsOf(f.rings[0]),yaw=longestEdge(f.rings[0]),out=[];
+    for(let k=0;k<12&&out.length<4;k++){
+      const x=k?x0+random()*(x1-x0):(x0+x1)/2,z=k?z0+random()*(z1-z0):(z0+z1)/2;
+      if(insideRings(f.rings,x,z))out.push({x,z,turn:yaw+Math.floor(random()*2)*Math.PI,rings:f.rings,base:f.h});
+    }
+    return out;
+  });
+}
+
+function wallSpots(solids,scale){
+  return solids.filter(f=>!(f.mh>0)&&f.h>=4*scale).flatMap(f=>{
+    const ring=f.rings[0],out=[];
+    for(let i=0;i<ring.length;i++){
+      const [px,pz]=ring[i],[qx,qz]=ring[(i+1)%ring.length],length=Math.hypot(qx-px,qz-pz);
+      if(length<4.5*scale)continue;
+      const x=(px+qx)/2,z=(pz+qz)/2,ux=(qx-px)/length,uz=(qz-pz)/length;
+      const side=insideRings(f.rings,x-uz*.05,z+ux*.05)?-1:1;
+      out.push({x,z,nx:-uz*side,nz:ux*side,length,top:f.h});
+    }
+    return out;
+  });
+}
+
+function bankSpots(area){
+  const s=area.scale,out=[];
+  for(const {rings} of area.water){
+    if(footprintArea(rings)<900*s*s)continue;
+    for(const ring of rings)for(let i=0;i<ring.length;i++){
+      const [px,pz]=ring[i],[qx,qz]=ring[(i+1)%ring.length],length=Math.hypot(qx-px,qz-pz);
+      if(length<8*s)continue;
+      const ux=(qx-px)/length,uz=(qz-pz)/length;
+      for(let at=length/2%(14*s)+2*s;at<length-3*s;at+=14*s){
+        const x=px+ux*at,z=pz+uz*at,side=insideRings(rings,x-uz*.1,z+ux*.1)?1:-1;
+        out.push({x,z,nx:-uz*side,nz:ux*side,rings});
+      }
+    }
+  }
+  return out;
+}
+
+function settings(area,world,random){
+  const s=area.scale,of=(list,...kinds)=>list.filter(p=>kinds.includes(p.k)),{outlines,parts}=drawnSolids(area,area.hidden);
+  const solids=[...outlines,...parts],m2=s*s,made=new Map();
+  const makers={
+    kerb:()=>kerbSpots(area),
+    plaza:()=>groundSpots(of(area.surfaces,"plaza"),random,120*m2),
+    park:()=>groundSpots(of(area.green,"park","garden","grass"),random,500*m2),
+    playground:()=>groundSpots(of(area.green,"playground"),random,60*m2),
+    works:()=>groundSpots(of(area.land,"construction"),random,150*m2),
+    yard:()=>groundSpots([...of(area.land,"industrial","commercial","retail","railway"),...of(area.surfaces,"plaza")],random,300*m2),
+    open:()=>groundSpots(area.water.filter(w=>footprintArea(w.rings)>=6000*m2),random,1500*m2),
+    bank:()=>bankSpots(area),
+    roof:()=>roofSpots(solids,random,s),
+    wall:()=>wallSpots(solids,s)
+  };
+  return on=>{
+    if(!made.has(on))made.set(on,makers[on]());
+    return made.get(on);
+  };
+}
+
+const facing=(nx,nz)=>Math.atan2(nx,-nz);
+
+function unitAt(on,spot,{w,d,h},s,lift){
+  if(on==="kerb"){
+    const reach=KERB.setback*s+d/2;
+    return {x:spot.x+spot.nx*reach,z:spot.z+spot.nz*reach,yaw:facing(spot.nx,spot.nz),w,d,h,base:0};
+  }
+  if(on==="bank")return {x:spot.x+spot.nx*(d/2+.6*s),z:spot.z+spot.nz*(d/2+.6*s),yaw:facing(spot.nx,spot.nz),w,d,h,base:0};
+  if(on==="wall")return {x:spot.x+spot.nx*d/2,z:spot.z+spot.nz*d/2,yaw:facing(-spot.nx,-spot.nz),w,d,h,base:lift*s};
+  return {x:spot.x,z:spot.z,yaw:spot.turn,w,d,h,base:spot.base??0};
+}
+
+function judge(site,kept){
+  const area=site.city,world=area.world,s=area.scale,[x0,x1,z0,z1]=area.extent,keeper=spotKeeper();
+  const roads=segmentsOf(area.roads.filter(r=>!r.t).map(r=>({line:r.line,half:r.w/2})));
+  const paths=segmentsOf(area.paths.map(p=>({line:p.line,half:(p.w??2*s)/2})));
+  const lanes=segmentsOf(area.waterways.map(w=>({line:w.line,half:0})));
+  const outside=unit=>{
+    const [a,b,c,d]=boundsOf(unitRing(unit));
+    return a<x0+1||b>x1-1||c<z0+1||d>z1-1||kept.some(k=>a<k[1]&&b>k[0]&&c<k[3]&&d>k[2]);
+  };
+  const offRoad=probes=>probes.every(([x,z])=>lineGap(roads,x,z)>=ROAD_GAP_M*s);
+  const land=(unit,probes)=>heightOver(world,unitRing(unit))===0&&offRoad(probes)&&probes.every(([x,z])=>
+    lineGap(paths,x,z)>=PATH_GAP_M*s&&area.waterAt(x,z)===null&&insideRings([area.outline],x,z));
+  const afloat=(unit,probes,spot)=>heightOver(world,unitRing(unit))===0&&offRoad(probes)&&probes.every(([x,z])=>
+    insideRings(spot.rings,x,z)&&lineGap(lanes,x,z)>=Math.min(1.9,LANE_GAP_M*s));
+  const inside=(unit,spot,edge)=>probesOf({...unit,w:unit.w+2*edge,d:unit.d+2*edge}).every(([x,z])=>insideRings(spot.rings,x,z));
+  const roofed=(unit,probes,spot)=>inside(unit,spot,ROOF_EDGE_M*s)&&!spot.rings.some(ring=>ring.some(([x,z])=>insideRings([unitRing(unit)],x,z)))
+    &&Math.abs(heightOver(world,unitRing(unit))-spot.base)<1e-3;
+  const walled=(unit,probes,spot)=>{
+    if(spot.length<unit.w+.6*s||spot.top<unit.base+unit.h)return false;
+    const out=unit.d/2+2.4*s,x=unit.x+spot.nx*out,z=unit.z+spot.nz*out;
+    return gridMax(world.heights,x-.1,x+.1,z-.1,z+.1)===0&&offRoad(probes)&&lineGap(roads,x+spot.nx*2*s,z+spot.nz*2*s)<WALL_REACH_M*s/2;
+  };
+  const tests={roof:roofed,wall:walled,bank:afloat,open:afloat};
+  const fits=(on,unit,spot)=>{
+    if(outside(unit)||unit.base+unit.h>world.tallest)return false;
+    const probes=probesOf(unit);
+    if(spot.rings&&on!=="roof"&&!probes.every(([x,z])=>insideRings(spot.rings,x,z)))return false;
+    return keeper.free(unit.x,unit.z,Math.hypot(unit.w,unit.d)/2)&&(tests[on]??land)(unit,probes,spot);
+  };
+  return {fits,take:unit=>keeper.add(unit.x,unit.z,Math.hypot(unit.w,unit.d)/2)};
+}
+
+function raise(world,unit){
+  const ring=unitRing(unit),{x0,z0,cell}=world.heights,top=unit.base+unit.h;
+  fillRings(world.heights,[ring],top);
+  const [a,b,c,d]=boundsOf(ring),low=(v,from)=>from+Math.floor((v-from)/cell)*cell,high=(v,from)=>from+Math.ceil((v-from)/cell)*cell;
+  const [ax,bx,az,bz]=[low(a,x0),high(b,x0),low(c,z0),high(d,z0)];
+  world.solids.push([(ax+bx)/2,(az+bz)/2,bx-ax,bz-az,top]);
+}
+
+function modelShelf(manifest){
+  const entries=new Map(manifest.models.map(m=>[m.name,m])),files=name=>{const m=entries.get(name);return {near:m.file,far:m.far?.file??m.file};};
+  return name=>{
+    const entry=entries.get(name);
+    if(!entry)return null;
+    const rotor=rotorOf(entry);
+    return {box:entry.box,files:files(name),rotor:rotor&&entries.has(rotor.model)?{...rotor,files:files(rotor.model)}:null};
+  };
+}
+
+function propOf(model,shelf,unit){
+  const {files,rotor}=shelf(model);
+  return {model,files,...(rotor?{rotor}:{}),...unit};
+}
+
+function crowdedBy(placed,{x,z},gap){
+  return placed.some(p=>Math.hypot(p.x-x,p.z-z)<gap);
+}
+
+function placeRule({model,on,cap,gap,lift=0},{shelf,spots,court,site,order}){
+  const [w,d,h]=shelf(model).box.map(v=>v*site.city.scale),s=site.city.scale,placed=[];
+  const candidates=order(spots(on));
+  let tries=cap*TRIES;
+  for(const spot of candidates){
+    if(placed.length>=cap||!tries--)break;
+    const unit=unitAt(on,spot,{w,d,h},s,lift);
+    if(crowdedBy(placed,unit,gap*s)||!court.fits(on,unit,spot))continue;
+    if(on==="bank"||on==="open")unit.base=site.city.waterAt(unit.x,unit.z)??0;
+    court.take(unit);
+    raise(site.city.world,unit);
+    placed.push(propOf(model,shelf,{...unit,on}));
+  }
+  return placed;
+}
+
+function parkedOn(pads,shelf,random,site){
+  const s=site.city.scale,craft=PAD_CRAFT.filter(shelf);
+  if(!craft.length)return [];
+  const first=Math.floor(random()*craft.length);
+  return pads.flatMap((pad,i)=>{
+    const model=craft[(first+i)%craft.length],[w,d,h]=shelf(model).box.map(v=>v*s),deck=pad.base+.3*s;
+    if(deck+h>site.city.world.tallest)return [];
+    const unit={x:pad.x,z:pad.z,yaw:pad.yaw+Math.floor(random()*4)*Math.PI/2,w,d,h,base:deck};
+    raise(site.city.world,unit);
+    return [propOf(model,shelf,{...unit,on:"pad"})];
+  });
+}
+
+function dressPlant(site,shelf,random){
+  const s=site.city.scale,models=PLANT_MODELS.filter(shelf).map(model=>({model,box:shelf(model).box}));
+  return site.city.world.plant.flatMap(u=>{
+    const fit=models.filter(({box:[w,d,h]})=>w*s<=u.w+1e-6&&d*s<=u.d+1e-6&&h*s<=u.h+1e-6),pick=random();
+    if(!fit.length)return [];
+    const {model,box:[w,d,h]}=fit[Math.floor(pick*fit.length)];
+    u.model=model;
+    return [propOf(model,shelf,{x:u.x,z:u.z,yaw:u.yaw,w:w*s,d:d*s,h:h*s,base:u.base,on:"plant"})];
+  });
+}
+
+export function placeProps(site,manifest){
+  if(!site.city||site.props||!manifest?.models)return site;
+  const shelf=modelShelf(manifest),rules=PROP_RULES.filter(r=>shelf(r.model));
+  if(!rules.length)return site;
+  const random=seeded((site.seed^0x70726f70)>>>0),[sx,sz]=site.start;
+  const order=list=>list.map(spot=>[Math.hypot(spot.x-sx,spot.z-sz)*(NEAR_BIAS[0]+NEAR_BIAS[1]*random()),spot]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]);
+  const spots=settings(site.city,site.city.world,random),court=judge(site,keptClear(site));
+  const props=dressPlant(site,shelf,random);
+  for(const r of rules)props.push(...placeRule(r,{shelf,spots,court,site,order}));
+  props.push(...parkedOn(props.filter(p=>p.model==="craft_helipad"),shelf,random,site));
+  Object.defineProperty(site,"props",{value:props,enumerable:false});
+  return site;
+}

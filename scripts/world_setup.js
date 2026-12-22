@@ -1,6 +1,7 @@
 // @ts-check
 import * as LW from "./living_world.js";
 import {droneCore,placeChargers,placeDeliveryPoints} from "./drone.js";
+import {placeProps} from "./city_props.js";
 import {cityGround} from "./ground.js";
 import {kerbFinder} from "./kerb.js";
 
@@ -15,9 +16,9 @@ const copied=value=>value===null||value===undefined?null:structuredClone(value);
 /** @param {unknown} weather @returns {unknown} */
 const airOf=weather=>typeof weather==="object"&&weather!==null&&"air" in weather?weather.air??null:null;
 
-/** @param {unknown} site */
-export function prepareSite(site){
-  return placeDeliveryPoints(placeChargers(site));
+/** @param {unknown} site @param {unknown} [manifest] */
+export function prepareSite(site,manifest=null){
+  return placeProps(placeDeliveryPoints(placeChargers(site)),manifest);
 }
 
 /**

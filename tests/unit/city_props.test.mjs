@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {citySite,gridMax,insideRings,unitRing} from "../../scripts/city_layer.js";
+import {placeChargers,placeDeliveryPoints} from "../../scripts/drone.js";
+import {PAD_CRAFT,PROP_RULES,placeProps} from "../../scripts/city_props.js";
+import {prepareSite} from "../../scripts/world_setup.js";
+import {airspace} from "../../scripts/flight.js";
+import {readCity} from "./city_file.mjs";
+
+const manifest=JSON.parse(readFileSync(new URL("../../assets/models/manifest.json",import.meta.url)));
+const layer=readCity("berlin");
+const bare=placeDeliveryPoints(placeChargers(citySite(layer,{manifest,seed:7})));
+const dressed=prepareSite(citySite(layer,{manifest,seed:7}),manifest);
+const standing=dressed.props.filter(p=>p.on!=="plant");
+const gapTo=([x,z,w,d],p)=>Math.hypot(Math.max(0,Math.abs(p.x-x)-w/2),Math.max(0,Math.abs(p.z-z)-d/2));
+
+function lineGap(line,x,z){
+  let least=Infinity;
+  for(let i=1;i<line.length;i++){
+    const [ax,az]=line[i-1],[bx,bz]=line[i],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));
+    least=Math.min(least,Math.hypot(x-ax-t*dx,z-az-t*dz));
+  }
+  return least;
+}
+
+test("props move no start, crate, survey zone, charger, delivery point or ceiling",()=>{
+  for(const key of ["start","boxes","tags","models","zones","chargers","points","ceiling","goals","stations"])assert.deepEqual(dressed[key],bare[key],key);
+  assert.equal(dressed.city.world.tallest,bare.city.world.tallest);
+});
+
+test("the same seed places the same props and another seed does not",()=>{
+  const again=prepareSite(citySite(layer,{manifest,seed:7}),manifest),other=prepareSite(citySite(layer,{manifest,seed:8}),manifest);
+  assert.deepEqual(again.props,dressed.props);
+  assert.notDeepEqual(other.props,dressed.props);
+});
+
+test("placing twice changes nothing",()=>{
+  const count=dressed.props.length,solids=dressed.city.solids.length;
+  placeProps(dressed,manifest);
+  assert.deepEqual([dressed.props.length,dressed.city.solids.length],[count,solids]);
+});
+
+test("a site without a model library is left alone",()=>{
+  const site=citySite(layer,{manifest:null,seed:7});
+  assert.equal(prepareSite(site,null).props,undefined);
+  assert.equal(prepareSite(citySite(layer,{manifest:null,seed:7})).props,undefined);
+});
+
+test("props keep clear of the start, chargers, delivery points and survey zones",()=>{
+  assert.ok(standing.length>50,String(standing.length));
+  for(const p of standing){
+    const reach=Math.hypot(p.w,p.d)/2;
+    assert.ok(Math.hypot(p.x-dressed.start[0],p.z-dressed.start[1])>reach+8,p.model+" by the start");
+    for(const c of dressed.chargers)for(const bay of c.bays)assert.ok(Math.hypot(bay.x-p.x,bay.z-p.z)>3.5,p.model+" by a charger");
+    for(const point of dressed.points)assert.ok(gapTo(dressed.boxes[point.box],p)>3.5,p.model+" by a delivery point");
+    for(const {rect:[x0,x1,z0,z1]} of dressed.zones)assert.ok(p.x<x0||p.x>x1||p.z<z0||p.z>z1,p.model+" in a survey zone");
+  }
+});
+
+test("every prop is part of the height map and of the flight solids",()=>{
+  const space=airspace(dressed,[]);
+  for(const p of dressed.props){
+    const top=p.base+p.h;
+    assert.ok(gridMax(dressed.city.world.heights,p.x,p.x,p.z,p.z)>=top-1e-3,p.model+" is missing from the heights");
+    assert.ok(space.height(p.x,p.z)>=top,p.model);
+    assert.ok(space.boxes.some(([x,z,w,d,h])=>Math.abs(p.x-x)<=w/2&&Math.abs(p.z-z)<=d/2&&h>=top-1e-3),p.model+" is missing from the solids");
+    assert.ok(top<=dressed.city.world.tallest+1e-6,p.model+" is above the ceiling");
+  }
+});
+
+test("ground props stand off roads, paths and water",()=>{
+  const {roads,paths,scale}=dressed.city;
+  for(const p of standing.filter(q=>!["roof","pad","wall","bank","open"].includes(q.on)))for(const [x,z] of [...unitRing(p),[p.x,p.z]]){
+    for(const r of roads)if(!r.t)assert.ok(lineGap(r.line,x,z)>r.w/2,p.model+" on "+(r.n??r.id));
+    for(const way of paths)assert.ok(lineGap(way.line,x,z)>(way.w??2*scale)/2,p.model+" on a path");
+    assert.equal(dressed.city.waterAt(x,z),null,p.model+" in the water");
+  }
+});
+
+test("floating props stay in the water",()=>{
+  for(const p of standing.filter(q=>["bank","open"].includes(q.on)))for(const [x,z] of unitRing(p))
+    assert.ok(dressed.city.water.some(w=>insideRings(w.rings,x,z)),p.model+" is ashore");
+});
+
+test("each rule keeps to its cap and spacing",()=>{
+  const s=dressed.city.scale;
+  for(const r of PROP_RULES){
+    const own=standing.filter(p=>p.model===r.model&&p.on===r.on);
+    assert.ok(own.length<=r.cap,r.model);
+    own.forEach((a,i)=>own.slice(i+1).forEach(b=>assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=r.gap*s-1e-6,r.model)));
+  }
+});
+
+test("aircraft wait on helipads with their rotors",()=>{
+  const pads=standing.filter(p=>p.model==="craft_helipad"),craft=standing.filter(p=>p.on==="pad");
+  assert.ok(pads.length>=PAD_CRAFT.length&&craft.length>0);
+  for(const c of craft){
+    assert.ok(pads.some(p=>p.x===c.x&&p.z===c.z&&c.base>p.base));
+    assert.ok(c.rotor.hubs.length>0,c.model);
+  }
+});

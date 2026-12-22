@@ -2,6 +2,7 @@ import {createHash} from "node:crypto";
 import {expedition,airspace,packagesFor,formation,createFleet} from "./flight.js";
 import {placeChargers,createEnergy} from "./energy.js";
 import {placeDeliveryPoints,createOrderStream,hoverOver} from "./delivery.js";
+import {placeProps} from "./city_props.js";
 import {citySite,streetGraph} from "./city_layer.js";
 import {groundObstacles,groundNetwork,groundShapes,streetLife,streetFleet,dockApron,pickupDocks,servesOrders} from "./ground.js";
 import {PEOPLE_KINDS} from "./people.js";
@@ -51,7 +52,7 @@ function seededLevels(seed,count){
 
 export function droneWorld({kind,seed,manifest,layer=null,drones=6}){
   const ground=layer?citySite(layer,{manifest}):expedition(kind,seed,"medium",LW.rng(seed),manifest,{});
-  const site=placeDeliveryPoints(placeChargers(ground));
+  const site=placeProps(placeDeliveryPoints(placeChargers(ground)),manifest);
   const space=airspace(site,packagesFor(site,LW.rng(LW.hash(seed,"parcels"))));
   const poses=formation(space,space.home,drones).map(p=>({...p,yaw:0}));
   const energy=createEnergy(space,drones,{levels:seededLevels(seed,drones)});
@@ -256,7 +257,7 @@ export function recordDrones(world,{seed,seconds,place,every=30,capture=true,scr
 }
 
 export function cityGround({layer,manifest}){
-  const site=placeDeliveryPoints(placeChargers(citySite(layer,{manifest})));
+  const site=placeProps(placeDeliveryPoints(placeChargers(citySite(layer,{manifest}))),manifest);
   const area=site.city,graph=area.streets?.()??streetGraph(area),shapes=groundShapes(area);
   const boxes=site.boxes.map(([x,z,w,d])=>[[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]]);
   const obstacles=groundObstacles({...shapes,buildings:shapes.buildings.concat(boxes)});

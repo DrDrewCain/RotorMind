@@ -38,7 +38,7 @@ const round=(/** @type {number} */ value)=>Math.round(value*1e6)/1e6;
  * @param {number} seed
  */
 export function citySiteFor(layer,request,manifest,seed){
-  return prepareSite(citySiteOf(layer,{...request,seed},manifest));
+  return prepareSite(citySiteOf(layer,{...request,seed},manifest),manifest);
 }
 
 /** @param {World} world */

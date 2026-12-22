@@ -1020,7 +1020,7 @@ async function loadCity(seed, request) {
     const city = await cityScene;
     if (!city) throw Error("Mapped cities unavailable");
     const manifest = library.manifest ?? await (await fetch("/models/manifest.json")).json();
-    const layout = worldModule.prepareSite(await city.loadCitySite({...request, seed}, manifest));
+    const layout = worldModule.prepareSite(await city.loadCitySite({...request, seed}, manifest), manifest);
     skyPlace = await skyFor("city", seed, request);
     await loadSiteData(layout);
   } catch (error) {
