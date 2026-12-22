@@ -9,6 +9,7 @@ import {railBanks as banksFor,bankSurface as surfaceOf,bankFootprints,railSpans 
 export const WORLD_SCALE=.25;
 export const GRID_CELL=.5;
 export const ROOF_STEP=.25;
+const TOUCH=1e-6;
 export const CITY_CREDIT="© OpenStreetMap contributors, ODbL 1.0";
 
 const ROW_SPACING_M=8,ROW_CLEAR_M=4,HEDGE_METRES=1.6,HEDGE_HALF_M=.45;
@@ -362,10 +363,10 @@ export function raiseRoof(grid,{faces,deck,top}){
   for(const {ring,plane:[a,b,k]} of faces){
     let zmin=Infinity,zmax=-Infinity,high=-Infinity;
     for(const [x,z] of ring){zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);high=Math.max(high,a*x+b*z+k);}
-    const r0=Math.max(0,Math.floor((zmin-z0)/cell)),r1=Math.min(rows-1,Math.floor((zmax-z0)/cell));
+    const r0=Math.max(0,Math.floor((zmin-z0+TOUCH)/cell)),r1=Math.min(rows-1,Math.floor((zmax-z0-TOUCH)/cell));
     for(let r=r0;r<=r1;r++){
       const level=k+b*(z0+(b>0?r+1:r)*cell);
-      for(const [u,v] of bandSpans([ring],z0+r*cell,z0+(r+1)*cell))raiseSlope(grid,r,u,v,a,level,Math.min(top,high));
+      for(const [u,v] of bandSpans([ring],z0+r*cell+TOUCH,z0+(r+1)*cell-TOUCH))if(v-u>2*TOUCH)raiseSlope(grid,r,u+TOUCH,v-TOUCH,a,level,Math.min(top,high));
     }
   }
   if(deck)fillRings(grid,deck,top);

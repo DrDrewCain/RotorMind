@@ -1,3 +1,4 @@
+// @ts-check
 /** @typedef {[number,number]} Point */
 /** @typedef {[number,number,number]} Plane */
 /** @typedef {{share:number,tall:number,wide:number}} Rule */
@@ -11,6 +12,11 @@
 const CLAY=[0xa4553a,0xb5654a,0x94492f,0xbd7350,0x8a4632],SLATE=[0x4a4f57,0x565b62,0x3f444b,0x62666b],SHINGLE=[0x5b534b,0x6d6258,0x4b4742,0x7a6c5d,0x55585c];
 const ZINC=[0x7b858d,0x6d7780,0x8a939a],ASIA=[0x4b4f55,0x5b5f63,0x3e4147,0x6b4a3e,0x46586b],TIN=[0x8d9296,0x7c6f64,0x9a5a45,0x6c7a80],GREY=[0x7f8184,0x6c6f73,0x8e8f8c];
 const COPPER=[0x6f9a86,0x7da491,0x648c7c];
+
+/** @param {number} a @param {number} b @returns {Point} */
+const pair=(a,b)=>[a,b];
+/** @param {number} a @param {number} b @param {number} k @returns {Plane} */
+const planeOf=(a,b,k)=>[a,b,k];
 
 /** @type {(share:number,tall:number,wide:number)=>Rule} */
 const rule=(share,tall,wide)=>({share,tall,wide});
@@ -50,7 +56,9 @@ const REGIONS=[
   [[rule(.6,9,13),[...CLAY,...TIN],"gabled"],"bogota santiago buenosaires riodejaneiro havana"],
   [[rule(.8,11,15),[...CLAY,...TIN],"hipped"],"melbourne auckland capetown johannesburg"]
 ];
-const STYLES=new Map(REGIONS.flatMap(([style,names])=>names.split(" ").map(name=>/** @type {[string,Style]} */([name,style]))));
+/** @type {Map<string,Style>} */
+const STYLES=new Map();
+for(const [style,names] of REGIONS)for(const name of names.split(" "))STYLES.set(name,style);
 
 /** @type {ReadonlyMap<string,string>} */
 const SHAPES=new Map(Object.entries({gabled:"gabled",hipped:"hipped",pyramidal:"pyramidal",skillion:"skillion",slanted:"skillion",gambrel:"gambrel",mansard:"mansard",
@@ -68,7 +76,9 @@ const SLATES=new Set([...SLATE,...SHINGLE]),METALS=new Set([...ZINC,...TIN]);
 /** @type {[string,number,readonly number[]][]} */
 const COVERINGS=[["roof_tiles tile tiles clay",0,CLAY],["slate stone",1,SLATE],["tar_paper asphalt asphalt_shingle shingle bitumen wood",1,SHINGLE],
   ["metal metal_sheet zinc tin steel aluminium lead",2,ZINC],["copper",2,COPPER]];
-const MAPPED_COVER=new Map(COVERINGS.flatMap(([names,cover,palette])=>names.split(" ").map(name=>/** @type {[string,{cover:number,palette:readonly number[]}]} */([name,{cover,palette}]))));
+/** @type {Map<string,{cover:number,palette:readonly number[]}>} */
+const MAPPED_COVER=new Map();
+for(const [names,cover,palette] of COVERINGS)for(const name of names.split(" "))MAPPED_COVER.set(name,{cover,palette});
 
 /** @param {string} name */
 const cityKey=name=>name.normalize("NFKD").toLowerCase().replace(/[^a-z]/g,"");
@@ -164,7 +174,7 @@ function shapePlanes(kind,long,short){
   if(kind==="round")return [-1.1,-.75,-.4,0,.4,.75,1.1].map(t=>[0,-Math.tan(t)/w*.8,.2+.8/Math.cos(t)]);
   if(kind==="dome")return [[0,0,1],...[1.25,.95,.6,.3].flatMap(t=>Array.from({length:12},(_,i)=>{
     const a=i*Math.PI/6;
-    return /** @type {Plane} */([-Math.cos(a)*Math.tan(t)/l,-Math.sin(a)*Math.tan(t)/w,1/Math.cos(t)]);
+    return planeOf(-Math.cos(a)*Math.tan(t)/l,-Math.sin(a)*Math.tan(t)/w,1/Math.cos(t));
   }))];
   return sides;
 }
@@ -179,8 +189,8 @@ function fanPlanes(ring){
   if(ring.length>FAN_SIDES)return null;
   const area=signed(ring),mid=ring.reduce(([sx,sz],a,i)=>{
     const b=at(ring,i+1),k=(a[0]*b[1]-b[0]*a[1])/(6*area);
-    return /** @type {Point} */([sx+(a[0]+b[0])*k,sz+(a[1]+b[1])*k]);
-  },/** @type {Point} */([0,0]));
+    return pair(sx+(a[0]+b[0])*k,sz+(a[1]+b[1])*k);
+  },pair(0,0));
   return ring.map((p,i)=>{
     const q=at(ring,i+1),nx=q[1]-p[1],nz=p[0]-q[0],reach=nx*(mid[0]-p[0])+nz*(mid[1]-p[1]);
     return [nx/reach,nz/reach,-(nx*p[0]+nz*p[1])/reach];
@@ -267,7 +277,7 @@ function topsAlong(planes,a,b){
   const tops=[...stops].sort((p,q)=>p-q).map(t=>{
     /** @type {Point} */
     const p=[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
-    return /** @type {[number,number]} */([t,Math.min(...planes.map(plane=>value(plane,p)))]);
+    return pair(t,Math.min(...planes.map(plane=>value(plane,p))));
   });
   /** @type {[number,number][]} */
   const kept=[at(tops,0)];
@@ -326,7 +336,7 @@ function rimAt(rings,d){
   if(!clear)return null;
   const faces=rings.flatMap((ring,k)=>ring.map((a,i)=>{
     const b=at(ring,i+1),inner=at(deck,k),l=gap(a,b)*d,nx=(b[1]-a[1])/l,nz=(a[0]-b[0])/l;
-    return {ring:/** @type {Point[]} */([a,b,at(inner,i+1),at(inner,i)]),plane:/** @type {Plane} */([nx,nz,-(nx*a[0]+nz*a[1])])};
+    return {ring:[a,b,at(inner,i+1),at(inner,i)],plane:planeOf(nx,nz,-(nx*a[0]+nz*a[1]))};
   }));
   return {faces,deck};
 }
@@ -392,7 +402,7 @@ function coveringOf(f,colour,seed){
 
 /** @param {Solid} f @param {number} scale @param {string} city @returns {Roof|null} */
 export function roofOf(f,scale,city){
-  const tall=(f.h-f.mh)/scale,rough=f.rings.map(ring=>ring.map(([x,z])=>/** @type {Point} */([x/scale,z/scale])));
+  const tall=(f.h-f.mh)/scale,rough=f.rings.map(ring=>ring.map(([x,z])=>pair(x/scale,z/scale)));
   const choice=choiceFor(f,rough,tall,f.mh/scale,cityKey(city));
   if(!choice||!choice.known&&tall-choice.rise<LEAST_WALL_M)return null;
   const rings=rough.map((ring,i)=>outlineOf(ring,i>0));
@@ -404,8 +414,8 @@ export function roofOf(f,scale,city){
   /** @type {(plane:Plane)=>Plane} */
   const lifted=([a,b,k])=>[a*rise/scale,b*rise/scale,eave+k*rise];
   const walls=rings.flatMap(ring=>ring.map((a,i)=>{
-    const b=at(ring,i+1),tops=shape.planes.length?topsAlong(shape.planes,a,b):/** @type {[number,number][]} */([[0,0],[1,0]]);
-    return {from:placed(a),to:placed(b),tops:tops.map(([t,y])=>/** @type {[number,number]} */([t,eave+Math.max(0,y)*rise]))};
+    const b=at(ring,i+1),tops=shape.planes.length?topsAlong(shape.planes,a,b):[pair(0,0),pair(1,0)];
+    return {from:placed(a),to:placed(b),tops:tops.map(([t,y])=>pair(t,eave+Math.max(0,y)*rise))};
   }));
   return {kind:choice.kind,known:choice.known,eave,top:f.h,...coveringOf(f,choice.colour,choice.seed),rings:rings.map(r=>r.map(placed)),
     faces:shape.faces.map(({ring,plane})=>({ring:ring.map(placed),plane:lifted(plane)})),walls,deck:shape.deck&&shape.deck.map(r=>r.map(placed))};

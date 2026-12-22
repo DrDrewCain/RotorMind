@@ -170,3 +170,10 @@ test("pitched roofs carry only dormers and chimneys, and flat roof props keep to
     assert.ok(back>=p.base+1.8*s,"a dormer's ridge does not reach the slope behind it");
   }
 });
+
+test("the start, crates, charger bays and delivery points stand on open ground, never on a roof",()=>{
+  const {buildings,parts}=dressed.city,solids=[...buildings,...parts];
+  const spots=[[dressed.start[0],dressed.start[1]],...dressed.boxes.map(([x,z])=>[x,z]),...dressed.chargers.flatMap(c=>c.bays.map(b=>[b.x,b.z])),...dressed.points.map(p=>[p.set?.x??p.x,p.set?.z??p.z])];
+  assert.ok(spots.length>20);
+  for(const [x,z] of spots)assert.ok(!solids.some(f=>insideRings(f.rings,x,z)),"on a building at "+x+","+z);
+});

@@ -109,7 +109,7 @@ for(const slug of ["paris","munich","amsterdam"])test("in "+slug+" the height ma
   const options={trees:false,rail:false,furniture:false},world=cityWorld(area,options),before=cityWorld(bare,options);
   let raised=0,lowered=0;
   world.heights.data.forEach((h,i)=>{if(h>before.heights.data[i])raised++;else if(h<before.heights.data[i])lowered++;});
-  assert.ok(raised<=2,raised+" cells rose; only one an outline touches at a bare corner may");
+  assert.equal(raised,0);
   assert.ok(lowered>5000,"lowered "+lowered);
   assert.equal(world.tallest,before.tallest);
   assert.ok(world.solids.length<before.solids.length*3,"boxes "+before.solids.length+" to "+world.solids.length);
