@@ -1139,6 +1139,7 @@ class Building:
     parent: str = ""
     parts: int = 0
     skip: bool = False
+    peak: float = 0.0
 
 
 @dataclass
@@ -1358,6 +1359,13 @@ def estimator(known: Sequence[Building]) -> Callable[[Building], float]:
     return estimate
 
 
+def above_base(height: float, base: float) -> tuple[float, float]:
+    if height > base:
+        return height, base
+    base = 0.0 if base >= height + LEVEL else base
+    return max(height, base + LEVEL), base
+
+
 def settle_heights(outlines: list[Building], parts: list[Building], children: dict[str, list[Building]]) -> None:
     everyone = outlines + parts
     for building in everyone:
@@ -1369,7 +1377,9 @@ def settle_heights(outlines: list[Building], parts: list[Building], children: di
         group = children.get(building.ident, [])
         building.parts = len(group)
         tops = [p.height for p in group if p.source]
-        if not building.source and tops:
+        building.peak = max(tops, default=0.0)
+        building.skip = bool(group) and coverage(building, group) >= PART_COVER
+        if not building.source and tops and building.skip:
             building.height, building.source = max(tops), "parts"
         for part in group:
             if not part.source and building.source in ("tag", "levels"):
@@ -1378,9 +1388,10 @@ def settle_heights(outlines: list[Building], parts: list[Building], children: di
     for building in everyone:
         if not building.source:
             building.height, building.source = estimate(building), "estimate"
-        if building.height <= building.base:
-            building.base = 0.0 if building.base >= building.height + LEVEL else building.base
-            building.height = max(building.height, building.base + LEVEL)
+        if building.source != "estimate":
+            building.peak = building.height
+        building.peak = building.peak and above_base(building.peak, building.base)[0]
+        building.height, building.base = above_base(building.height, building.base)
 
 
 def buildings_layer(area: Area) -> tuple[list[Building], list[Building]]:
@@ -1389,9 +1400,6 @@ def buildings_layer(area: Area) -> tuple[list[Building], list[Building]]:
     parts = [b for b in everything if b.part]
     children = link_parts(outlines, parts, area)
     settle_heights(outlines, parts, children)
-    for building in outlines:
-        group = children.get(building.ident, [])
-        building.skip = bool(group) and coverage(building, group) >= PART_COVER
     return outlines, parts
 
 
@@ -1769,8 +1777,8 @@ def landmark_item(feature: Feature, kind: str, owner: Building | None) -> Json:
     height = parse_length(feature.tags.get("height"))
     if height is not None:
         item["h"] = num(height)
-    elif owner is not None and owner.source != "estimate":
-        item["h"] = num(owner.height)
+    elif owner is not None and owner.peak:
+        item["h"] = num(owner.peak)
     if owner is not None:
         item["b"] = owner.ident
     if re.fullmatch(r"Q[0-9]{1,12}", feature.tags.get("wikidata", "")):
@@ -1791,7 +1799,7 @@ def landmarks_layer(area: Area, outlines: list[Building], parts: list[Building])
         item = landmark_item(feature, kind, owner)
         found.append((0 if "b" in item else 1 if "wd" in item else 2, item, feature.point))
     for building in outlines:
-        if building.tags.get("name") and building.height >= TALL and building.source != "estimate":
+        if building.tags.get("name") and building.peak >= TALL:
             item = landmark_item(Feature(building.ident, building.tags, building.point, building.polygon), "tower", building)
             found.append((0, item, building.point))
     for ident, (_, refs, tags) in sorted(area.store.ways.items()):

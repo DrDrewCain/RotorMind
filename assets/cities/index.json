@@ -65,8 +65,8 @@
    "counts": {
     "buildings": 10851,
     "green": 209,
-    "heightEstimated": 1294,
-    "heightFromParts": 24,
+    "heightEstimated": 1296,
+    "heightFromParts": 22,
     "heightLevels": 209,
     "heightTagged": 9324,
     "land": 41,
@@ -85,13 +85,13 @@
     "railTrackKm": 45.858
    },
    "heightShare": {
-    "real": 0.8807,
+    "real": 0.8806,
     "tagged": 0.8593
    },
    "file": "amsterdam.json.gz",
-   "bytes": 594326,
-   "rawBytes": 2330280,
-   "sha256": "026bced5ab0ecb4a59bbb996ea676eda601a5f5223953752097b1d848bf20819",
+   "bytes": 594319,
+   "rawBytes": 2330290,
+   "sha256": "7c8608fb16680d88d9ab7b0f76396d4594a7d4ac3c578584f0a366bd7b3ebf8b",
    "fingerprint": "ac1324930e26822803d244d1e23df1b1010ae7404586077a27a12ad7c06b14b6"
   },
   {
@@ -134,8 +134,8 @@
    "counts": {
     "buildings": 7091,
     "green": 251,
-    "heightEstimated": 5934,
-    "heightFromParts": 24,
+    "heightEstimated": 5935,
+    "heightFromParts": 23,
     "heightLevels": 188,
     "heightTagged": 945,
     "land": 15,
@@ -154,13 +154,13 @@
     "railTrackKm": 11.378
    },
    "heightShare": {
-    "real": 0.1632,
+    "real": 0.163,
     "tagged": 0.1333
    },
    "file": "antwerp.json.gz",
-   "bytes": 409971,
-   "rawBytes": 1809242,
-   "sha256": "71db67df6002c7cd0bd0c0c324a03909d777fefea20b8d768e9dcaa1f71d4119",
+   "bytes": 409973,
+   "rawBytes": 1809248,
+   "sha256": "94d081653064f77daee05b9b1228f38411660927ef26b25a7c6832f049f237a2",
    "fingerprint": "5f3574ddc53ee2500d44559e547f0a620a5d1867318189331c3dd4082161b534"
   },
   {
@@ -272,8 +272,8 @@
    "counts": {
     "buildings": 840,
     "green": 199,
-    "heightEstimated": 441,
-    "heightFromParts": 7,
+    "heightEstimated": 442,
+    "heightFromParts": 6,
     "heightLevels": 337,
     "heightTagged": 55,
     "land": 74,
@@ -292,13 +292,13 @@
     "railTrackKm": 31.863
    },
    "heightShare": {
-    "real": 0.475,
+    "real": 0.4738,
     "tagged": 0.0655
    },
    "file": "atlanta.json.gz",
-   "bytes": 203584,
-   "rawBytes": 786649,
-   "sha256": "0c082ea192b177fde82027f9cad3ad3e7248fa9ef112a2ab198b320a5c6d6ae4",
+   "bytes": 203577,
+   "rawBytes": 786651,
+   "sha256": "403b8b673aa3a087869be2e65ce6d36e12793aabf9ffc1796a1d59d4b0be76e0",
    "fingerprint": "0fa94fa8ad689d0b68feb2e2d85c0a96ce232e2de7018ce6ef03839a32f9a649"
   },
   {
@@ -341,8 +341,8 @@
    "counts": {
     "buildings": 2050,
     "green": 862,
-    "heightEstimated": 1239,
-    "heightFromParts": 13,
+    "heightEstimated": 1246,
+    "heightFromParts": 6,
     "heightLevels": 649,
     "heightTagged": 149,
     "land": 337,
@@ -361,13 +361,13 @@
     "railTrackKm": 10.384
    },
    "heightShare": {
-    "real": 0.3956,
+    "real": 0.3922,
     "tagged": 0.0727
    },
    "file": "auckland.json.gz",
-   "bytes": 366450,
-   "rawBytes": 1322982,
-   "sha256": "e27fba69dfba91e16a739ee91936548d3497cf081f5b581f00234bda4e1fa604",
+   "bytes": 366427,
+   "rawBytes": 1323009,
+   "sha256": "b37c6adfdb46f3c648aaa85d2c4188fe3a5f2d15d20ff811bc0222556af29dde",
    "fingerprint": "d4b9b3774043aa766230bf5a787528ba7db4ed492d130417cd3f220c104de5ae"
   },
   {
@@ -428,8 +428,8 @@
    "counts": {
     "buildings": 7152,
     "green": 335,
-    "heightEstimated": 5092,
-    "heightFromParts": 2,
+    "heightEstimated": 5093,
+    "heightFromParts": 1,
     "heightLevels": 2058,
     "heightTagged": 0,
     "land": 133,
@@ -448,13 +448,13 @@
     "railTrackKm": 3.701
    },
    "heightShare": {
-    "real": 0.288,
+    "real": 0.2879,
     "tagged": 0.0
    },
    "file": "bangkok.json.gz",
-   "bytes": 371360,
-   "rawBytes": 1590121,
-   "sha256": "10f82ed8b082e84639f871715ede2046abe68987bee70c88c14547e51cc15073",
+   "bytes": 371357,
+   "rawBytes": 1590124,
+   "sha256": "5fad010a3a94c7936fb6ddfdd8d4804bda86c032a7e2c047d29346dbff03c01b",
    "fingerprint": "7929cfdd2a44de705133172ebdf547d23bcbe37b3a1cc78c7e56ffc7ca1c9ad2"
   },
   {
@@ -527,8 +527,8 @@
    "counts": {
     "buildings": 9409,
     "green": 776,
-    "heightEstimated": 2615,
-    "heightFromParts": 39,
+    "heightEstimated": 2629,
+    "heightFromParts": 25,
     "heightLevels": 6700,
     "heightTagged": 55,
     "land": 97,
@@ -547,13 +547,13 @@
     "railTrackKm": 54.783
    },
    "heightShare": {
-    "real": 0.7221,
+    "real": 0.7206,
     "tagged": 0.0058
    },
    "file": "barcelona.json.gz",
-   "bytes": 830345,
-   "rawBytes": 3364367,
-   "sha256": "c2b89b89ab971c4a30989dd6d4c106a5b5c4affa51498e39079a263651435942",
+   "bytes": 830348,
+   "rawBytes": 3364428,
+   "sha256": "b56e3ae725ab5758b6f9c44ec49f555bf355b266b823e79a1954626b070e7ba2",
    "pieces": [
     {
      "slug": "barcelona-piece-1",
@@ -736,8 +736,8 @@
    "counts": {
     "buildings": 4335,
     "green": 189,
-    "heightEstimated": 2870,
-    "heightFromParts": 35,
+    "heightEstimated": 2875,
+    "heightFromParts": 30,
     "heightLevels": 1385,
     "heightTagged": 45,
     "land": 94,
@@ -756,13 +756,13 @@
     "railTrackKm": 8.093
    },
    "heightShare": {
-    "real": 0.3379,
+    "real": 0.3368,
     "tagged": 0.0104
    },
    "file": "belfast.json.gz",
-   "bytes": 298483,
-   "rawBytes": 1292261,
-   "sha256": "e5db95600a761858e6af405830eab19e573a72fc24724d9a7a98b4bec14d0425",
+   "bytes": 298471,
+   "rawBytes": 1292285,
+   "sha256": "b9f0e15640a8a3684c28e7f5364f0df953ad618ea4e76f5206e99fb4c6ad3281",
    "fingerprint": "5e8d0f5f062fa1e46fb8be46ed8eebab4767334738599d9996eb2ce188557da4"
   },
   {
@@ -904,8 +904,8 @@
    "counts": {
     "buildings": 4709,
     "green": 876,
-    "heightEstimated": 558,
-    "heightFromParts": 28,
+    "heightEstimated": 560,
+    "heightFromParts": 26,
     "heightLevels": 1425,
     "heightTagged": 2698,
     "land": 275,
@@ -924,13 +924,13 @@
     "railTrackKm": 66.16
    },
    "heightShare": {
-    "real": 0.8815,
+    "real": 0.8811,
     "tagged": 0.5729
    },
    "file": "berlin.json.gz",
-   "bytes": 552064,
-   "rawBytes": 2331560,
-   "sha256": "095783611ab3c79c392d84e7eab87db773962784147aedddd658cf4a2c3e23a7",
+   "bytes": 552061,
+   "rawBytes": 2331571,
+   "sha256": "3e477fcfab5f81dade3994d76313159596a2f8d13f2ea384bfb28f331ba2f205",
    "fingerprint": "a4ac8fc5fe52dc025e25318f1f99d44e577b3d05b2bd35f2a8d3d910fca2ed45"
   },
   {
@@ -1042,8 +1042,8 @@
    "counts": {
     "buildings": 1668,
     "green": 157,
-    "heightEstimated": 983,
-    "heightFromParts": 14,
+    "heightEstimated": 986,
+    "heightFromParts": 11,
     "heightLevels": 460,
     "heightTagged": 211,
     "land": 229,
@@ -1062,13 +1062,13 @@
     "railTrackKm": 27.543
    },
    "heightShare": {
-    "real": 0.4107,
+    "real": 0.4089,
     "tagged": 0.1265
    },
    "file": "birmingham.json.gz",
-   "bytes": 266438,
-   "rawBytes": 981484,
-   "sha256": "537833a26375128cced07f08fe89e1fd7e33f35582a4d2de9abe00b7231d194e",
+   "bytes": 266428,
+   "rawBytes": 981499,
+   "sha256": "94a3f0ad63444076cc0f8417e476957491eca0ef60c5c01583ac36b0a48ce38e",
    "fingerprint": "c762eac7a5c161981135a232cdfb3c9474e735e53012f70c239584600f2bdef3"
   },
   {
@@ -1180,8 +1180,8 @@
    "counts": {
     "buildings": 10060,
     "green": 474,
-    "heightEstimated": 9864,
-    "heightFromParts": 8,
+    "heightEstimated": 9866,
+    "heightFromParts": 6,
     "heightLevels": 126,
     "heightTagged": 62,
     "land": 24,
@@ -1200,13 +1200,13 @@
     "railTrackKm": 4.816
    },
    "heightShare": {
-    "real": 0.0195,
+    "real": 0.0193,
     "tagged": 0.0062
    },
    "file": "bologna.json.gz",
-   "bytes": 532167,
-   "rawBytes": 1986353,
-   "sha256": "e5e6206deabc060dafa8458346056b44e621dbfbfd038a9c3090c4e6aa7a462c",
+   "bytes": 532163,
+   "rawBytes": 1986365,
+   "sha256": "74d490a24e2f07370aed8dfd2f715bbf0cc9bab19263f048a8fb43d7b7d40a2e",
    "fingerprint": "4b96264bda8376d6635fa1d8a2c6847e8f835b8f6870c74dc20ee554fc79f137"
   },
   {
@@ -1474,8 +1474,8 @@
    "counts": {
     "buildings": 4108,
     "green": 450,
-    "heightEstimated": 2761,
-    "heightFromParts": 27,
+    "heightEstimated": 2763,
+    "heightFromParts": 25,
     "heightLevels": 1287,
     "heightTagged": 33,
     "land": 195,
@@ -1494,13 +1494,13 @@
     "railTrackKm": 3.884
    },
    "heightShare": {
-    "real": 0.3279,
+    "real": 0.3274,
     "tagged": 0.008
    },
    "file": "bristol.json.gz",
-   "bytes": 384890,
-   "rawBytes": 1459313,
-   "sha256": "c5c2dd06445b6c68b46b05769a0bdf2c0034a9b70850abdb06c80828d40287cf",
+   "bytes": 384883,
+   "rawBytes": 1459323,
+   "sha256": "205113d45421a08073b46391a4d2a048bab5a649de14b6ef2dd1affefd5f50c4",
    "fingerprint": "59643432042aa368c465e1f3886dc77b0bffe5b9d59fb1c3518caddd2e8b43d9"
   },
   {
@@ -1614,8 +1614,8 @@
    "counts": {
     "buildings": 13336,
     "green": 688,
-    "heightEstimated": 12827,
-    "heightFromParts": 13,
+    "heightEstimated": 12832,
+    "heightFromParts": 8,
     "heightLevels": 494,
     "heightTagged": 2,
     "land": 39,
@@ -1634,13 +1634,13 @@
     "railTrackKm": 1.196
    },
    "heightShare": {
-    "real": 0.0382,
+    "real": 0.0378,
     "tagged": 0.0001
    },
    "file": "bruges.json.gz",
-   "bytes": 671675,
-   "rawBytes": 2994470,
-   "sha256": "7010f5ee86e62b3644e788db68939894c8730e6b4e61011546277a68826c16f3",
+   "bytes": 671668,
+   "rawBytes": 2994487,
+   "sha256": "2630ad3233c906c67dc39c24af53234a5c8ff1d94eb5b671b154b03c2a7b45d9",
    "fingerprint": "6f284b9ed5a36c4b0e33a7a1f4facba8a98613654097001e5bd7ad272de112aa"
   },
   {
@@ -1683,8 +1683,8 @@
    "counts": {
     "buildings": 7434,
     "green": 524,
-    "heightEstimated": 6803,
-    "heightFromParts": 54,
+    "heightEstimated": 6809,
+    "heightFromParts": 48,
     "heightLevels": 561,
     "heightTagged": 16,
     "land": 141,
@@ -1703,13 +1703,13 @@
     "railTrackKm": 35.712
    },
    "heightShare": {
-    "real": 0.0849,
+    "real": 0.0841,
     "tagged": 0.0022
    },
    "file": "brussels.json.gz",
-   "bytes": 579612,
-   "rawBytes": 2331300,
-   "sha256": "29f17cb39665e6be8896276daca289b9f1b162edf90849f64e26aa7b24b3a85f",
+   "bytes": 579604,
+   "rawBytes": 2331332,
+   "sha256": "e994e8098580b548c9b48255c6e9b01e344e25a10e062d073b2e2acbe97ebba1",
    "fingerprint": "34ac0c000d90c712828a43d99b9ee40e05edc5b2377d00525583991262b51a20"
   },
   {
@@ -1821,8 +1821,8 @@
    "counts": {
     "buildings": 1739,
     "green": 188,
-    "heightEstimated": 573,
-    "heightFromParts": 8,
+    "heightEstimated": 574,
+    "heightFromParts": 7,
     "heightLevels": 1135,
     "heightTagged": 23,
     "land": 26,
@@ -1841,13 +1841,13 @@
     "railTrackKm": 29.065
    },
    "heightShare": {
-    "real": 0.6705,
+    "real": 0.6699,
     "tagged": 0.0132
    },
    "file": "budapest.json.gz",
-   "bytes": 276499,
-   "rawBytes": 1012771,
-   "sha256": "eac2f802b76e4fb00873cb54e6fc4038b9cd882441260dfc0d200092ea056d1c",
+   "bytes": 276497,
+   "rawBytes": 1012776,
+   "sha256": "b68f2d4103552ac8caf2bf69f811c8e259087785d4f730c3db4b5f5e1c53be26",
    "fingerprint": "f1a4644e5a7393a5d4970f8af8f3e601829798c8c784cb9249922650e1918754"
   },
   {
@@ -2073,8 +2073,8 @@
    "counts": {
     "buildings": 1040,
     "green": 87,
-    "heightEstimated": 386,
-    "heightFromParts": 85,
+    "heightEstimated": 389,
+    "heightFromParts": 82,
     "heightLevels": 482,
     "heightTagged": 87,
     "land": 62,
@@ -2093,13 +2093,13 @@
     "railTrackKm": 13.628
    },
    "heightShare": {
-    "real": 0.6288,
+    "real": 0.626,
     "tagged": 0.0837
    },
    "file": "calgary.json.gz",
-   "bytes": 210100,
-   "rawBytes": 802407,
-   "sha256": "86d8b8370ff3f4aaf81eb815f325d87aff493da83fbfde9bc96534cb300c666f",
+   "bytes": 210107,
+   "rawBytes": 802422,
+   "sha256": "c973f879626644cf17f8ef17045416893dae3f68b992a50dd9faefe0dba785e9",
    "fingerprint": "c2b1b328a8c8c0a58c7803ad9dfb9c87b95df2e80767c6261be4032aa952c7e8"
   },
   {
@@ -2142,8 +2142,8 @@
    "counts": {
     "buildings": 2796,
     "green": 173,
-    "heightEstimated": 2261,
-    "heightFromParts": 10,
+    "heightEstimated": 2263,
+    "heightFromParts": 8,
     "heightLevels": 462,
     "heightTagged": 63,
     "land": 31,
@@ -2162,13 +2162,13 @@
     "railTrackKm": 23.043
    },
    "heightShare": {
-    "real": 0.1913,
+    "real": 0.1906,
     "tagged": 0.0225
    },
    "file": "cape-town.json.gz",
-   "bytes": 258647,
-   "rawBytes": 982699,
-   "sha256": "7953d9fab69d2e83cdaac93b37aef0c590e20eaed035bee799c9c9b07f2475aa",
+   "bytes": 258640,
+   "rawBytes": 982705,
+   "sha256": "e9e4d5b99117b74ab049481d40f6d5964444ffe9678a6a10c6fec90ff56131d3",
    "fingerprint": "640cbb0c4659b883c13c8d78902d39e5ef37f5339bdf947ac5d12369c768c5e9"
   },
   {
@@ -2286,8 +2286,8 @@
    "counts": {
     "buildings": 3507,
     "green": 2987,
-    "heightEstimated": 1916,
-    "heightFromParts": 74,
+    "heightEstimated": 1930,
+    "heightFromParts": 60,
     "heightLevels": 1301,
     "heightTagged": 216,
     "landmarks": 292,
@@ -2304,13 +2304,13 @@
     "railTrackKm": 70.393
    },
    "heightShare": {
-    "real": 0.4537,
+    "real": 0.4497,
     "tagged": 0.0616
    },
    "file": "chicago-downtown.json.gz",
-   "bytes": 742747,
-   "rawBytes": 3010748,
-   "sha256": "42748518d7b757275a85c0bef3f01a0bcf4b30c45fa84f7036169f5b99791b4e",
+   "bytes": 742756,
+   "rawBytes": 3010786,
+   "sha256": "02fd0b1b04a111ee277a31ae9a29e3aa1c2b218b5f21cd93796e34e192514268",
    "fingerprint": "fe4b9ca8b75abea86c867b0bef9c284f9cea852bab1a59ff9b2d482ae0005d4e"
   },
   {
@@ -2353,8 +2353,8 @@
    "counts": {
     "buildings": 553,
     "green": 145,
-    "heightEstimated": 292,
-    "heightFromParts": 7,
+    "heightEstimated": 293,
+    "heightFromParts": 6,
     "heightLevels": 217,
     "heightTagged": 37,
     "land": 38,
@@ -2373,13 +2373,13 @@
     "railTrackKm": 23.744
    },
    "heightShare": {
-    "real": 0.472,
+    "real": 0.4702,
     "tagged": 0.0669
    },
    "file": "cleveland.json.gz",
-   "bytes": 119945,
-   "rawBytes": 423678,
-   "sha256": "2533d6ff0dfcb54f31b9589560e45f267cb52a73f6a3d01ca46f12cde1e795ab",
+   "bytes": 119946,
+   "rawBytes": 423683,
+   "sha256": "8002bbd7dbe0ed1fa7384a64a509934c18d3918ec9c8f71d97474363e250efae",
    "fingerprint": "d8443b06013a07d88d4fd7a46f1c2836f67aaef43a152aa16b46768caa061e83"
   },
   {
@@ -2424,8 +2424,8 @@
    "counts": {
     "buildings": 4971,
     "green": 230,
-    "heightEstimated": 2374,
-    "heightFromParts": 72,
+    "heightEstimated": 2381,
+    "heightFromParts": 65,
     "heightLevels": 2473,
     "heightTagged": 52,
     "land": 40,
@@ -2444,13 +2444,13 @@
     "railTrackKm": 31.777
    },
    "heightShare": {
-    "real": 0.5224,
+    "real": 0.521,
     "tagged": 0.0105
    },
    "file": "cologne.json.gz",
-   "bytes": 380889,
-   "rawBytes": 1568914,
-   "sha256": "53aa958930b463ab483af0ec1f29c9411d54a3fa5fba9d883c5d3aa05fbffe64",
+   "bytes": 380895,
+   "rawBytes": 1568951,
+   "sha256": "78f427cfcc88b9a321ac5a5a92128fff5d3189be758b5de29c25ebae7b6e56c6",
    "fingerprint": "f6e087fa6ac16a20c132d3e725f538f49f6cd6a51960daad2e44959f3e6d529a"
   },
   {
@@ -2493,8 +2493,8 @@
    "counts": {
     "buildings": 2306,
     "green": 424,
-    "heightEstimated": 1862,
-    "heightFromParts": 20,
+    "heightEstimated": 1866,
+    "heightFromParts": 16,
     "heightLevels": 344,
     "heightTagged": 80,
     "land": 77,
@@ -2513,13 +2513,13 @@
     "railTrackKm": 25.925
    },
    "heightShare": {
-    "real": 0.1925,
+    "real": 0.1908,
     "tagged": 0.0347
    },
    "file": "copenhagen.json.gz",
-   "bytes": 289306,
-   "rawBytes": 1026633,
-   "sha256": "256e924e9c9e22678fe46e0ff2f50ac3bba4f97cdfee34ae2acbb44c6427737b",
+   "bytes": 289303,
+   "rawBytes": 1026649,
+   "sha256": "8603defbd10eb23e55572afc2fc44567156357579b1f64bd3b2cfd6df1f054d6",
    "fingerprint": "a0dd46223c2da0f10c1026abfeb4a61e4954dd73ce331dcfbfbc5a83ab2cbfe0"
   },
   {
@@ -2562,8 +2562,8 @@
    "counts": {
     "buildings": 1751,
     "green": 1733,
-    "heightEstimated": 677,
-    "heightFromParts": 7,
+    "heightEstimated": 678,
+    "heightFromParts": 6,
     "heightLevels": 659,
     "heightTagged": 408,
     "land": 58,
@@ -2582,13 +2582,13 @@
     "railTrackKm": 7.462
    },
    "heightShare": {
-    "real": 0.6134,
+    "real": 0.6128,
     "tagged": 0.233
    },
    "file": "denver.json.gz",
    "bytes": 502363,
-   "rawBytes": 2439201,
-   "sha256": "f04a23118c298f7292cfc6b3ad780a7f820edb52cf83036dc09b18b2abbf5b14",
+   "rawBytes": 2439204,
+   "sha256": "8ea0cd0ad10cd2f8f30e72b76f3c30d731f3981dac011ff26e27f66ef11dc3e8",
    "fingerprint": "d6897ae556af9bea2245f73bee38e337fb9021f69c28a33b622f8fbe17627a18"
   },
   {
@@ -2700,8 +2700,8 @@
    "counts": {
     "buildings": 2235,
     "green": 236,
-    "heightEstimated": 1676,
-    "heightFromParts": 6,
+    "heightEstimated": 1677,
+    "heightFromParts": 5,
     "heightLevels": 274,
     "heightTagged": 279,
     "land": 10,
@@ -2720,13 +2720,13 @@
     "railTrackKm": 13.833
    },
    "heightShare": {
-    "real": 0.2501,
+    "real": 0.2497,
     "tagged": 0.1248
    },
    "file": "doha.json.gz",
-   "bytes": 185730,
-   "rawBytes": 724114,
-   "sha256": "93201725e1fbaaeecb227198296eb40a1a8d2088b994ab4039007d7228961cd7",
+   "bytes": 185728,
+   "rawBytes": 724119,
+   "sha256": "7c08ab1b790a6082c128ae18dc9c1f2ecb7cf4ef595ab816a63688e944ded66f",
    "fingerprint": "0d9727fcc81975cba6d5d14335b9e19d6ced9073d8d0bbb2c6f3e0b09b440e72"
   },
   {
@@ -2769,8 +2769,8 @@
    "counts": {
     "buildings": 608,
     "green": 676,
-    "heightEstimated": 117,
-    "heightFromParts": 31,
+    "heightEstimated": 118,
+    "heightFromParts": 30,
     "heightLevels": 237,
     "heightTagged": 223,
     "land": 54,
@@ -2789,13 +2789,13 @@
     "railTrackKm": 23.582
    },
    "heightShare": {
-    "real": 0.8076,
+    "real": 0.8059,
     "tagged": 0.3668
    },
    "file": "dresden.json.gz",
-   "bytes": 256554,
-   "rawBytes": 962133,
-   "sha256": "7a8399ed784c16bd7421c0c0fbb2e8ce0ea1843fdfc1215331357f8635f96fd6",
+   "bytes": 256556,
+   "rawBytes": 962138,
+   "sha256": "4cca7dcab83bd30fdf1639e834362090c1b66cad2f2d825478949b93984409d4",
    "fingerprint": "4f14c88ce1e30e2c40c3859e780df82755a73112c41f705d1953c4a7ab6b94e6"
   },
   {
@@ -2856,8 +2856,8 @@
    "counts": {
     "buildings": 1089,
     "green": 95,
-    "heightEstimated": 819,
-    "heightFromParts": 16,
+    "heightEstimated": 832,
+    "heightFromParts": 3,
     "heightLevels": 43,
     "heightTagged": 211,
     "land": 82,
@@ -2876,13 +2876,13 @@
     "railTrackKm": 4.081
    },
    "heightShare": {
-    "real": 0.2479,
+    "real": 0.236,
     "tagged": 0.1938
    },
    "file": "dubai.json.gz",
-   "bytes": 137243,
-   "rawBytes": 481885,
-   "sha256": "b364b06377727a974df27070453627041c8617afa6d3996bdcda26b6841c4e5c",
+   "bytes": 137241,
+   "rawBytes": 481940,
+   "sha256": "3709268add962043815fb8e9f5d150f215875361dc0272177dc6f61fc975a560",
    "fingerprint": "c0bd517565b4d3c1d5296626aee988c60ff734246e0ddfdbf9f2210ca68dd335"
   },
   {
@@ -2925,8 +2925,8 @@
    "counts": {
     "buildings": 5107,
     "green": 338,
-    "heightEstimated": 3073,
-    "heightFromParts": 38,
+    "heightEstimated": 3080,
+    "heightFromParts": 31,
     "heightLevels": 1966,
     "heightTagged": 30,
     "land": 204,
@@ -2945,13 +2945,13 @@
     "railTrackKm": 13.449
    },
    "heightShare": {
-    "real": 0.3983,
+    "real": 0.3969,
     "tagged": 0.0059
    },
    "file": "dublin.json.gz",
-   "bytes": 439184,
-   "rawBytes": 1764377,
-   "sha256": "08cbd50639e1594de758a290644a95fb1c19af50802354fd7d1e6f0dab8535e8",
+   "bytes": 439185,
+   "rawBytes": 1764412,
+   "sha256": "e383bc8314bf65fe3b7bdac582c46cbc8f96ac2f0adcd2c7bf149c24a898dd67",
    "fingerprint": "bb6bc2ef5fbd6d7e43d8fda985745677135ff0322a1563d46c18caaa14334292"
   },
   {
@@ -3063,8 +3063,8 @@
    "counts": {
     "buildings": 3643,
     "green": 1406,
-    "heightEstimated": 2170,
-    "heightFromParts": 65,
+    "heightEstimated": 2172,
+    "heightFromParts": 63,
     "heightLevels": 1281,
     "heightTagged": 127,
     "land": 56,
@@ -3083,13 +3083,13 @@
     "railTrackKm": 15.049
    },
    "heightShare": {
-    "real": 0.4043,
+    "real": 0.4038,
     "tagged": 0.0349
    },
    "file": "edinburgh.json.gz",
-   "bytes": 384443,
-   "rawBytes": 1482384,
-   "sha256": "447093ba6a6f2cef46d7bcd4019ac21e23760ceade1e599fc1d2fa701e648f6a",
+   "bytes": 384455,
+   "rawBytes": 1482392,
+   "sha256": "d28fb8cdf1304d049530ecde4725bbc53cd01d52e51ab4f1fe8b939cb7250cc3",
    "fingerprint": "29dc9dd600ed81bc5dc2fce6b97dc3efd6c0b1acfd7ad5970deb17527ba41d57"
   },
   {
@@ -3132,8 +3132,8 @@
    "counts": {
     "buildings": 6304,
     "green": 345,
-    "heightEstimated": 5235,
-    "heightFromParts": 3,
+    "heightEstimated": 5237,
+    "heightFromParts": 1,
     "heightLevels": 1060,
     "heightTagged": 6,
     "land": 6,
@@ -3152,13 +3152,13 @@
     "railTrackKm": 11.103
    },
    "heightShare": {
-    "real": 0.1696,
+    "real": 0.1693,
     "tagged": 0.001
    },
    "file": "florence.json.gz",
-   "bytes": 430891,
-   "rawBytes": 1593165,
-   "sha256": "1de6a20b69b3531bce7221053efbdb50afc592ae4e370aeb910b30fe61bcbb3a",
+   "bytes": 430885,
+   "rawBytes": 1593175,
+   "sha256": "27a84581bcc35b77d5079cff274c60b1a2568ed8ca624993e531ea46b030d096",
    "fingerprint": "7775a2af97e4a8c26120fac646a7ba045da70368c2bab842fccb0dc6b514c910"
   },
   {
@@ -3203,8 +3203,8 @@
    "counts": {
     "buildings": 3852,
     "green": 144,
-    "heightEstimated": 2701,
-    "heightFromParts": 33,
+    "heightEstimated": 2702,
+    "heightFromParts": 32,
     "heightLevels": 1083,
     "heightTagged": 35,
     "land": 45,
@@ -3223,13 +3223,13 @@
     "railTrackKm": 27.99
    },
    "heightShare": {
-    "real": 0.2988,
+    "real": 0.2985,
     "tagged": 0.0091
    },
    "file": "frankfurt.json.gz",
-   "bytes": 385565,
-   "rawBytes": 1517547,
-   "sha256": "9183dc6acb97af45b6cff8612d2c66f195444677a0f8a4be134ee34cd016d257",
+   "bytes": 385562,
+   "rawBytes": 1517553,
+   "sha256": "2b444543ca315123a1ccc9272f28a12405c20620c744e878ac478065f9eb8e58",
    "fingerprint": "78d083d2a287cf6e43283eb2326b8045e3bf5cb91ff36ce08d270eac5403cc1b"
   },
   {
@@ -3272,8 +3272,8 @@
    "counts": {
     "buildings": 2268,
     "green": 661,
-    "heightEstimated": 800,
-    "heightFromParts": 30,
+    "heightEstimated": 802,
+    "heightFromParts": 28,
     "heightLevels": 1385,
     "heightTagged": 53,
     "land": 253,
@@ -3292,13 +3292,13 @@
     "railTrackKm": 22.385
    },
    "heightShare": {
-    "real": 0.6473,
+    "real": 0.6464,
     "tagged": 0.0234
    },
    "file": "gdansk.json.gz",
-   "bytes": 343587,
-   "rawBytes": 1365131,
-   "sha256": "e6f41634568c81d373fdc88ae393e63c03ef1ef0e3773512baa8aef63e8921c0",
+   "bytes": 343589,
+   "rawBytes": 1365140,
+   "sha256": "1873759e47fb26a4db2d2aea44ab8b9668c0d01d527ea74671d500732ec8dd7e",
    "fingerprint": "e4ca6f9e9c94782c232f91eee981fad3db8e984e53d8a7a07c6a6b6d446079e1"
   },
   {
@@ -3410,8 +3410,8 @@
    "counts": {
     "buildings": 1549,
     "green": 203,
-    "heightEstimated": 997,
-    "heightFromParts": 12,
+    "heightEstimated": 999,
+    "heightFromParts": 10,
     "heightLevels": 508,
     "heightTagged": 32,
     "land": 82,
@@ -3430,13 +3430,13 @@
     "railTrackKm": 27.657
    },
    "heightShare": {
-    "real": 0.3564,
+    "real": 0.3551,
     "tagged": 0.0207
    },
    "file": "glasgow.json.gz",
-   "bytes": 188173,
-   "rawBytes": 705327,
-   "sha256": "6bc162a65e445e1aeb2529398b872004fc68e75387e733a90728feb71a7d09c3",
+   "bytes": 188162,
+   "rawBytes": 705336,
+   "sha256": "578c606728b01e770c4465aded4d68dde42361d7d13c55c0129f0dec0fef7cbc",
    "fingerprint": "8444e572f519340a60d904784b8f78f3a415799cf6c1907e6f4a24099c5bbb5a"
   },
   {
@@ -3479,8 +3479,8 @@
    "counts": {
     "buildings": 1178,
     "green": 271,
-    "heightEstimated": 741,
-    "heightFromParts": 10,
+    "heightEstimated": 742,
+    "heightFromParts": 9,
     "heightLevels": 313,
     "heightTagged": 114,
     "land": 49,
@@ -3499,13 +3499,13 @@
     "railTrackKm": 33.225
    },
    "heightShare": {
-    "real": 0.371,
+    "real": 0.3701,
     "tagged": 0.0968
    },
    "file": "gothenburg.json.gz",
-   "bytes": 227370,
-   "rawBytes": 820977,
-   "sha256": "53db4d712afca48c90906ea674f86d8d6915c6c3e3bc5c270f7faf913d713b52",
+   "bytes": 227366,
+   "rawBytes": 820979,
+   "sha256": "fafaf2da9843f8d2a632307df1bc12c6efcc0d5f04ec3e79a143e8ed6501bec6",
    "fingerprint": "caa9d3c80d4f0f6ca2dbe27b7dc3703303fee1d65c7de20b1a33485894adab12"
   },
   {
@@ -3548,8 +3548,8 @@
    "counts": {
     "buildings": 1706,
     "green": 448,
-    "heightEstimated": 673,
-    "heightFromParts": 32,
+    "heightEstimated": 676,
+    "heightFromParts": 29,
     "heightLevels": 827,
     "heightTagged": 174,
     "land": 79,
@@ -3568,13 +3568,13 @@
     "railTrackKm": 28.052
    },
    "heightShare": {
-    "real": 0.6055,
+    "real": 0.6038,
     "tagged": 0.102
    },
    "file": "hamburg.json.gz",
-   "bytes": 324779,
-   "rawBytes": 1215403,
-   "sha256": "7637ff9b4d49a0020365e1daf6a4ae2f53af4d7cf68168ea0d0ef24972a647d3",
+   "bytes": 324773,
+   "rawBytes": 1215417,
+   "sha256": "13fc24c7f87c15333542c7cfd0740e5d73ca37ee9ee2e01037620b71112c72ab",
    "fingerprint": "8ca7188efcea623aeabcd8cdf71fe9606d6f878d557530a88765864dcc63afa7"
   },
   {
@@ -3686,8 +3686,8 @@
    "counts": {
     "buildings": 1082,
     "green": 998,
-    "heightEstimated": 416,
-    "heightFromParts": 11,
+    "heightEstimated": 417,
+    "heightFromParts": 10,
     "heightLevels": 630,
     "heightTagged": 25,
     "land": 189,
@@ -3706,13 +3706,13 @@
     "railTrackKm": 41.986
    },
    "heightShare": {
-    "real": 0.6155,
+    "real": 0.6146,
     "tagged": 0.0231
    },
    "file": "helsinki.json.gz",
-   "bytes": 388486,
-   "rawBytes": 1510083,
-   "sha256": "255838ff5016f0affe00908438459fc084aea9809b7ddaf6af5416ed35d9f1cf",
+   "bytes": 388484,
+   "rawBytes": 1510087,
+   "sha256": "fe43e51099fe7ae6c1b7e26289dfa47265889fd3a092bab6cf0d7619e01b1118",
    "fingerprint": "d7e408f71e9b0af98ab2e84c8480bc23fffa3071d61b09e81eccec28983babfc"
   },
   {
@@ -3785,8 +3785,8 @@
    "counts": {
     "buildings": 4056,
     "green": 599,
-    "heightEstimated": 1922,
-    "heightFromParts": 38,
+    "heightEstimated": 1924,
+    "heightFromParts": 36,
     "heightLevels": 1864,
     "heightTagged": 232,
     "land": 1011,
@@ -3805,13 +3805,13 @@
     "railTrackKm": 52.758
    },
    "heightShare": {
-    "real": 0.5261,
+    "real": 0.5256,
     "tagged": 0.0572
    },
    "file": "hong-kong.json.gz",
    "bytes": 757829,
-   "rawBytes": 2911575,
-   "sha256": "0fe4681ad2c2da247f4760b66a6c67c75ea90c64bb3936e1569e73f9c89cfa8e",
+   "rawBytes": 2911585,
+   "sha256": "5cd21cd4c79424b91f8e80a3de77db7e201092503a34b3a4dad014f328148f4b",
    "fingerprint": "3c44c2cbe9fcce07e3a36338768e07553ccdd5c7bfcd729798b8a46ecac651b8"
   },
   {
@@ -3884,8 +3884,8 @@
    "counts": {
     "buildings": 6159,
     "green": 149,
-    "heightEstimated": 5943,
-    "heightFromParts": 5,
+    "heightEstimated": 5944,
+    "heightFromParts": 4,
     "heightLevels": 160,
     "heightTagged": 51,
     "land": 54,
@@ -3904,13 +3904,13 @@
     "railTrackKm": 24.898
    },
    "heightShare": {
-    "real": 0.0351,
+    "real": 0.0349,
     "tagged": 0.0083
    },
    "file": "istanbul.json.gz",
-   "bytes": 363811,
-   "rawBytes": 1407540,
-   "sha256": "c8a45c050ff2faa1b26af78d7789b26c8fa58ded32081ee594e8e154f1faf5ab",
+   "bytes": 363812,
+   "rawBytes": 1407545,
+   "sha256": "478ddca27873f056679fec9cf2d333adaebdbd8fd932456be6309f3a5942a0a2",
    "fingerprint": "b1fd4371184b1126c2edf637d2d44ad949d0d1581e1e4a5097258f4bad978714"
   },
   {
@@ -3953,8 +3953,8 @@
    "counts": {
     "buildings": 899,
     "green": 31,
-    "heightEstimated": 430,
-    "heightFromParts": 189,
+    "heightEstimated": 438,
+    "heightFromParts": 181,
     "heightLevels": 47,
     "heightTagged": 233,
     "land": 20,
@@ -3973,13 +3973,13 @@
     "railTrackKm": 54.346
    },
    "heightShare": {
-    "real": 0.5217,
+    "real": 0.5128,
     "tagged": 0.2592
    },
    "file": "johannesburg.json.gz",
-   "bytes": 137632,
-   "rawBytes": 546384,
-   "sha256": "81a6a025024ab79a94c8e09599fb912fa4951d1604b3f1a979c102e43c9892b3",
+   "bytes": 137650,
+   "rawBytes": 546416,
+   "sha256": "308ca7c2b6ab4d96438d839fb0ff1a41e14589313c04f05858dd9b73295547c1",
    "fingerprint": "e3590bacc82a53bb4070c6d99118175a20a88cc8cea427dd5e5f9bdfa3952de2"
   },
   {
@@ -4022,8 +4022,8 @@
    "counts": {
     "buildings": 1200,
     "green": 1516,
-    "heightEstimated": 797,
-    "heightFromParts": 15,
+    "heightEstimated": 804,
+    "heightFromParts": 8,
     "heightLevels": 224,
     "heightTagged": 164,
     "land": 275,
@@ -4042,13 +4042,13 @@
     "railTrackKm": 10.12
    },
    "heightShare": {
-    "real": 0.3358,
+    "real": 0.33,
     "tagged": 0.1367
    },
    "file": "kansas-city.json.gz",
-   "bytes": 287724,
-   "rawBytes": 1080284,
-   "sha256": "385676848aaf22acbb226de1ea36fc96fb6a4860ee37fa5b62bc41655ad7ee9c",
+   "bytes": 287707,
+   "rawBytes": 1080312,
+   "sha256": "3ef75dcc85249dabfadbaea594b179f1fe75cc2928484d1349eaaaece28670c3",
    "fingerprint": "05395f77b677ffb0072356a08acd473ea94436a2210a28d12c81c3827a4abdbb"
   },
   {
@@ -4091,8 +4091,8 @@
    "counts": {
     "buildings": 4039,
     "green": 1699,
-    "heightEstimated": 1370,
-    "heightFromParts": 20,
+    "heightEstimated": 1372,
+    "heightFromParts": 18,
     "heightLevels": 2430,
     "heightTagged": 219,
     "land": 86,
@@ -4111,13 +4111,13 @@
     "railTrackKm": 31.431
    },
    "heightShare": {
-    "real": 0.6608,
+    "real": 0.6603,
     "tagged": 0.0542
    },
    "file": "krakow.json.gz",
-   "bytes": 498158,
-   "rawBytes": 1829995,
-   "sha256": "db6bb9be5ea976c28dbb19cdef37487cfc7829e78b7726e13f9128e639fc5fdf",
+   "bytes": 498154,
+   "rawBytes": 1830005,
+   "sha256": "0295a3d0673570d3ea0b03e16ab94ffd6a58e952e5d472d476adda83fd4b03aa",
    "fingerprint": "8d628395d3a42aad1a08b6d65dd37a2612b45c11109486f140da4020bce130d1"
   },
   {
@@ -4160,8 +4160,8 @@
    "counts": {
     "buildings": 3337,
     "green": 199,
-    "heightEstimated": 2397,
-    "heightFromParts": 41,
+    "heightEstimated": 2401,
+    "heightFromParts": 37,
     "heightLevels": 443,
     "heightTagged": 456,
     "land": 312,
@@ -4180,13 +4180,13 @@
     "railTrackKm": 26.749
    },
    "heightShare": {
-    "real": 0.2817,
+    "real": 0.2805,
     "tagged": 0.1366
    },
    "file": "kuala-lumpur.json.gz",
-   "bytes": 423895,
-   "rawBytes": 1656233,
-   "sha256": "eafc112ef0d4794f3ae61eed76ae6fe2f1dc5d3d93b2b904078414a9b8bc5d83",
+   "bytes": 423883,
+   "rawBytes": 1656249,
+   "sha256": "8db5abefe64e5506ca2de936b696f1c318c12af787cf716c7b44c2460244656c",
    "fingerprint": "3858b4bfa09f298ebae2613fa571ad73b7800091bd46dd9c5124ad685eb96648"
   },
   {
@@ -4318,8 +4318,8 @@
    "counts": {
     "buildings": 21295,
     "green": 510,
-    "heightEstimated": 19979,
-    "heightFromParts": 4,
+    "heightEstimated": 19980,
+    "heightFromParts": 3,
     "heightLevels": 1179,
     "heightTagged": 133,
     "land": 38,
@@ -4343,8 +4343,8 @@
    },
    "file": "kyoto.json.gz",
    "bytes": 663292,
-   "rawBytes": 2768734,
-   "sha256": "3fcb8941c6d3e1d5e4b945f3289e4d39cf2bb8689b820f29faf1b1198e720a94",
+   "rawBytes": 2768737,
+   "sha256": "9a966d707801d621fea8725ffe4b678e44f164e37d017f1643880b5caa254b2e",
    "fingerprint": "0312800a02594e4d2bda1ab44905d35e5f3b3c832e7c8444718df9332bff39b6"
   },
   {
@@ -4417,8 +4417,8 @@
    "counts": {
     "buildings": 629,
     "green": 71,
-    "heightEstimated": 429,
-    "heightFromParts": 11,
+    "heightEstimated": 433,
+    "heightFromParts": 7,
     "heightLevels": 123,
     "heightTagged": 66,
     "land": 38,
@@ -4437,13 +4437,13 @@
     "railTrackKm": 10.423
    },
    "heightShare": {
-    "real": 0.318,
+    "real": 0.3116,
     "tagged": 0.1049
    },
    "file": "las-vegas.json.gz",
-   "bytes": 178398,
-   "rawBytes": 671903,
-   "sha256": "9fe3fdfd6d6f130a622f59ec77c56b210f65c7d88a48b83bd33a1f7c2aa95aaf",
+   "bytes": 178402,
+   "rawBytes": 671920,
+   "sha256": "504009975b850710d78a60435ab7520b29951b151c7e76755dd64c21ad3e3f1b",
    "fingerprint": "29c04743e9efeab7659700a840f421a80f31db9f3acf602c1f82a20a08ae0e86"
   },
   {
@@ -4486,8 +4486,8 @@
    "counts": {
     "buildings": 1778,
     "green": 500,
-    "heightEstimated": 535,
-    "heightFromParts": 18,
+    "heightEstimated": 538,
+    "heightFromParts": 15,
     "heightLevels": 1127,
     "heightTagged": 98,
     "land": 133,
@@ -4506,13 +4506,13 @@
     "railTrackKm": 37.04
    },
    "heightShare": {
-    "real": 0.6991,
+    "real": 0.6974,
     "tagged": 0.0551
    },
    "file": "leipzig.json.gz",
-   "bytes": 323337,
-   "rawBytes": 1310075,
-   "sha256": "26e919932b831dd6e1ba4053c711d75819a185692460b5800a975cf214213942",
+   "bytes": 323334,
+   "rawBytes": 1310088,
+   "sha256": "5a36a285874603f4d627dee8074e6fe92db8f3b85677659f41cde42bf6d8da36",
    "fingerprint": "a73ebfc9024ac277506f5fa3f262a8324e86a0a9f51bac5d833c7725e37c0c7f"
   },
   {
@@ -4555,8 +4555,8 @@
    "counts": {
     "buildings": 4578,
     "green": 352,
-    "heightEstimated": 3356,
-    "heightFromParts": 10,
+    "heightEstimated": 3358,
+    "heightFromParts": 8,
     "heightLevels": 97,
     "heightTagged": 1115,
     "land": 24,
@@ -4575,13 +4575,13 @@
     "railTrackKm": 6.569
    },
    "heightShare": {
-    "real": 0.2669,
+    "real": 0.2665,
     "tagged": 0.2436
    },
    "file": "lima.json.gz",
-   "bytes": 258852,
-   "rawBytes": 997810,
-   "sha256": "22ea2ead3089cf71944bfee607a05704094693b182e0a304c4bb8445adfbe556",
+   "bytes": 258849,
+   "rawBytes": 997818,
+   "sha256": "1be0f558b29925fc3a1f7db3ee8dd1e1f836cf3027a46c02301c736f877a2868",
    "fingerprint": "c0c83f4c42b6150ef767a43cbe8f021434df3d5661f3376105e64e3ec0f4fc89"
   },
   {
@@ -4624,8 +4624,8 @@
    "counts": {
     "buildings": 7166,
     "green": 329,
-    "heightEstimated": 4868,
-    "heightFromParts": 4,
+    "heightEstimated": 4869,
+    "heightFromParts": 3,
     "heightLevels": 1917,
     "heightTagged": 377,
     "land": 74,
@@ -4644,13 +4644,13 @@
     "railTrackKm": 37.431
    },
    "heightShare": {
-    "real": 0.3207,
+    "real": 0.3205,
     "tagged": 0.0526
    },
    "file": "lisbon.json.gz",
-   "bytes": 449754,
-   "rawBytes": 1775574,
-   "sha256": "99c55ed917643103a75a3078cd7e13bf58053a54db938e1c629e9a3138522574",
+   "bytes": 449749,
+   "rawBytes": 1775580,
+   "sha256": "8497ff562ff88227af71efe25a4155641f16fdc6a425e3aff468eb9e7b57856f",
    "fingerprint": "794835fad60b3df96c18b99976ef16f4ac9a9ec4a7bdf04e538424d90191c451"
   },
   {
@@ -4693,8 +4693,8 @@
    "counts": {
     "buildings": 1673,
     "green": 241,
-    "heightEstimated": 1470,
-    "heightFromParts": 37,
+    "heightEstimated": 1471,
+    "heightFromParts": 36,
     "heightLevels": 113,
     "heightTagged": 53,
     "land": 76,
@@ -4713,13 +4713,13 @@
     "railTrackKm": 13.053
    },
    "heightShare": {
-    "real": 0.1213,
+    "real": 0.1207,
     "tagged": 0.0317
    },
    "file": "liverpool.json.gz",
-   "bytes": 237796,
-   "rawBytes": 881954,
-   "sha256": "2003092d6168f6cf78c96ab1850643c51f98666a051fa2a9f9c4879ac2472f94",
+   "bytes": 237790,
+   "rawBytes": 881959,
+   "sha256": "3f7f4fdfc6eb4673e8e37d3c745ee3afb1b05caa1065f7e5f863ddfabdf217e8",
    "fingerprint": "35230c139b500ceb6910c58ff878b0fbe68e190a8b41138d03b13fe109877b30"
   },
   {
@@ -4894,8 +4894,8 @@
    "counts": {
     "buildings": 5470,
     "green": 667,
-    "heightEstimated": 2912,
-    "heightFromParts": 225,
+    "heightEstimated": 2951,
+    "heightFromParts": 186,
     "heightLevels": 2144,
     "heightTagged": 189,
     "land": 486,
@@ -4914,19 +4914,19 @@
     "railTrackKm": 116.458
    },
    "heightShare": {
-    "real": 0.4676,
+    "real": 0.4605,
     "tagged": 0.0346
    },
    "file": "london.json.gz",
-   "bytes": 547242,
-   "rawBytes": 2070932,
-   "sha256": "9eb77a27f0cab9032f4501b9af384a3784b4658dd5449a9aa636144f4e83a5cf",
+   "bytes": 547259,
+   "rawBytes": 2071050,
+   "sha256": "92dbfae5503cb0ddf42beb8734026eb146d7834b5167eda4ea5d62669ad59ac1",
    "pieces": [
     {
      "slug": "london-piece-1",
      "file": "london-piece-1.json.gz",
-     "bytes": 469895,
-     "sha256": "8a4a9457b50465af0e898245c7c1dbee0c5671ff42867cc46ab0fdfd469f1abc"
+     "bytes": 469920,
+     "sha256": "a32f3fdafd8c76e44c455e46c00da91d45966971f2e6828ab71416da539bd7de"
     }
    ],
    "fingerprint": "b692106b7e0e2d70dd8fac76615915e7e461a327febe8f7c75490b97a42aca0b"
@@ -4991,8 +4991,8 @@
    "counts": {
     "buildings": 1981,
     "green": 197,
-    "heightEstimated": 127,
-    "heightFromParts": 6,
+    "heightEstimated": 130,
+    "heightFromParts": 3,
     "heightLevels": 66,
     "heightTagged": 1782,
     "land": 65,
@@ -5011,13 +5011,13 @@
     "railTrackKm": 14.486
    },
    "heightShare": {
-    "real": 0.9359,
+    "real": 0.9344,
     "tagged": 0.8995
    },
    "file": "los-angeles.json.gz",
-   "bytes": 293436,
-   "rawBytes": 1079286,
-   "sha256": "59fb5a686287f5f3bf20c68f4c51efbba202b3125cad0ff3fc03ca2fd1d835f8",
+   "bytes": 293426,
+   "rawBytes": 1079294,
+   "sha256": "658ecf55602ef4e1cb73091189928ae5a6086b0bcd8532255a104d0e3670c3ce",
    "fingerprint": "952c3f8ab7ef5cac05a45be8351a88d9e99bd0049abc092fc99d3e072d0c9041"
   },
   {
@@ -5060,8 +5060,8 @@
    "counts": {
     "buildings": 5581,
     "green": 416,
-    "heightEstimated": 3954,
-    "heightFromParts": 11,
+    "heightEstimated": 3955,
+    "heightFromParts": 10,
     "heightLevels": 1598,
     "heightTagged": 18,
     "land": 6,
@@ -5080,13 +5080,13 @@
     "railTrackKm": 14.507
    },
    "heightShare": {
-    "real": 0.2915,
+    "real": 0.2913,
     "tagged": 0.0032
    },
    "file": "lyon.json.gz",
-   "bytes": 487600,
-   "rawBytes": 1872217,
-   "sha256": "0311fb848be7edec52ca5d563add319efc447d69fa68e59c6a5aeb007a8a14a7",
+   "bytes": 487601,
+   "rawBytes": 1872222,
+   "sha256": "20bfdd7572857183716c89d6a138cba1eda278be9e420c357447497b24e1aece",
    "fingerprint": "3bb35cddd76f546d94f84542e8dda1cea025f877a0c743f899727eacd99db4bb"
   },
   {
@@ -5129,8 +5129,8 @@
    "counts": {
     "buildings": 6175,
     "green": 395,
-    "heightEstimated": 4707,
-    "heightFromParts": 336,
+    "heightEstimated": 4713,
+    "heightFromParts": 330,
     "heightLevels": 1121,
     "heightTagged": 11,
     "land": 23,
@@ -5149,13 +5149,13 @@
     "railTrackKm": 37.419
    },
    "heightShare": {
-    "real": 0.2377,
+    "real": 0.2368,
     "tagged": 0.0018
    },
    "file": "madrid.json.gz",
-   "bytes": 666018,
-   "rawBytes": 2552091,
-   "sha256": "fbe54ee0abcf2c5d66725de0a058ca90e2996e1b0182538f40b10ed014aae6b8",
+   "bytes": 666029,
+   "rawBytes": 2552117,
+   "sha256": "938cc80b5bbec6a774f61f0ac4b542f4e249355b2974e247cf7619b48b467153",
    "fingerprint": "ab7197d3b90955634396966db3f805da63e5365647b242aaaa0f916267756634"
   },
   {
@@ -5198,8 +5198,8 @@
    "counts": {
     "buildings": 2118,
     "green": 719,
-    "heightEstimated": 1143,
-    "heightFromParts": 54,
+    "heightEstimated": 1145,
+    "heightFromParts": 52,
     "heightLevels": 860,
     "heightTagged": 61,
     "land": 110,
@@ -5218,13 +5218,13 @@
     "railTrackKm": 21.646
    },
    "heightShare": {
-    "real": 0.4603,
+    "real": 0.4594,
     "tagged": 0.0288
    },
    "file": "manchester.json.gz",
-   "bytes": 359997,
-   "rawBytes": 1378008,
-   "sha256": "4447505fe2748608ee76c4861e1b4c0cf440a2c75aff9c1fb244b4ad8e6421cb",
+   "bytes": 359998,
+   "rawBytes": 1378016,
+   "sha256": "e20763a7c3e12927f90c66647a697bc2aad33f7fdd733a4ff837dcc4e3a8a3ca",
    "fingerprint": "7539df5bad43408fbdf63d635715efdff73983258482d9748cb020fd0fc0e76d"
   },
   {
@@ -5267,8 +5267,8 @@
    "counts": {
     "buildings": 10882,
     "green": 190,
-    "heightEstimated": 10825,
-    "heightFromParts": 3,
+    "heightEstimated": 10826,
+    "heightFromParts": 2,
     "heightLevels": 35,
     "heightTagged": 19,
     "land": 34,
@@ -5287,13 +5287,13 @@
     "railTrackKm": 0.0
    },
    "heightShare": {
-    "real": 0.0052,
+    "real": 0.0051,
     "tagged": 0.0017
    },
    "file": "marrakesh.json.gz",
-   "bytes": 369175,
-   "rawBytes": 1509195,
-   "sha256": "3c57462c75d1eb52d831c9e73b4912f82c28392b38606f8c8b420cbb3809cf4d",
+   "bytes": 369176,
+   "rawBytes": 1509198,
+   "sha256": "842595a48625597eb43fbe170a22956f3e51d803bc13e18ccea010e083f000af",
    "fingerprint": "01183c6e2639572a347bf955a31605a8d67ce44a95dfdff469269f40dd168585"
   },
   {
@@ -5336,8 +5336,8 @@
    "counts": {
     "buildings": 15143,
     "green": 155,
-    "heightEstimated": 12512,
-    "heightFromParts": 8,
+    "heightEstimated": 12513,
+    "heightFromParts": 7,
     "heightLevels": 2586,
     "heightTagged": 37,
     "land": 20,
@@ -5361,8 +5361,8 @@
    },
    "file": "marseille.json.gz",
    "bytes": 576140,
-   "rawBytes": 2300790,
-   "sha256": "9f2e98282de1b847b1745f0e0b472c8ac63678f46a449fdfa4fcc1777b4e065b",
+   "rawBytes": 2300795,
+   "sha256": "85f30ce1bffa4bc6f5ebd959fd8a4f3c78d1c266b4da666f0e051746b9e82fc8",
    "fingerprint": "7b2dc87692f34ef940de186f1b4cff9d822727cf03736b55bb13810ad70c95b2"
   },
   {
@@ -5405,8 +5405,8 @@
    "counts": {
     "buildings": 2562,
     "green": 384,
-    "heightEstimated": 1712,
-    "heightFromParts": 44,
+    "heightEstimated": 1723,
+    "heightFromParts": 33,
     "heightLevels": 519,
     "heightTagged": 287,
     "land": 69,
@@ -5425,13 +5425,13 @@
     "railTrackKm": 87.886
    },
    "heightShare": {
-    "real": 0.3318,
+    "real": 0.3275,
     "tagged": 0.112
    },
    "file": "melbourne.json.gz",
-   "bytes": 379444,
-   "rawBytes": 1424066,
-   "sha256": "5c25badaaca1219b9050b84467205c20bbe62be3a04073e061eca6febd2ab53e",
+   "bytes": 379440,
+   "rawBytes": 1424115,
+   "sha256": "e467df16e5f6ceff32f289f493bf71c0e64d2cb196261d26e636791f3dfb15cd",
    "fingerprint": "2ed23a1b566cce393170bf30991f4bf5f9063af139b703e69a3d7375cf8f6f29"
   },
   {
@@ -5582,8 +5582,8 @@
    "counts": {
     "buildings": 657,
     "green": 148,
-    "heightEstimated": 191,
-    "heightFromParts": 14,
+    "heightEstimated": 194,
+    "heightFromParts": 11,
     "heightLevels": 59,
     "heightTagged": 393,
     "land": 47,
@@ -5602,13 +5602,13 @@
     "railTrackKm": 17.379
    },
    "heightShare": {
-    "real": 0.7093,
+    "real": 0.7047,
     "tagged": 0.5982
    },
    "file": "miami.json.gz",
-   "bytes": 162166,
-   "rawBytes": 604838,
-   "sha256": "2adf73b3f59d4c8572b59c28b6eba6f2998c48f05dd5ff6e1ca3f976fd7741ae",
+   "bytes": 162162,
+   "rawBytes": 604848,
+   "sha256": "f1b8df88482c40789c544b7b1cb2182620efaf44f647c109de6fefc460f1d41f",
    "fingerprint": "5dc3488fd40686d8e1b84e26ee6ea619adeb747c7f7125044466a84efc9117b8"
   },
   {
@@ -5720,8 +5720,8 @@
    "counts": {
     "buildings": 763,
     "green": 370,
-    "heightEstimated": 308,
-    "heightFromParts": 13,
+    "heightEstimated": 313,
+    "heightFromParts": 8,
     "heightLevels": 375,
     "heightTagged": 67,
     "land": 258,
@@ -5740,13 +5740,13 @@
     "railTrackKm": 6.514
    },
    "heightShare": {
-    "real": 0.5963,
+    "real": 0.5898,
     "tagged": 0.0878
    },
    "file": "minneapolis.json.gz",
-   "bytes": 198135,
-   "rawBytes": 712933,
-   "sha256": "c003dd08f9b31322c324bc051f21a49accf2b9077c600dd6c8dbafa066e1106a",
+   "bytes": 198139,
+   "rawBytes": 712955,
+   "sha256": "e951f4de0c4971a66d75df8f37e82504c999825d79a0c5a3780e3941f5451a34",
    "fingerprint": "e0afce228ccb82c644d13ac065b0a587e1a046b333b5e25308725ccc846593b3"
   },
   {
@@ -5789,8 +5789,8 @@
    "counts": {
     "buildings": 2386,
     "green": 402,
-    "heightEstimated": 1617,
-    "heightFromParts": 97,
+    "heightEstimated": 1622,
+    "heightFromParts": 92,
     "heightLevels": 602,
     "heightTagged": 70,
     "land": 97,
@@ -5809,13 +5809,13 @@
     "railTrackKm": 21.668
    },
    "heightShare": {
-    "real": 0.3223,
+    "real": 0.3202,
     "tagged": 0.0293
    },
    "file": "montreal.json.gz",
-   "bytes": 384523,
-   "rawBytes": 1494768,
-   "sha256": "23258947dfb4403b592cd44979d032ee3778fed4d10c58c32652b4f5a10760fb",
+   "bytes": 384530,
+   "rawBytes": 1494791,
+   "sha256": "9397dd6f901e9536c7339d68b6ac8808509b468e93e618b97a69a1e7baa5ee3f",
    "fingerprint": "4d813c3781baab3633a3ab4487d28be630fd70eece2d526150c977e54718a523"
   },
   {
@@ -5983,8 +5983,8 @@
    "counts": {
     "buildings": 1367,
     "green": 134,
-    "heightEstimated": 1162,
-    "heightFromParts": 10,
+    "heightEstimated": 1169,
+    "heightFromParts": 3,
     "heightLevels": 187,
     "heightTagged": 8,
     "land": 210,
@@ -6003,13 +6003,13 @@
     "railTrackKm": 17.673
    },
    "heightShare": {
-    "real": 0.15,
+    "real": 0.1448,
     "tagged": 0.0059
    },
    "file": "mumbai.json.gz",
-   "bytes": 119833,
-   "rawBytes": 412824,
-   "sha256": "4691c263147069514441548133f9f44f82c35c7cfbbc3e6dc173bf0ee57993b8",
+   "bytes": 119816,
+   "rawBytes": 412854,
+   "sha256": "c79fe4efcb142f78bd7435d5f1fbcfadfaf6cb022abdeb8277217dfe058ec54a",
    "fingerprint": "6c74a213157091205daae6074120eba1938b7e268d1d2fae0023897999af4a5e"
   },
   {
@@ -6072,8 +6072,8 @@
    "counts": {
     "buildings": 4051,
     "green": 627,
-    "heightEstimated": 1852,
-    "heightFromParts": 34,
+    "heightEstimated": 1854,
+    "heightFromParts": 32,
     "heightLevels": 2037,
     "heightTagged": 128,
     "land": 90,
@@ -6092,13 +6092,13 @@
     "railTrackKm": 48.916
    },
    "heightShare": {
-    "real": 0.5428,
+    "real": 0.5423,
     "tagged": 0.0316
    },
    "file": "munich.json.gz",
-   "bytes": 460837,
-   "rawBytes": 1753029,
-   "sha256": "e96004bcdf391e89d4b37832578f4d4a761e881746f794cc81fd2ab7cec8010a",
+   "bytes": 460836,
+   "rawBytes": 1753040,
+   "sha256": "e6f43adb9daef2de679cbcb5ebb03ca9c9bebad2977a7e67f922528c1bc04d4b",
    "fingerprint": "7530e762e4a1d6d57aa2673faa34fc5dc853deb600d41fbc262b39cfc541bcdb"
   },
   {
@@ -6141,8 +6141,8 @@
    "counts": {
     "buildings": 3124,
     "green": 182,
-    "heightEstimated": 2585,
-    "heightFromParts": 42,
+    "heightEstimated": 2588,
+    "heightFromParts": 39,
     "heightLevels": 385,
     "heightTagged": 112,
     "land": 18,
@@ -6161,13 +6161,13 @@
     "railTrackKm": 7.66
    },
    "heightShare": {
-    "real": 0.1725,
+    "real": 0.1716,
     "tagged": 0.0359
    },
    "file": "nairobi.json.gz",
-   "bytes": 200422,
-   "rawBytes": 718385,
-   "sha256": "60025c734dabdc54d0f0a7e70538a440f16fd930eaec2eea175c73f892c32f34",
+   "bytes": 200430,
+   "rawBytes": 718400,
+   "sha256": "0620bbf0066df71ed07722226c9206f1d3a7843cff96fdecff313337e0b48f9f",
    "fingerprint": "82bab1d0a2439043177f60d89d457e26295abd0639aaeeed5c323c65647d1f35"
   },
   {
@@ -6279,8 +6279,8 @@
    "counts": {
     "buildings": 695,
     "green": 73,
-    "heightEstimated": 538,
-    "heightFromParts": 6,
+    "heightEstimated": 540,
+    "heightFromParts": 4,
     "heightLevels": 53,
     "heightTagged": 98,
     "land": 50,
@@ -6299,13 +6299,13 @@
     "railTrackKm": 14.031
    },
    "heightShare": {
-    "real": 0.2259,
+    "real": 0.223,
     "tagged": 0.141
    },
    "file": "nashville.json.gz",
-   "bytes": 136715,
-   "rawBytes": 500765,
-   "sha256": "b18dc318074923f5c7fe4f50ec6229c54f737d0a670bde024fa137605ef101d9",
+   "bytes": 136709,
+   "rawBytes": 500774,
+   "sha256": "d4c7af091e5b0f358e5b5e96e194f5caa1a4cd1b382aa901f9890b0e6bb3b22e",
    "fingerprint": "850be334bcc4aabcde1434cbbdea872989a195c88cd1c4819756d4f3adb1ed30"
   },
   {
@@ -6348,8 +6348,8 @@
    "counts": {
     "buildings": 3311,
     "green": 125,
-    "heightEstimated": 1447,
-    "heightFromParts": 3,
+    "heightEstimated": 1449,
+    "heightFromParts": 1,
     "heightLevels": 164,
     "heightTagged": 1697,
     "land": 18,
@@ -6368,13 +6368,13 @@
     "railTrackKm": 17.741
    },
    "heightShare": {
-    "real": 0.563,
+    "real": 0.5624,
     "tagged": 0.5125
    },
    "file": "new-orleans.json.gz",
-   "bytes": 230707,
-   "rawBytes": 918976,
-   "sha256": "a1b69f9030c5ca3df1361e33018333cb967d9d38d6cfc73e249d5649e19698d2",
+   "bytes": 230696,
+   "rawBytes": 918982,
+   "sha256": "f313af99f465b49a90046e1b0d4e842777e318cfdca6cfb5b04e491f314c36d6",
    "fingerprint": "2e5d400f1ddef29ea0040812b6a6a9be9525ddfdefa6cb73b6724793e3c480c7"
   },
   {
@@ -6496,8 +6496,8 @@
    "counts": {
     "buildings": 6641,
     "green": 3261,
-    "heightEstimated": 216,
-    "heightFromParts": 469,
+    "heightEstimated": 224,
+    "heightFromParts": 461,
     "heightLevels": 89,
     "heightTagged": 5867,
     "land": 113,
@@ -6516,19 +6516,19 @@
     "railTrackKm": 177.848
    },
    "heightShare": {
-    "real": 0.9675,
+    "real": 0.9663,
     "tagged": 0.8835
    },
    "file": "new-york.json.gz",
-   "bytes": 648824,
-   "rawBytes": 2610108,
-   "sha256": "41c1d5073ab35eceef322401ce5cf2f6292e2ef73176bea4a0bf532383641775",
+   "bytes": 648842,
+   "rawBytes": 2610120,
+   "sha256": "fa4a0b52cbdcfac4a1a8191df8173a08a838e79bb0f14deca197da95ccff6085",
    "pieces": [
     {
      "slug": "new-york-piece-1",
      "file": "new-york-piece-1.json.gz",
-     "bytes": 537642,
-     "sha256": "7f881eaaa784164a4dd40d7e00761b671018676c748c076f8fbe215a8dad6d59"
+     "bytes": 537641,
+     "sha256": "7a48e7677c1d0fa6dd522e32ab6bf4165a48fea9aec000e8bba084941388483f"
     }
    ],
    "fingerprint": "7ebd687ea891dacb5798b9583cf5b3d90af543d2c8a26d06877c5f104bfb5586"
@@ -6642,8 +6642,8 @@
    "counts": {
     "buildings": 4158,
     "green": 167,
-    "heightEstimated": 1739,
-    "heightFromParts": 235,
+    "heightEstimated": 1756,
+    "heightFromParts": 218,
     "heightLevels": 2014,
     "heightTagged": 170,
     "land": 66,
@@ -6662,13 +6662,13 @@
     "railTrackKm": 40.229
    },
    "heightShare": {
-    "real": 0.5818,
+    "real": 0.5777,
     "tagged": 0.0409
    },
    "file": "nuremberg.json.gz",
-   "bytes": 384796,
-   "rawBytes": 1547996,
-   "sha256": "49903b272e31a68a17e445c3f17f210862dcb54a4efe60f6fc4d331a130cf677",
+   "bytes": 384808,
+   "rawBytes": 1548083,
+   "sha256": "02d547627354d8361afd4a48640b47869c398474814e288e8636dd3b406de0bf",
    "fingerprint": "7cf2e0b4a842eeabc3b4ff687df17016cc5d39946b32d5d05a62aeaf6718613d"
   },
   {
@@ -6849,8 +6849,8 @@
    "counts": {
     "buildings": 2254,
     "green": 249,
-    "heightEstimated": 1481,
-    "heightFromParts": 15,
+    "heightEstimated": 1482,
+    "heightFromParts": 14,
     "heightLevels": 741,
     "heightTagged": 17,
     "land": 96,
@@ -6869,13 +6869,13 @@
     "railTrackKm": 5.5
    },
    "heightShare": {
-    "real": 0.3429,
+    "real": 0.3425,
     "tagged": 0.0075
    },
    "file": "ottawa.json.gz",
-   "bytes": 337862,
-   "rawBytes": 1308034,
-   "sha256": "35cae9890691fa635de9532ce9597bed47e7f62243fa9d3926a10d5313bb91da",
+   "bytes": 337866,
+   "rawBytes": 1308038,
+   "sha256": "1a312a8632376612f2e41e60d2a2eb05e7bca820ed2c3e8877b7e33337ba0eb7",
    "fingerprint": "88804d9484380fc78dcec552e89f6003261ca1149211b1470dd8dd8ef5d17012"
   },
   {
@@ -6981,8 +6981,8 @@
    "counts": {
     "buildings": 11515,
     "green": 965,
-    "heightEstimated": 3774,
-    "heightFromParts": 34,
+    "heightEstimated": 3785,
+    "heightFromParts": 23,
     "heightLevels": 7533,
     "heightTagged": 174,
     "land": 15,
@@ -7001,19 +7001,19 @@
     "railTrackKm": 61.148
    },
    "heightShare": {
-    "real": 0.6723,
+    "real": 0.6713,
     "tagged": 0.0151
    },
    "file": "paris.json.gz",
-   "bytes": 659951,
-   "rawBytes": 2383962,
-   "sha256": "cb9f836ffb8237db50c65e9882b1c8953f118d8443f09db4bf60c864ea6d9403",
+   "bytes": 659944,
+   "rawBytes": 2383979,
+   "sha256": "80f05796eed60f5a36a6d444903f5ede48a1b755cf041da21ee7188d5b35f3f2",
    "pieces": [
     {
      "slug": "paris-piece-1",
      "file": "paris-piece-1.json.gz",
-     "bytes": 574019,
-     "sha256": "6df04c903c65ef8c2d5e86bf04dd99c51b8e7afdf353e97e0dd91decd4f4cf96"
+     "bytes": 574009,
+     "sha256": "fd88ced95fdd3756ed59fb9347fcb14f7c6b4b4fc2473768b8c767cad8c28dee"
     }
    ],
    "fingerprint": "d08768d694a7a356aca8da07fd099283a82872aae37b25143f8c6d8217727733"
@@ -7058,8 +7058,8 @@
    "counts": {
     "buildings": 6922,
     "green": 272,
-    "heightEstimated": 2124,
-    "heightFromParts": 61,
+    "heightEstimated": 2127,
+    "heightFromParts": 58,
     "heightLevels": 1348,
     "heightTagged": 3389,
     "land": 28,
@@ -7078,13 +7078,13 @@
     "railTrackKm": 36.684
    },
    "heightShare": {
-    "real": 0.6932,
+    "real": 0.6927,
     "tagged": 0.4896
    },
    "file": "philadelphia.json.gz",
-   "bytes": 437812,
-   "rawBytes": 1978255,
-   "sha256": "1a47622cc2ac7fcfc32b3ae1020ff8b71d6450c2101e35b2d1b17ff69d1f9291",
+   "bytes": 437816,
+   "rawBytes": 1978271,
+   "sha256": "ce329bb9fc39a38daf5b685a54ed8514a799735a2680894d27b9667e5b7a27d4",
    "fingerprint": "2ace272a4f24d35308feea703666032f7fb0eb23cf65a03a30fd04128e853acb"
   },
   {
@@ -7196,8 +7196,8 @@
    "counts": {
     "buildings": 852,
     "green": 693,
-    "heightEstimated": 639,
-    "heightFromParts": 4,
+    "heightEstimated": 641,
+    "heightFromParts": 2,
     "heightLevels": 178,
     "heightTagged": 31,
     "land": 27,
@@ -7216,13 +7216,13 @@
     "railTrackKm": 18.038
    },
    "heightShare": {
-    "real": 0.25,
+    "real": 0.2477,
     "tagged": 0.0364
    },
    "file": "pittsburgh.json.gz",
-   "bytes": 194606,
-   "rawBytes": 693198,
-   "sha256": "3f1242efd1f352408685a1d2c9b963cadee3927781a83d7c12c78000ff03ac65",
+   "bytes": 194607,
+   "rawBytes": 693208,
+   "sha256": "5727d9a1074c957b8774188b10649828bbf362c71a20d0bbdcc1c2b43d4b87d4",
    "fingerprint": "bfc167e1e3aadaf97375b0d5d473059063b156102d83686d07e4be4bd6938a63"
   },
   {
@@ -7334,8 +7334,8 @@
    "counts": {
     "buildings": 8472,
     "green": 1550,
-    "heightEstimated": 7204,
-    "heightFromParts": 26,
+    "heightEstimated": 7206,
+    "heightFromParts": 24,
     "heightLevels": 1217,
     "heightTagged": 25,
     "land": 62,
@@ -7354,13 +7354,13 @@
     "railTrackKm": 14.982
    },
    "heightShare": {
-    "real": 0.1497,
+    "real": 0.1494,
     "tagged": 0.003
    },
    "file": "porto.json.gz",
-   "bytes": 539192,
-   "rawBytes": 2167709,
-   "sha256": "2c7caf73baabbe77b0bc3c7d4536412dbfc139352ac836b9aab938409d2131dd",
+   "bytes": 539190,
+   "rawBytes": 2167720,
+   "sha256": "b712a5e7f5f3b737d3f2aaca995858fa853dad35f48875c57d4192f18f0b8224",
    "fingerprint": "ddd858eeaffb8c0b20748b481ec9bd323f66a2b33c0bb27b3aa674667b50d277"
   },
   {
@@ -7403,8 +7403,8 @@
    "counts": {
     "buildings": 2601,
     "green": 507,
-    "heightEstimated": 577,
-    "heightFromParts": 11,
+    "heightEstimated": 578,
+    "heightFromParts": 10,
     "heightLevels": 1946,
     "heightTagged": 67,
     "land": 112,
@@ -7423,13 +7423,13 @@
     "railTrackKm": 31.045
    },
    "heightShare": {
-    "real": 0.7782,
+    "real": 0.7778,
     "tagged": 0.0258
    },
    "file": "prague.json.gz",
-   "bytes": 389677,
-   "rawBytes": 1394915,
-   "sha256": "dad06ac9ebd5da3fb7963db3ab77acb7f456999bc8cf827bf0c9d5404e23da4a",
+   "bytes": 389676,
+   "rawBytes": 1394920,
+   "sha256": "157a4459b9431c03d0436222dd6bbb08efbbea65e1eafe9111a27e6290a66b81",
    "fingerprint": "960466cee0a97c99f509f521d1bfc8fe58040dd8034eaaeb7a115b0deecf39a8"
   },
   {
@@ -7472,8 +7472,8 @@
    "counts": {
     "buildings": 2209,
     "green": 288,
-    "heightEstimated": 1653,
-    "heightFromParts": 22,
+    "heightEstimated": 1654,
+    "heightFromParts": 21,
     "heightLevels": 522,
     "heightTagged": 12,
     "land": 32,
@@ -7492,13 +7492,13 @@
     "railTrackKm": 0.01
    },
    "heightShare": {
-    "real": 0.2517,
+    "real": 0.2512,
     "tagged": 0.0054
    },
    "file": "reykjavik.json.gz",
-   "bytes": 172999,
-   "rawBytes": 677784,
-   "sha256": "f062368edd4df77b8d94fafe6c62e6101f6945290c475ed4b16e6bb3cc497b0c",
+   "bytes": 173003,
+   "rawBytes": 677790,
+   "sha256": "fd3bd33ae44811de7b88acc8dfce21eb89c4feb81cf31a5cbaf0ecf4fffc30ef",
    "fingerprint": "3c68b8676671e204af01ff5ab884bc8806e38990e42f1a6e260e4cc13addf219"
   },
   {
@@ -7699,8 +7699,8 @@
    "counts": {
     "buildings": 5537,
     "green": 792,
-    "heightEstimated": 4717,
-    "heightFromParts": 24,
+    "heightEstimated": 4720,
+    "heightFromParts": 21,
     "heightLevels": 709,
     "heightTagged": 87,
     "land": 23,
@@ -7719,13 +7719,13 @@
     "railTrackKm": 12.731
    },
    "heightShare": {
-    "real": 0.1481,
+    "real": 0.1476,
     "tagged": 0.0157
    },
    "file": "rome.json.gz",
-   "bytes": 512617,
-   "rawBytes": 1862472,
-   "sha256": "7eebbb32344b85681fcaf9df48484846ca91d970deb9e6be4587ad73e80d4565",
+   "bytes": 512613,
+   "rawBytes": 1862488,
+   "sha256": "b428df07ef476ed82bebb93114b96836b6b56f1bf5081ff24d3b4833dfcd8195",
    "fingerprint": "1fdbf5f8ec4d681a39d5363777bf7d6f2583246060fc4bb2238268988b1cbaf6"
   },
   {
@@ -7768,8 +7768,8 @@
    "counts": {
     "buildings": 3572,
     "green": 673,
-    "heightEstimated": 3136,
-    "heightFromParts": 58,
+    "heightEstimated": 3144,
+    "heightFromParts": 50,
     "heightLevels": 245,
     "heightTagged": 133,
     "land": 83,
@@ -7788,13 +7788,13 @@
     "railTrackKm": 45.906
    },
    "heightShare": {
-    "real": 0.1221,
+    "real": 0.1198,
     "tagged": 0.0372
    },
    "file": "rotterdam.json.gz",
-   "bytes": 328502,
-   "rawBytes": 1226471,
-   "sha256": "4f69fb9b11d558a35540b35018d334d465c6d12136788750e7245345c48377c2",
+   "bytes": 328495,
+   "rawBytes": 1226505,
+   "sha256": "4622aa0e3c9a098490db5b053733b6619029c344ea37bd8c6aa9bc0a4c4a8bfa",
    "fingerprint": "dc7a324a6458f51036ce43b7c994ab3ad5f187312c6ef57657f927b8f2c8feb4"
   },
   {
@@ -7837,8 +7837,8 @@
    "counts": {
     "buildings": 1368,
     "green": 668,
-    "heightEstimated": 934,
-    "heightFromParts": 30,
+    "heightEstimated": 938,
+    "heightFromParts": 26,
     "heightLevels": 358,
     "heightTagged": 46,
     "land": 82,
@@ -7857,13 +7857,13 @@
     "railTrackKm": 9.441
    },
    "heightShare": {
-    "real": 0.3173,
+    "real": 0.3143,
     "tagged": 0.0336
    },
    "file": "salt-lake-city.json.gz",
-   "bytes": 251182,
-   "rawBytes": 998877,
-   "sha256": "c4a542decf5b388519b5965664d74c6d94185fc9e24d1f747fca14295907cdae",
+   "bytes": 251174,
+   "rawBytes": 998897,
+   "sha256": "437b801b6faef99c2156d65272845443945eecf1d5e109f3b768c4a3c09facf4",
    "fingerprint": "37dc50a55568c2818df1f6d406572fa695099ca35ec2d62c9775b50dda55c136"
   },
   {
@@ -7993,8 +7993,8 @@
    "counts": {
     "buildings": 1277,
     "green": 612,
-    "heightEstimated": 860,
-    "heightFromParts": 25,
+    "heightEstimated": 865,
+    "heightFromParts": 20,
     "heightLevels": 333,
     "heightTagged": 59,
     "land": 91,
@@ -8013,13 +8013,13 @@
     "railTrackKm": 31.366
    },
    "heightShare": {
-    "real": 0.3265,
+    "real": 0.3226,
     "tagged": 0.0462
    },
    "file": "san-diego.json.gz",
-   "bytes": 244707,
-   "rawBytes": 899965,
-   "sha256": "fc6379f6edfc8ef454e33105edffc241c07b48bb2352e6ed2859cf09f656c096",
+   "bytes": 244709,
+   "rawBytes": 899989,
+   "sha256": "002c33e35dde09202f3122313833b250fd376a2fa4877ff60e7aaf5ab0ebb563",
    "fingerprint": "e43c2a216ac59b8e3d3bac26a52e26ba0a3703a24c96b48ed2e2c92e706e5466"
   },
   {
@@ -8109,8 +8109,8 @@
    "counts": {
     "buildings": 4146,
     "green": 310,
-    "heightEstimated": 1185,
-    "heightFromParts": 15,
+    "heightEstimated": 1186,
+    "heightFromParts": 14,
     "heightLevels": 197,
     "heightTagged": 2749,
     "land": 77,
@@ -8129,13 +8129,13 @@
     "railTrackKm": 31.1
    },
    "heightShare": {
-    "real": 0.7142,
+    "real": 0.7139,
     "tagged": 0.663
    },
    "file": "san-francisco.json.gz",
-   "bytes": 447753,
-   "rawBytes": 1768431,
-   "sha256": "b22389c8052df3ceb5bddd34d04e977fac927ccfd3a0b7aa17808e3099290f7d",
+   "bytes": 447754,
+   "rawBytes": 1768436,
+   "sha256": "3e279496876aff8ef48cfbe42df04e7748624b85188c39c4e2742b856cbf5a4a",
    "fingerprint": "e8a1255fd05dccc2354cee37a994b244b9ff8290ca5ce7d71865c4c9316c6b85"
   },
   {
@@ -8196,8 +8196,8 @@
    "counts": {
     "buildings": 3355,
     "green": 210,
-    "heightEstimated": 331,
-    "heightFromParts": 55,
+    "heightEstimated": 335,
+    "heightFromParts": 51,
     "heightLevels": 107,
     "heightTagged": 2862,
     "land": 214,
@@ -8216,13 +8216,13 @@
     "railTrackKm": 19.241
    },
    "heightShare": {
-    "real": 0.9013,
+    "real": 0.9001,
     "tagged": 0.8531
    },
    "file": "san-jose.json.gz",
-   "bytes": 352088,
-   "rawBytes": 1369842,
-   "sha256": "01876b2aa1a9ba8c2b38d6702f8d3ac1d427032606010af55293b0c708ea68ee",
+   "bytes": 352099,
+   "rawBytes": 1369854,
+   "sha256": "4574d9f57ee26a1d753c44d49c3d8f1d66152b53191903065532b736b5115cfd",
    "fingerprint": "04545ae240ff6707542ae08875e912ab54d7a2d6c3a7caa55aaae15906340255"
   },
   {
@@ -8441,8 +8441,8 @@
    "counts": {
     "buildings": 1532,
     "green": 321,
-    "heightEstimated": 614,
-    "heightFromParts": 89,
+    "heightEstimated": 617,
+    "heightFromParts": 86,
     "heightLevels": 727,
     "heightTagged": 102,
     "land": 151,
@@ -8461,13 +8461,13 @@
     "railTrackKm": 17.084
    },
    "heightShare": {
-    "real": 0.5992,
+    "real": 0.5973,
     "tagged": 0.0666
    },
    "file": "seattle.json.gz",
-   "bytes": 417219,
-   "rawBytes": 1617318,
-   "sha256": "57f63a89d6fd057aab3df9a1b107a97eb8dcbd8d912677f2208dbe6157fd37fc",
+   "bytes": 417224,
+   "rawBytes": 1617332,
+   "sha256": "992d5e08279ca533d9f01b7d84a74ac944f87749de3ebb4191783d4939e8a3fe",
    "fingerprint": "fe041e564b6baabdec51ef2aa5dd9d3da71d25c935c5cffbbe8c9c46c299b1c0"
   },
   {
@@ -8686,8 +8686,8 @@
    "counts": {
     "buildings": 1025,
     "green": 148,
-    "heightEstimated": 674,
-    "heightFromParts": 23,
+    "heightEstimated": 678,
+    "heightFromParts": 19,
     "heightLevels": 294,
     "heightTagged": 34,
     "land": 74,
@@ -8706,13 +8706,13 @@
     "railTrackKm": 14.912
    },
    "heightShare": {
-    "real": 0.3424,
+    "real": 0.3385,
     "tagged": 0.0332
    },
    "file": "shanghai.json.gz",
-   "bytes": 139732,
-   "rawBytes": 481073,
-   "sha256": "4812f2a04778132955384e1eb04fb1032345d713992891f5edc84dbb0a6ad4f5",
+   "bytes": 139737,
+   "rawBytes": 481090,
+   "sha256": "7a242c7bb0fbe8b555da170d08e9e0d0d285c2bd1eaafe1be816eed23d6d6869",
    "fingerprint": "9db43f9623d9f3e5d9274a7bc90734b2be674c36f84eff769cce7aa56f05df86"
   },
   {
@@ -8773,8 +8773,8 @@
    "counts": {
     "buildings": 1649,
     "green": 192,
-    "heightEstimated": 197,
-    "heightFromParts": 57,
+    "heightEstimated": 203,
+    "heightFromParts": 51,
     "heightLevels": 136,
     "heightTagged": 1259,
     "land": 54,
@@ -8793,13 +8793,13 @@
     "railTrackKm": 32.453
    },
    "heightShare": {
-    "real": 0.8805,
+    "real": 0.8769,
     "tagged": 0.7635
    },
    "file": "singapore.json.gz",
-   "bytes": 283626,
-   "rawBytes": 1160083,
-   "sha256": "0046aba64b758973440799e79b288ed5391108da7138fd25c9afde1856eedfe8",
+   "bytes": 283632,
+   "rawBytes": 1160110,
+   "sha256": "c631791c09338cbbe73c9de3ca1ca07d6c0ce3ead961e9a4a3d311b6eec6976e",
    "fingerprint": "629322db94982a80e3ffa29b14a7a04bc440f079e09cc4dea194cc5a30d67bb1"
   },
   {
@@ -8842,8 +8842,8 @@
    "counts": {
     "buildings": 5454,
     "green": 444,
-    "heightEstimated": 3624,
-    "heightFromParts": 29,
+    "heightEstimated": 3627,
+    "heightFromParts": 26,
     "heightLevels": 1790,
     "heightTagged": 11,
     "land": 86,
@@ -8862,13 +8862,13 @@
     "railTrackKm": 31.475
    },
    "heightShare": {
-    "real": 0.3355,
+    "real": 0.335,
     "tagged": 0.002
    },
    "file": "sofia.json.gz",
-   "bytes": 483672,
-   "rawBytes": 2136053,
-   "sha256": "a8a06968ca55968c780cb52a8587d7cc2f29796d6241571add71e86b09070eb1",
+   "bytes": 483676,
+   "rawBytes": 2136068,
+   "sha256": "836bd03d6e5876a40dacb2d7fbbd170e6223c0162eb7f5ee3200e0c25efc395c",
    "fingerprint": "cb303a58a26c694214934d274006dd99e24d989316e2c8f4c71c08735f2927f4"
   },
   {
@@ -8911,8 +8911,8 @@
    "counts": {
     "buildings": 4918,
     "green": 367,
-    "heightEstimated": 3799,
-    "heightFromParts": 29,
+    "heightEstimated": 3803,
+    "heightFromParts": 25,
     "heightLevels": 1058,
     "heightTagged": 32,
     "land": 18,
@@ -8931,13 +8931,13 @@
     "railTrackKm": 23.125
    },
    "heightShare": {
-    "real": 0.2275,
+    "real": 0.2267,
     "tagged": 0.0065
    },
    "file": "strasbourg.json.gz",
-   "bytes": 416148,
-   "rawBytes": 1548960,
-   "sha256": "d22e0b1118728ce1fb8492f833da776fb49c09497014c439e978c3045fd8e351",
+   "bytes": 416140,
+   "rawBytes": 1548978,
+   "sha256": "f824abfee7b7c054895f2d36bfb613e118c2ae5a6868a44b238801f3ef073bdf",
    "fingerprint": "62bae816778fb763665314139f390e76844b0db67eef27d45cb41a043dde5e46"
   },
   {
@@ -8980,8 +8980,8 @@
    "counts": {
     "buildings": 4621,
     "green": 429,
-    "heightEstimated": 3937,
-    "heightFromParts": 24,
+    "heightEstimated": 3941,
+    "heightFromParts": 20,
     "heightLevels": 639,
     "heightTagged": 21,
     "land": 71,
@@ -9000,13 +9000,13 @@
     "railTrackKm": 26.397
    },
    "heightShare": {
-    "real": 0.148,
+    "real": 0.1472,
     "tagged": 0.0045
    },
    "file": "stuttgart.json.gz",
-   "bytes": 409108,
-   "rawBytes": 1590514,
-   "sha256": "16f1e24a88aa3444c4359cac9e6d4dbeb8840758b2758e39fcfc5d3edb3560e5",
+   "bytes": 409095,
+   "rawBytes": 1590536,
+   "sha256": "4876dd7b3c40d8c005588376046811ff9d8fa651dc31a9df87e5e287fe361d55",
    "fingerprint": "31b56001762b1910e6d664e3c3477b4a9d6bd1bf3864af6851e91fb2a7636beb"
   },
   {
@@ -9067,8 +9067,8 @@
    "counts": {
     "buildings": 2527,
     "green": 760,
-    "heightEstimated": 514,
-    "heightFromParts": 17,
+    "heightEstimated": 517,
+    "heightFromParts": 14,
     "heightLevels": 1950,
     "heightTagged": 46,
     "land": 179,
@@ -9087,13 +9087,13 @@
     "railTrackKm": 31.579
    },
    "heightShare": {
-    "real": 0.7966,
+    "real": 0.7954,
     "tagged": 0.0182
    },
    "file": "sydney.json.gz",
-   "bytes": 434710,
-   "rawBytes": 1634922,
-   "sha256": "c3423612ec90ba4333082d55e04a0cd47fb4775adbd684e9c80f5ab732b35ee5",
+   "bytes": 434703,
+   "rawBytes": 1634933,
+   "sha256": "e329730a906a6dcd42e2de45b740d50f931d4885ffd8d300da4d63041540a75d",
    "fingerprint": "b1306ddec2125a9332556e62f4564a6866e4b70f19e65829149e47a38e365e91"
   },
   {
@@ -9136,8 +9136,8 @@
    "counts": {
     "buildings": 4319,
     "green": 795,
-    "heightEstimated": 2121,
-    "heightFromParts": 133,
+    "heightEstimated": 2124,
+    "heightFromParts": 130,
     "heightLevels": 1527,
     "heightTagged": 538,
     "land": 169,
@@ -9156,13 +9156,13 @@
     "railTrackKm": 38.426
    },
    "heightShare": {
-    "real": 0.5089,
+    "real": 0.5082,
     "tagged": 0.1246
    },
    "file": "taipei.json.gz",
-   "bytes": 414251,
-   "rawBytes": 1551755,
-   "sha256": "650dc7c3364b8f1286abee4406331cbda84f6987fde17af95d348f4912fa8330",
+   "bytes": 414258,
+   "rawBytes": 1551770,
+   "sha256": "3a36ef06879a3a1d69d00aa6178b148205e4e1a3d796daacf5d15e03067ebd38",
    "fingerprint": "66c3fd4094b7b77a9c60890d2897f86f3f43997e1012d8de68fa87e58884a896"
   },
   {
@@ -9274,8 +9274,8 @@
    "counts": {
     "buildings": 4291,
     "green": 74,
-    "heightEstimated": 3258,
-    "heightFromParts": 12,
+    "heightEstimated": 3260,
+    "heightFromParts": 10,
     "heightLevels": 966,
     "heightTagged": 55,
     "land": 72,
@@ -9294,13 +9294,13 @@
     "railTrackKm": 4.688
    },
    "heightShare": {
-    "real": 0.2407,
+    "real": 0.2403,
     "tagged": 0.0128
    },
    "file": "tel-aviv.json.gz",
-   "bytes": 218316,
-   "rawBytes": 849347,
-   "sha256": "71a4650aa80401b805ecf86dc8bd802c47c47a5f8208bcd602e488aff4d668a1",
+   "bytes": 218321,
+   "rawBytes": 849355,
+   "sha256": "3943b89ae479830e73c553302645babd66ed95865b4ad0e3372cf38e02b1e6f1",
    "fingerprint": "11eff5872c82c92d629f2e8940e7543f7b22eb3b5944e3752342c5bfa969f5a5"
   },
   {
@@ -9343,8 +9343,8 @@
    "counts": {
     "buildings": 7967,
     "green": 626,
-    "heightEstimated": 7320,
-    "heightFromParts": 18,
+    "heightEstimated": 7323,
+    "heightFromParts": 15,
     "heightLevels": 535,
     "heightTagged": 94,
     "land": 104,
@@ -9363,13 +9363,13 @@
     "railTrackKm": 22.545
    },
    "heightShare": {
-    "real": 0.0812,
+    "real": 0.0808,
     "tagged": 0.0118
    },
    "file": "the-hague.json.gz",
-   "bytes": 415677,
-   "rawBytes": 1618018,
-   "sha256": "7e1e9faeaab9d9beb5f09a2683edba7776244cd300364b829df02338b42aaca3",
+   "bytes": 415670,
+   "rawBytes": 1618033,
+   "sha256": "4204ded744f655f29ef49cf9dd5c900612cf501a0926d2042ffe28a234723c64",
    "fingerprint": "8b2e2c93afedc1ca8f7b0d4a5769b5e4b5ed58e0af7e5767595f7849fab80254"
   },
   {
@@ -9544,8 +9544,8 @@
    "counts": {
     "buildings": 14388,
     "green": 544,
-    "heightEstimated": 11615,
-    "heightFromParts": 10,
+    "heightEstimated": 11616,
+    "heightFromParts": 9,
     "heightLevels": 917,
     "heightTagged": 1846,
     "land": 212,
@@ -9568,9 +9568,9 @@
     "tagged": 0.1283
    },
    "file": "tokyo.json.gz",
-   "bytes": 848177,
-   "rawBytes": 3276772,
-   "sha256": "ff0d32117adbc99313137c0d5fdc18a9def70dc90234de8678d4b80e7970cb71",
+   "bytes": 848174,
+   "rawBytes": 3276777,
+   "sha256": "7811d4073bf95ac19566f6c69d9b05a65a63a1d522f96629cc8a8f77a0b02b4e",
    "fingerprint": "b30d73ea15816599e50c3a3e6486cb1ae30e55997ca3007526b4c77c83e81b56"
   },
   {
@@ -9631,8 +9631,8 @@
    "counts": {
     "buildings": 1802,
     "green": 782,
-    "heightEstimated": 750,
-    "heightFromParts": 99,
+    "heightEstimated": 754,
+    "heightFromParts": 95,
     "heightLevels": 848,
     "heightTagged": 105,
     "land": 128,
@@ -9651,13 +9651,13 @@
     "railTrackKm": 63.911
    },
    "heightShare": {
-    "real": 0.5838,
+    "real": 0.5816,
     "tagged": 0.0583
    },
    "file": "toronto.json.gz",
-   "bytes": 430244,
-   "rawBytes": 1656028,
-   "sha256": "60675a9781049f0a20c259bf01ad1a6c3cd0e1ae2ab54cd104d78cc30eacc795",
+   "bytes": 430253,
+   "rawBytes": 1656047,
+   "sha256": "d78064c555fb8f131c21012615107e4fdc9a1debd1cbb1df4ef10ac8fd38098f",
    "fingerprint": "001e20ab0fdba38f418e19d82b90d17c40d851818d1b21aac06f0b13763489e4"
   },
   {
@@ -9838,8 +9838,8 @@
    "counts": {
     "buildings": 11041,
     "green": 876,
-    "heightEstimated": 10539,
-    "heightFromParts": 9,
+    "heightEstimated": 10540,
+    "heightFromParts": 8,
     "heightLevels": 393,
     "heightTagged": 100,
     "land": 34,
@@ -9858,13 +9858,13 @@
     "railTrackKm": 28.406
    },
    "heightShare": {
-    "real": 0.0455,
+    "real": 0.0454,
     "tagged": 0.0091
    },
    "file": "utrecht.json.gz",
-   "bytes": 542866,
-   "rawBytes": 2152975,
-   "sha256": "055e3cbcf89c90e519cc27fbb0cc8edf1ea209251b9505c89ffc6aef33efd4ed",
+   "bytes": 542869,
+   "rawBytes": 2152980,
+   "sha256": "4c1bdd147bbacdda85014736e0eab621191c197327491906d819e85f627ae4f9",
    "fingerprint": "593c9ca1728235991cad189aecd14245f96767178ee6622cf970603e5b6e8730"
   },
   {
@@ -9907,8 +9907,8 @@
    "counts": {
     "buildings": 4947,
     "green": 1122,
-    "heightEstimated": 3197,
-    "heightFromParts": 204,
+    "heightEstimated": 3198,
+    "heightFromParts": 203,
     "heightLevels": 1539,
     "heightTagged": 7,
     "land": 79,
@@ -9927,13 +9927,13 @@
     "railTrackKm": 11.663
    },
    "heightShare": {
-    "real": 0.3537,
+    "real": 0.3535,
     "tagged": 0.0014
    },
    "file": "valencia.json.gz",
-   "bytes": 718599,
-   "rawBytes": 2926296,
-   "sha256": "759afdbbdf0df31e9cef87bbd0624070087936e8dc050000cd2f0b6e65935367",
+   "bytes": 718596,
+   "rawBytes": 2926302,
+   "sha256": "7b5c0738510e685df5629e428013d7d20173ae8c40840bc731735335919bf7f2",
    "fingerprint": "d77ba08fb948dd487275ea48fbe06205821d62924c998786dc6c787426621a54"
   },
   {
@@ -9994,8 +9994,8 @@
    "counts": {
     "buildings": 1307,
     "green": 139,
-    "heightEstimated": 168,
-    "heightFromParts": 83,
+    "heightEstimated": 192,
+    "heightFromParts": 59,
     "heightLevels": 892,
     "heightTagged": 164,
     "land": 275,
@@ -10014,13 +10014,13 @@
     "railTrackKm": 21.02
    },
    "heightShare": {
-    "real": 0.8715,
+    "real": 0.8531,
     "tagged": 0.1255
    },
    "file": "vancouver.json.gz",
-   "bytes": 335609,
-   "rawBytes": 1238366,
-   "sha256": "866926d7ee8a23bf0403df4017c0faca0f7f07db67b576b3b64f688f90e43a80",
+   "bytes": 335617,
+   "rawBytes": 1238456,
+   "sha256": "485e6210b9812dfe9a9cb579066068d13a19b17a11348088d6f6bc471ddc95ec",
    "fingerprint": "a69da7b25f93c8b2eaee65bdb0ea9c616f7351f0f4c34a069149bbc1145fcc24"
   },
   {
@@ -10063,8 +10063,8 @@
    "counts": {
     "buildings": 2133,
     "green": 1248,
-    "heightEstimated": 221,
-    "heightFromParts": 10,
+    "heightEstimated": 222,
+    "heightFromParts": 9,
     "heightLevels": 527,
     "heightTagged": 1375,
     "land": 38,
@@ -10083,13 +10083,13 @@
     "railTrackKm": 45.019
    },
    "heightShare": {
-    "real": 0.8964,
+    "real": 0.8959,
     "tagged": 0.6446
    },
    "file": "vienna.json.gz",
    "bytes": 496467,
-   "rawBytes": 1753449,
-   "sha256": "252b7f9c03b865b66bf7f92930d59745afacff5dea87cc2104f526fd9f4ed904",
+   "rawBytes": 1753453,
+   "sha256": "7d39ed713047ea13a3493d11408ea2ef09e2b9f90c73ff63a42183e45151cb30",
    "fingerprint": "11ae912ae2e0a358a734422d6cac723e23b50fb8a6a91aad8aef8337b2a78be3"
   },
   {
@@ -10132,8 +10132,8 @@
    "counts": {
     "buildings": 1878,
     "green": 302,
-    "heightEstimated": 1215,
-    "heightFromParts": 24,
+    "heightEstimated": 1216,
+    "heightFromParts": 23,
     "heightLevels": 503,
     "heightTagged": 136,
     "land": 51,
@@ -10152,13 +10152,13 @@
     "railTrackKm": 0.051
    },
    "heightShare": {
-    "real": 0.353,
+    "real": 0.3525,
     "tagged": 0.0724
    },
    "file": "vilnius.json.gz",
-   "bytes": 262366,
-   "rawBytes": 978297,
-   "sha256": "c09430916d66dd07239e3923e9e7d26d9d48e5b39890038d107b021e11625776",
+   "bytes": 262359,
+   "rawBytes": 978301,
+   "sha256": "16bf336ae0f761d2b6c7a40c2cc96408c2838dc36fe9114e1d9dcd9ce706a42d",
    "fingerprint": "877e6e72490516e8c2ab9a102de5719bac521ec9e7338e4efb89563a82d69c16"
   },
   {
@@ -10201,8 +10201,8 @@
    "counts": {
     "buildings": 1706,
     "green": 2702,
-    "heightEstimated": 95,
-    "heightFromParts": 9,
+    "heightEstimated": 96,
+    "heightFromParts": 8,
     "heightLevels": 1442,
     "heightTagged": 160,
     "land": 384,
@@ -10221,13 +10221,13 @@
     "railTrackKm": 29.54
    },
    "heightShare": {
-    "real": 0.9443,
+    "real": 0.9437,
     "tagged": 0.0938
    },
    "file": "warsaw.json.gz",
-   "bytes": 497637,
-   "rawBytes": 1933888,
-   "sha256": "2b0fdb2b276cbb395c52141aeb0f12ed38a7a211047cdc0b104781aa8e54184b",
+   "bytes": 497638,
+   "rawBytes": 1933894,
+   "sha256": "dd7093c7443328e5c303be178fa7574535fabae5f81c4a0c15176ed71551bd8a",
    "fingerprint": "deafa0a7df238f79cc30371d25aa0a59e6d5cbc0538616ddd1d857193acf73fc"
   },
   {
@@ -10316,8 +10316,8 @@
    "counts": {
     "buildings": 1148,
     "green": 2046,
-    "heightEstimated": 685,
-    "heightFromParts": 14,
+    "heightEstimated": 686,
+    "heightFromParts": 13,
     "heightLevels": 328,
     "heightTagged": 121,
     "land": 76,
@@ -10336,13 +10336,13 @@
     "railTrackKm": 26.271
    },
    "heightShare": {
-    "real": 0.4033,
+    "real": 0.4024,
     "tagged": 0.1054
    },
    "file": "washington.json.gz",
-   "bytes": 425651,
-   "rawBytes": 1578848,
-   "sha256": "9ee6ecdbd216c48476a368bd76b592adf4fbbb7a2ea9a07ea47b5ecdd866c4f5",
+   "bytes": 425657,
+   "rawBytes": 1578853,
+   "sha256": "8e5417dee5b58b23a6eed5c409568782d2ef603688d9a4974665ad96614df096",
    "fingerprint": "677bab8658a602426de020aabad1e5fb59386b9e7593f33e56a4de8fea5fdffa"
   },
   {
@@ -10385,8 +10385,8 @@
    "counts": {
     "buildings": 3705,
     "green": 883,
-    "heightEstimated": 2698,
-    "heightFromParts": 7,
+    "heightEstimated": 2699,
+    "heightFromParts": 6,
     "heightLevels": 980,
     "heightTagged": 20,
     "land": 144,
@@ -10405,13 +10405,13 @@
     "railTrackKm": 38.985
    },
    "heightShare": {
-    "real": 0.2718,
+    "real": 0.2715,
     "tagged": 0.0054
    },
    "file": "zagreb.json.gz",
-   "bytes": 391692,
-   "rawBytes": 1559044,
-   "sha256": "30f1f16b2773957987b05549ec9e21fde2784eaff0768d88ba71890115b8c294",
+   "bytes": 391691,
+   "rawBytes": 1559049,
+   "sha256": "5a80524f2bd187ab25f40a2ee098abe4c4fb0acb5f7571b4dec64a40cfce4a48",
    "fingerprint": "9b4df1a762725882564e3b15f7ba80ffe8c68f49c715f4b17d3716dd19a35dea"
   },
   {
@@ -10454,8 +10454,8 @@
    "counts": {
     "buildings": 3522,
     "green": 252,
-    "heightEstimated": 2505,
-    "heightFromParts": 6,
+    "heightEstimated": 2507,
+    "heightFromParts": 4,
     "heightLevels": 971,
     "heightTagged": 40,
     "land": 39,
@@ -10474,13 +10474,13 @@
     "railTrackKm": 71.33
    },
    "heightShare": {
-    "real": 0.2888,
+    "real": 0.2882,
     "tagged": 0.0114
    },
    "file": "zurich.json.gz",
-   "bytes": 474985,
-   "rawBytes": 1830763,
-   "sha256": "086d08c48a6880d0a88cdb63f44c62d2facf7fd6f2b88292925c7ac8a1f09269",
+   "bytes": 474983,
+   "rawBytes": 1830773,
+   "sha256": "00715832e091b7db754d1198056c543fe5094297746e1fcc3206f8b7fc630669",
    "fingerprint": "97be8f7207a6dbf7bd9b00def1d6f6beb10015c9f6bcdb48b931ae1ce7a68757"
   }
  ]

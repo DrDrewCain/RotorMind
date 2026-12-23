@@ -794,6 +794,19 @@ export function cityRequest(cities,raw,named=null,population=null){
   return city?mappedRequest(city,0,false,population):null;
 }
 
+export const HOME_CITY="chicago-downtown";
+
+export function homeRequest(cities){
+  const city=cities.find(c=>c.slug===HOME_CITY)??cities[0];
+  return city?mappedRequest(city,0,false,null):null;
+}
+
+export function placeRequest(cities,raw,named=null,population=null){
+  const mapped=cityRequest(cities,raw,named,population);
+  if(mapped)return mapped;
+  return named?.kind==="city"?{unmapped:named.label,label:named.label}:named;
+}
+
 const NO_WINDOWS=new Set(["roof","column","garage","garages","parking","greenhouse","hut","shed","carport","storage_tank","silo","tank","ruins","bridge","service","kiosk"]);
 const GLAZING={glass:.9,metal:.68,steel:.68,concrete:.52,cement_block:.4,brick:.42,masonry:.4,stone:.36,limestone:.36,sandstone:.36,marble:.36,granite:.36,plaster:.44,plastered:.44,wood:.4};
 const KIND_FACADE={office:[3.9,1.6,.66],commercial:[3.8,1.8,.6],retail:[4.2,2.4,.55],hotel:[3.2,2,.5],
@@ -991,13 +1004,13 @@ function crossStreets(lines,ways){
 }
 
 const NOTICE_LENGTH=60;
-const GENERATED_HINT="Try a city such as Chicago or Tokyo, or a coast, canyon or forest camp.";
+const MAPPED_HINT="Try a city such as Chicago or Tokyo, or a coast, canyon or forest camp.";
 
 export function unmappedNotice(text){
   const name=String(text??"").replace(/\s+/g," ").trim();
-  if(!name)return "This is a generated site. "+GENERATED_HINT;
+  if(!name)return "Name a place to open it. "+MAPPED_HINT;
   const shown=name.length>NOTICE_LENGTH?name.slice(0,NOTICE_LENGTH-1)+"…":name;
-  return "No map for “"+shown+"”, so this is a generated site. "+GENERATED_HINT;
+  return "There is no map of “"+shown+"” yet. "+MAPPED_HINT;
 }
 
 const levelled=new WeakMap();
