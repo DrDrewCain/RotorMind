@@ -1,6 +1,8 @@
-# RotorMind v1
+<p align="center"><img src="assets/brand/toromind.svg" alt="ToroMind logo, a winking baby bull with a film camera for a face" width="180"></p>
 
-RotorMind is a robotics world model in development. Run a simulated drone
+# ToroMind v1
+
+ToroMind is a robotics world model in development. Run a simulated drone
 fleet locally, give it a task and compare its forecasts with what happens
 on the next flight. The route planner controls dispatch and movement.
 The model predicts motion, trip time and energy use.
@@ -62,13 +64,13 @@ Then open `http://127.0.0.1:<port>/`. The server listens on the loopback address
 
 With the optional [panoramic encoder](docs/evaluation/panorama.md) installed, open Diagnostics to compare predicted trip durations with and without camera features. Both readouts learn corrections to the original route estimate after each eligible delivery. Use `--no-panorama` to run the core alone.
 
-Add `--thoughts <directory>` to keep RotorMind's decision records in one file per day, `<directory>/YYYY-MM-DD.jsonl`. Without it the server keeps none. `python -m scripts.thought_store <directory>` prints each decision with its outcome and counts open, repeated and unreadable lines.
+Add `--thoughts <directory>` to keep ToroMind's decision records in one file per day, `<directory>/YYYY-MM-DD.jsonl`. Without it the server keeps none. `python -m scripts.thought_store <directory>` prints each decision with its outcome and counts open, repeated and unreadable lines.
 
 ### What a fresh clone needs
 
-Download the [simulator ZIP](https://github.com/DrDrewCain/RotorMind/releases/download/assets-v1/rotormind-simulator.zip) and extract it at the repository root. It includes the Blender exports, baked maps, place index and Three.js 0.169.0. See [setup and checksum verification](docs/getting-started.md#prepare-the-scene) for terminal commands.
+Download the [simulator ZIP](https://github.com/DrDrewCain/ToroMind/releases/download/assets-v1/rotormind-simulator.zip) and extract it at the repository root. It includes the Blender exports, baked maps, place index and Three.js 0.169.0. See [setup and checksum verification](docs/getting-started.md#prepare-the-scene) for terminal commands.
 
-To edit the meshes, get the [Blender ZIP](https://github.com/DrDrewCain/RotorMind/releases/download/assets-v1/rotormind-blender.zip). The [model guide](assets/MODELS.md) covers opening the library and rebuilding from source.
+To edit the meshes, get the [Blender ZIP](https://github.com/DrDrewCain/ToroMind/releases/download/assets-v1/rotormind-blender.zip). The [model guide](assets/MODELS.md) covers opening the library and rebuilding from source.
 
 - The 36 city layers are committed under `assets/cities/`. To make new ones, `scripts/index_city.py` turns OpenStreetMap tiles from `data/maps/` (not in the repository) into layers.
 - The simulator pack supplies `assets/places.json`. `scripts/index_places.py` builds it from GeoNames files and an optional OpenStreetMap extract, and `scripts/index_scenery.py` builds the lake scenery. Both are described in assets/MODELS.md.
@@ -76,11 +78,11 @@ To edit the meshes, get the [Blender ZIP](https://github.com/DrDrewCain/RotorMin
 
 ## The model
 
-The internal `minimac-13` identifiers preserve checkpoint and file format compatibility. The public model name is RotorMind v1.
+The internal `minimac-13` identifiers preserve checkpoint and file format compatibility. The public model name is ToroMind v1.
 
 All numbers in this section come from the training records `metrics.json` in each checkpoint directory under `checkpoints/`. Those records are not in git, so a clone has none of them.
 
-RotorMind's architecture: a decoder-only transformer with rotary position embeddings (base 10000, `rope_base`), grouped-query attention, RMSNorm and SwiGLU feed-forward layers, with the input and output embeddings tied (`tie_embeddings`). The code is in `src/model/llm.py`, `attention.py`, `embeddings.py`, `feedforward.py` and `normalization.py`. In grouped-query attention several query heads share one key and value head, which shrinks the key-value cache by the ratio of query heads to key-value heads. RMSNorm rescales by the root mean square only, with no mean subtraction. SwiGLU computes `(Swish(W1 x) * W3 x) W2`. The RotorMind variant replaces each SwiGLU layer with several experts and a router that sends each token to one expert (`src/model/sparse.py`).
+ToroMind's architecture: a decoder-only transformer with rotary position embeddings (base 10000, `rope_base`), grouped-query attention, RMSNorm and SwiGLU feed-forward layers, with the input and output embeddings tied (`tie_embeddings`). The code is in `src/model/llm.py`, `attention.py`, `embeddings.py`, `feedforward.py` and `normalization.py`. In grouped-query attention several query heads share one key and value head, which shrinks the key-value cache by the ratio of query heads to key-value heads. RMSNorm rescales by the root mean square only, with no mean subtraction. SwiGLU computes `(Swish(W1 x) * W3 x) W2`. The ToroMind variant replaces each SwiGLU layer with several experts and a router that sends each token to one expert (`src/model/sparse.py`).
 
 The three configurations in `configs/` follow. The parameter counts come from building each model on PyTorch's meta device (no weights allocated), and the 16-bit size is the count times two bytes.
 
@@ -90,17 +92,17 @@ The three configurations in `configs/` follow. The parameter counts come from bu
 | `medium.yaml` | 8,000 | 896 | 16 | 14 / 2 | 3,584 | 1,024 | 190,698,368 | about 381 MB |
 | `large.yaml` | 32,000 | 1,024 | 16 | 16 / 4 | 4,096 | 4,096 | 276,071,424 | about 552 MB |
 
-`medium.yaml` builds exactly the dense parent that RotorMind v1 was grown from. No result is claimed here for the small and large configurations.
+`medium.yaml` builds exactly the dense parent that ToroMind v1 was grown from. No result is claimed here for the small and large configurations.
 
 | Model | Parameters | Record | Result |
 | --- | --- | --- | --- |
-| RotorMind v1 | 1,009,661,184 (about 190.8M active per token) | `checkpoints/minimac-13/metrics.json` | 35.94% to 35.99% validation accuracy over 24 steps on 12,288 tokens of text |
+| ToroMind v1 | 1,009,661,184 (about 190.8M active per token) | `checkpoints/minimac-13/metrics.json` | 35.94% to 35.99% validation accuracy over 24 steps on 12,288 tokens of text |
 | Dense parent, `general-next-token-07` | 190,698,368 | `checkpoints/general-next-token-01/metrics.json` (parameter count) | 35.71% next-token accuracy on 16,384 fixed-passage tokens, from [EDGE.md](EDGE.md) |
 | Its continuation, `general-next-token-08` | 190,698,368 | `checkpoints/general-next-token-08/metrics.json` | 40.40% next-token validation accuracy after 24,576 steps and 50.3M tokens, MLX backend |
 | world-02 | 11,410 weights | `checkpoints/world-02/metrics.json` | Predicts a rover's position and velocity (`src/model/world.py`) |
 | planner-06 | 5,577 weights | `checkpoints/planner-06/metrics.json` | A copy of a beam planner |
 
-The RotorMind v1 core grew from a dense text model into 101 routed experts with top-1 routing across 16 layers, written by `scripts/train_sparse.py` using `src/model/growth.py` and `src/model/sparse.py`. The record shows growth to 100 experts at step 0 and a 101st at step 12, after a validation plateau, with the parent's top token matched at 256 of 256 probe positions each time. Its parent is the run before `general-next-token-08` (both records carry the same parent hash), so the 40.40% figure belongs to the continued dense model and not to RotorMind v1. After growth RotorMind v1 was trained for only 24 steps, which moved validation accuracy from 35.94% to 35.99%.
+The ToroMind v1 core grew from a dense text model into 101 routed experts with top-1 routing across 16 layers, written by `scripts/train_sparse.py` using `src/model/growth.py` and `src/model/sparse.py`. The record shows growth to 100 experts at step 0 and a 101st at step 12, after a validation plateau, with the parent's top token matched at 256 of 256 probe positions each time. Its parent is the run before `general-next-token-08` (both records carry the same parent hash), so the 40.40% figure belongs to the continued dense model and not to ToroMind v1. After growth ToroMind v1 was trained for only 24 steps, which moved validation accuracy from 35.94% to 35.99%.
 
 The record marks `reload_match` and `eligible` as false. The reloaded model's logits differed by at most 2.5e-05 and it scored the same 35.99% on validation. The likely cause of `reload_match` being false is rounding: on Apple Accelerate a one-row matrix product rounds differently depending on where the weights sit in memory, which moves the logits by about 2.5e-05, and the 2.5e-05 in the record matches that. The record itself does not name a cause, and it predates the current reload bound in `src/model/growth.py` (1e-5 times the largest logit). For `eligible`, the record marks it false and nothing more is known here. The v1 checkpoint remains experimental.
 
@@ -354,11 +356,11 @@ The record is `checkpoints/online-language-07/metrics.json`, and the "Measured r
 - General next-token accuracy on 16,384 tokens was 35.71% before and after. Loss rose from 3.5453 to 3.5455, which is 0.0045%.
 - What was updated: 932,612 parameters, the sum of `parameters_changed` in the record. They are the last attention output projection and the final normalisation of the 190.7M language model, the grounding adapter, part of the motion network and the lag estimate.
 
-That experiment ran on the dense 190.7M parent, on a simulated two-axis mover. It did not run on the 1B RotorMind v1 or in the city simulator. The timings exclude audio, hardware and communications and are not a real-time guarantee. The comparison records `online-replay-0`, `online-replay-1`, `online-replay-32` and `adaptive-02` use a different parent with 29.0% accuracy and show the same pattern, with accuracy within 0.03 points before and after.
+That experiment ran on the dense 190.7M parent, on a simulated two-axis mover. It did not run on the 1B ToroMind v1 or in the city simulator. The timings exclude audio, hardware and communications and are not a real-time guarantee. The comparison records `online-replay-0`, `online-replay-1`, `online-replay-32` and `adaptive-02` use a different parent with 29.0% accuracy and show the same pattern, with accuracy within 0.03 points before and after.
 
 ## Continual learning and brain-inspired modules
 
-This is the project's original code. The measured result is the real-time learning above, which used a different, local-update path (`src/continual/online_world.py`). The separate LoRA, EWC and replay trainer (`ContinualLearner`) adapts a model to new text with low-rank adapters, an experience buffer and an EWC penalty. Forgetting has not been measured for it: the integration tests check that it runs, that the EWC loss is reported and that the replay buffer keeps its items. It has no baseline comparison here, so no result is claimed for the modules below either. The RotorMind runs do not use any of it. `ContinualLearningConfig` turns most of it on by default.
+This is the project's original code. The measured result is the real-time learning above, which used a different, local-update path (`src/continual/online_world.py`). The separate LoRA, EWC and replay trainer (`ContinualLearner`) adapts a model to new text with low-rank adapters, an experience buffer and an EWC penalty. Forgetting has not been measured for it: the integration tests check that it runs, that the EWC loss is reported and that the replay buffer keeps its items. It has no baseline comparison here, so no result is claimed for the modules below either. The ToroMind runs do not use any of it. `ContinualLearningConfig` turns most of it on by default.
 
 One adapter per domain: each `ContinualLearner` wraps the base model in one named LoRA adapter (`adapter_name`, set with `--adapter_name` in `scripts/continual_learn.py`) and trains only that adapter, with the base weights frozen. A second domain is a second run with a different adapter name over the same base. Each adapter is saved on its own as `adapter.pt`. The `domain` label passed to `learn_from_text` tags replay items. `MultiAdapterLoRAModel` in `src/lora/lora_model.py` can hold several adapters on one base and switch between them, and it is used in `tests/unit/test_lora.py` but not by `ContinualLearner`. For `configs/medium.yaml` at the default rank of 16, applied to the query, key, value and output projections and the three feed-forward matrices, one adapter has 4,882,432 trainable parameters (counted by building the model on the meta device), against 190,698,368 in the base.
 
@@ -412,7 +414,7 @@ Python, as configured in `pyproject.toml` (`testpaths = ["tests"]`):
 python -m pytest
 ```
 
-The page with the model, in Chrome with Playwright and the RotorMind v1 web package, against a running simulator: `PORT=<port> node scripts/verify_minimac.cjs` opens the page as a visitor does, waits for a pass on a real order and a lesson from a real delivery, opens the page again and checks that the lessons came back.
+The page with the model, in Chrome with Playwright and the ToroMind v1 web package, against a running simulator: `PORT=<port> node scripts/verify_minimac.cjs` opens the page as a visitor does, waits for a pass on a real order and a lesson from a real delivery, opens the page again and checks that the lessons came back.
 
 The decisions, the same way, against a simulator started with `--thoughts <directory>`: `PORT=<port> THOUGHTS=<directory> node scripts/verify_decisions.cjs` opens Chicago at four times speed, opens the latest decision in the Observatory, waits for its trip to end and its outcome to appear, checks that the server's file holds the decision and the outcome, reloads, and opens the same decision from the Flight Record. It presses Escape wherever the focus is and checks that it closes the decision first, then the panel, and only then stops the fleet, and that a held Escape never stops it. Last it clicks places on the map until one is called off by the next, and checks that a place called off and a place reached read the same in the keeper, the line and the decision. `SHOTS=<directory>` keeps a screenshot of each step.
 
@@ -421,8 +423,8 @@ The Python tests need PyTorch and pytest, and some read the built models. `requi
 ## Installation
 
 ```sh
-git clone https://github.com/DrDrewCain/RotorMind.git
-cd RotorMind
+git clone https://github.com/DrDrewCain/ToroMind.git
+cd ToroMind
 pip install -r requirements.txt
 ```
 
@@ -463,8 +465,8 @@ Direction of current work, not implemented:
 
 ## License
 
-RotorMind v1 is source-available under the
-[RotorMind Research and Commercial AI License 1.0](LICENSE).
+ToroMind v1 is source-available under the
+[ToroMind Research and Commercial AI License 1.0](LICENSE).
 Noncommercial research is permitted. Commercial AI use requires separate
 written permission for everyone, including Anthropic. See the
 [earlier MIT notice](LICENSES/Legacy-MIT.txt) and data credits above for
@@ -472,5 +474,5 @@ materials covered by other terms.
 
 ## Contact
 
-- [Issues](https://github.com/DrDrewCain/RotorMind/issues)
-- [Discussions](https://github.com/DrDrewCain/RotorMind/discussions)
+- [Issues](https://github.com/DrDrewCain/ToroMind/issues)
+- [Discussions](https://github.com/DrDrewCain/ToroMind/discussions)
