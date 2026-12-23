@@ -1,4 +1,4 @@
-"""Train MiniMac's masked-view encoder from local, six-face simulator captures."""
+"""Train ToroMind's masked-view encoder from local, six-face simulator captures."""
 import argparse
 import copy
 import json
@@ -139,7 +139,7 @@ def train(folder: Path, holdout: str, output: Path, epochs: int, seed: int, *, y
         print(json.dumps(row), flush=True)
     final = evaluate(net, predictor, test)
     binary = b"".join(p.detach().numpy().astype("<f4").tobytes() for p in net.parameters())
-    result = {"model": "RotorMind v1", "epochs": epochs, "seed": seed,
+    result = {"model": "ToroMind v1", "epochs": epochs, "seed": seed,
               "training_poses": poses, "yaw_augment": yaw_augment,
               "train": len(data), "holdout": holdout, "validation": len(test),
               "queries": len(test) * FACES, "chance_top1": 1 / len(test),

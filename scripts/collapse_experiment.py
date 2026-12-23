@@ -169,7 +169,7 @@ def train(variant: str, prep: Prepared, run: Run, steps: int, batch: int, budget
     return True
 
 
-ENCODER = "small network on the sensed numbers (two hidden layers of 256, 64 latent values); not MiniMac's trunk"
+ENCODER = "small network on the sensed numbers (two hidden layers of 256, 64 latent values); not ToroMind's trunk"
 SLOTS = 8
 RADIUS_M = 20.0
 AHEAD_M = (2, 5, 10, 20)

@@ -96,11 +96,11 @@ test("the reply to a delivery carries the number stated before its lesson, never
   assert.equal(heard.stated.seconds.read,true);
   await serve({type:"deliver",place:"camp",job:"Q#1",kind:"drone",machine:"D1",outcome:{seconds:heard.joined.seconds+300,energy:heard.joined.energy+40},teaches:true});
   const scored=posts.findLast(message=>message.type==="scored"&&message.job==="Q#1");
-  assert.deepEqual(scored.stated,heard.stated,"the stated number is the one fixed when MiniMac's reading landed");
-  assert.deepEqual(scored.joined,heard.joined,"MiniMac's own number is the one it had before the outcome");
+  assert.deepEqual(scored.stated,heard.stated,"the stated number is the one fixed when ToroMind's reading landed");
+  assert.deepEqual(scored.joined,heard.joined,"ToroMind's own number is the one it had before the outcome");
   offer("Q#2",82,x);await hear("Q#2",x);
   const again=posts.findLast(message=>message.type==="heard"&&message.job==="Q#2");
-  assert.notDeepEqual(again.joined,heard.joined,"the lesson moved MiniMac, so a number made after the outcome would differ");
+  assert.notDeepEqual(again.joined,heard.joined,"the lesson moved ToroMind, so a number made after the outcome would differ");
 });
 
 test("one service moves between places with nothing of one place in the other, and each comes back as it was",async()=>{

@@ -11,7 +11,7 @@ const shifted=(by)=>base.map((v,i)=>i<10?v-40:v+by[i%by.length]);
 const pair=(tokyo,chicago)=>[run("camp",base),run("Tokyo",tokyo),run("Chicago",chicago)];
 const minimac=pair(base,base);
 
-test("the gain is the opponent's miss less MiniMac's, from the 11th delivery, and its 90% interval spreads over deliveries",()=>{
+test("the gain is the opponent's miss less ToroMind's, from the 11th delivery, and its 90% interval spreads over deliveries",()=>{
   const opponent=pair(shifted([1,3]),shifted([2]));
   const cell=verdict(minimac,[opponent],"drone","seconds");
   assert.equal(cell.cities.Chicago.deliveries,20);

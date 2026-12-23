@@ -1,4 +1,4 @@
-"""Start both local MiniMac tools. Ctrl+C stops both. No cloud service or hardware connection."""
+"""Start both local ToroMind tools. Ctrl+C stops both. No cloud service or hardware connection."""
 from pathlib import Path
 import subprocess
 import sys

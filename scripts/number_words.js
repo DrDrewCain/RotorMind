@@ -14,9 +14,9 @@ const charge=value=>String(value>=1||value===0?Number(value.toFixed(1)):Number(v
 /** @param {number} value */
 const offBy=value=>value>=10?duration(value):value<.05?"under 0.1 s":String(Number(value.toFixed(1)))+" s";
 /** @param {ShownSide} side */
-const whose=side=>side.by==="minimac"?"MiniMac":"the route planner";
+const whose=side=>side.by==="minimac"?"ToroMind":"the route planner";
 /** @param {ShownSide} side */
-const other=side=>side.by==="minimac"?"the route planner":"MiniMac";
+const other=side=>side.by==="minimac"?"the route planner":"ToroMind";
 /** @param {string} text */
 const capital=text=>text.charAt(0).toUpperCase()+text.slice(1);
 /** @param {ShownSide} side */
@@ -27,7 +27,7 @@ const unread=side=>side.by==="minimac"&&!side.read;
 const compared=side=>side.lately!==null&&side.lately.count>=GATE.least?side.lately:null;
 
 /** @type {Record<Reading,string>} */
-const PENDING={reading:"MiniMac is reading this order.",waiting:"MiniMac has not read this order yet.",never:"MiniMac will not read this order.",off:"MiniMac will not read this order."};
+const PENDING={reading:"ToroMind is reading this order.",waiting:"ToroMind has not read this order yet.",never:"ToroMind will not read this order.",off:"ToroMind will not read this order."};
 
 /** @param {Shown} shown @param {number|null} quoted @param {Reading} reading @returns {string|null} */
 function numberSentence(shown,quoted,reading){
@@ -44,7 +44,7 @@ function numberSentence(shown,quoted,reading){
 function latelySentence(shown,ended){
   const time=shown.seconds,lately=compared(time);
   if(ended&&!time.read&&time.lately===null)return null;
-  if(!lately)return "MiniMac "+(ended?"was":"is")+" still learning here: "+(time.lately?.count??0)+" of "+GATE.least+" deliveries compared.";
+  if(!lately)return "ToroMind "+(ended?"was":"is")+" still learning here: "+(time.lately?.count??0)+" of "+GATE.least+" deliveries compared.";
   const own=time.by==="minimac"?lately.minimac:lately.planner,theirs=time.by==="minimac"?lately.planner:lately.minimac;
   const mixed=shown.energy.by!==time.by||ended&&unread(time);
   return (ended?"At that time ":"Lately ")+(mixed?whose(time)+" ":"")+offBy(own)+" off, "+other(time)+" "+offBy(theirs)+".";
@@ -62,7 +62,7 @@ function chargeSentence(shown,ended){
 function closerSentence(time,ended){
   const lately=compared(time);
   if(time.by!=="planner"||!lately||lately.minimac>=lately.planner)return null;
-  return ended?"MiniMac had been closer lately, but not by enough to be sure.":"MiniMac was closer lately, but not by enough to be sure.";
+  return ended?"ToroMind had been closer lately, but not by enough to be sure.":"ToroMind was closer lately, but not by enough to be sure.";
 }
 
 /** @param {ShownSide} time @param {Estimate|null} quote */
@@ -82,7 +82,7 @@ function shareText(share){
 /** @param {Shown} shown */
 function shareSentence(shown){
   const side=[shown.seconds,shown.energy].find(side=>side.by==="minimac"&&side.read&&Number.isFinite(side.share));
-  return side?"MiniMac's reading of the order makes up "+shareText(side.share)+" of its number; the same facts as plain numbers make up the rest.":null;
+  return side?"ToroMind's reading of the order makes up "+shareText(side.share)+" of its number; the same facts as plain numbers make up the rest.":null;
 }
 
 /** @param {number} expected @param {number} took */
@@ -103,7 +103,7 @@ function statedMiss(time,took){
 function otherMiss(time,took){
   if(time.by==="minimac")return sayable(time.planner)?"The route planner had expected "+duration(time.planner)+", "+missText(time.planner,took)+".":null;
   if(!time.read)return null;
-  return sayable(time.minimac)?"MiniMac had expected "+duration(time.minimac)+", "+missText(time.minimac,took)+".":null;
+  return sayable(time.minimac)?"ToroMind had expected "+duration(time.minimac)+", "+missText(time.minimac,took)+".":null;
 }
 
 /** @param {Shown|null} shown @param {number|null} quoted @param {Reading} [reading] @returns {string[]} */
@@ -121,7 +121,7 @@ export function lastLine(took,shown){
   const line="Last delivery took "+duration(took);
   const time=shown?.seconds;
   if(!time)return line+".";
-  if(unread(time))return line+", before MiniMac had read the order.";
+  if(unread(time))return line+", before ToroMind had read the order.";
   return sayable(time.value)?line+", "+whose(time)+" had expected "+duration(time.value)+".":line+".";
 }
 

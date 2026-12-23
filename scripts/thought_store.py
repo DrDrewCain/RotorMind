@@ -1,4 +1,4 @@
-"""Append-only daily JSON-line files for MiniMac's decisions and their outcomes, and a reader that joins them."""
+"""Append-only daily JSON-line files for ToroMind's decisions and their outcomes, and a reader that joins them."""
 from __future__ import annotations
 
 import argparse

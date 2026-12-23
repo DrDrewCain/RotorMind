@@ -1,4 +1,4 @@
-"""The frozen MiniMac language model as a scorer of heard candidates and as the source of short replies."""
+"""The frozen ToroMind language model as a scorer of heard candidates and as the source of short replies."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -12,7 +12,7 @@ from src.model.llm import ContinualLLM, ModelConfig
 def load_language(path: Path, vocab_size: int) -> ContinualLLM:
     saved = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
     if not isinstance(saved, dict) or not isinstance(saved.get("config"), dict):
-        raise TypeError(f"{path} is not a MiniMac language model checkpoint")
+        raise TypeError(f"{path} is not a ToroMind language model checkpoint")
     state = saved.get("model_state_dict")
     if not isinstance(state, dict):
         raise TypeError(f"{path} has no model weights")

@@ -26,13 +26,13 @@ with a hardware cutoff or a locally switched mic circuit. The cutoff should
 still work when the browser is closed or the host software is unresponsive.
 A change in audio level alone cannot tell the page that a switch was moved.
 
-A local embedding application can install `window.rotorMindMicSwitch` before
+A local embedding application can install `window.toroMindMicSwitch` before
 the simulator starts. Provide an `EventTarget` with a read-only boolean
 `allowed` getter. Return true only for a connected device reporting an
 unmuted input. Emit `change` on transitions and disconnection. The page
 locks Voice commands while blocked. Reconnecting or unmuting leaves it off
 until the operator opts in again. For a one-time software revoke, dispatch
-`window.dispatchEvent(new Event("rotormind:mute"))`. Neither path can begin
+`window.dispatchEvent(new Event("toromind:mute"))`. Neither path can begin
 a recording. These hooks reflect device state in the UI and provide no
 hardware enforcement. A board-specific driver still needs to supply it.
 

@@ -253,7 +253,7 @@ def glide(model: SensorModel, start: Pose, boxes: list[Box], goal: tuple[float, 
 
 def navigate(model: SensorModel, start: Pose, boxes: list[Box], goal: tuple[float, float],
              *, exact: bool = True, smooth: bool = False) -> list[int]:
-    """Weighted A* over feasible robot actions. MiniMac scores the scan at each expanded pose."""
+    """Weighted A* over feasible robot actions. ToroMind scores the scan at each expanded pose."""
     if smooth:
         return glide(model, start, boxes, goal, exact) or navigate(model, start, boxes, goal, exact=exact)
     obstacle_distance = guidance(boxes, goal) if len(boxes)>len(LAYOUT) else None

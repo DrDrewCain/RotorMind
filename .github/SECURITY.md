@@ -11,7 +11,7 @@ Currently supported versions for security updates:
 
 ## Reporting a Vulnerability
 
-We take the security of RotorMind seriously. If you discover a security vulnerability, please follow these steps:
+We take the security of ToroMind seriously. If you discover a security vulnerability, please follow these steps:
 
 ### 1. **Do NOT** Create a Public Issue
 
@@ -21,7 +21,7 @@ Security vulnerabilities should not be reported through public GitHub issues.
 
 Please report security vulnerabilities by emailing:
 - **Email**: hello@voxmatch.org
-- **Subject**: [SECURITY] RotorMind Vulnerability Report
+- **Subject**: [SECURITY] ToroMind Vulnerability Report
 
 ### 3. Include in Your Report
 
@@ -173,7 +173,7 @@ When we receive a security report, we will:
 
 ## Credits
 
-We appreciate the security research community and will acknowledge reporters who help us keep RotorMind secure.
+We appreciate the security research community and will acknowledge reporters who help us keep ToroMind secure.
 
 ## Contact
 

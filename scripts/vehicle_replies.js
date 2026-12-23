@@ -87,7 +87,7 @@ export function decisionWords(decided){
   if(!decided)return UNEXPLAINED;
   const reason=reasonFor(decided.entry.decision,decided.earlier);
   if(!reason)return UNEXPLAINED;
-  return natural((decided.entry.decision.by==="minimac"?"RotorMind":"The planner")+" chose me. "+reason.sentence);
+  return natural((decided.entry.decision.by==="minimac"?"ToroMind":"The planner")+" chose me. "+reason.sentence);
 }
 
 /** @param {Cause} cause */

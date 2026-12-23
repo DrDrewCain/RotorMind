@@ -1,4 +1,4 @@
-"""A small autoregressive decoder conditioned on MiniMac's contextual prompt features."""
+"""A small autoregressive decoder conditioned on ToroMind's contextual prompt features."""
 from __future__ import annotations
 
 import torch

@@ -1,4 +1,4 @@
-"""Continue MiniMac on a disjoint local stream and export the best weights in PyTorch format."""
+"""Continue ToroMind on a disjoint local stream and export the best weights in PyTorch format."""
 from __future__ import annotations
 
 import argparse

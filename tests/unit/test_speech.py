@@ -1,4 +1,4 @@
-"""Tests for MiniMac's ears, the synthetic speech stream, evaluation and the talk loop."""
+"""Tests for ToroMind's ears, the synthetic speech stream, evaluation and the talk loop."""
 from __future__ import annotations
 
 import ast
@@ -410,12 +410,12 @@ def test_talk_report_labels_each_stage_by_origin():
     assert isinstance(ears, dict) and isinstance(answer, dict) and isinstance(voice, dict)
     assert isinstance(motion, dict)
     assert ears["origin"] == talk.ORIGINS["ears"]
-    assert "MiniMac's own" in ears["origin"]
+    assert "ToroMind's own" in ears["origin"]
     assert ears["trained_on"].startswith("synthetic speech only")
     assert "LibriSpeech" in talk.TRAINED_ON["mixed"] and "synthetic" in talk.TRAINED_ON["mixed"]
     assert answer["origin"] == talk.ORIGINS["reply"]
     assert voice["origin"] == talk.ORIGINS["voice"]
-    assert "not MiniMac" in voice["origin"]
+    assert "not ToroMind" in voice["origin"]
     assert motion["started"] is False
 
 

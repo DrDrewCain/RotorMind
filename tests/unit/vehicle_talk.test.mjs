@@ -111,7 +111,7 @@ test("why is answered with the planner's own recorded reason, and with the plain
   const answer=(await s.hear("why did "+id+" do that?")).said[0];
   assert.equal(answer.by,id);
   assert.ok(answer.text.endsWith("The planner chose me. "+reason),answer.text);
-  assert.doesNotMatch(answer.text,/RotorMind|MiniMac/);
+  assert.doesNotMatch(answer.text,/ToroMind|ToroMind/);
   s.keeper.use("camp",{kindOf:()=>"drone",air:()=>null,scale:1});
   assert.ok((await s.hear(id+", why are you going there?")).said[0].text.endsWith(UNEXPLAINED));
   const idle=["D1","D2","D3","D4","D5","D6"].find(one=>one!==id);

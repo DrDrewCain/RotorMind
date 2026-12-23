@@ -104,7 +104,7 @@ REFUSED_DECISIONS = {
     "a text of emoji counted in UTF-16 units": decision(text="\U0001F600" * 1001),
     "a text with half a surrogate pair": decision(text="a\ud83d"),
     "an empty text": decision(text=""),
-    "a reason when MiniMac chose": decision(by="minimac", why="out of time"),
+    "a reason when ToroMind chose": decision(by="minimac", why="out of time"),
     "the planner without a reason": decision(why=None),
     "a number beyond the bound": decision(t=1e13),
     "a quote with an extra key": decision(steps=[step(quote={"seconds": 1, "energy": 1, "x": 1})]),
@@ -126,13 +126,13 @@ REFUSED_DECISIONS = {
     "a choice that is not on the list": decision(choice="D9"),
     "a choice that was ruled out": decision(steps=[unable(option="D3")]),
     "a rule outside the list": decision(rule="nearest"),
-    "MiniMac choosing by the planner's rule": decision(by="minimac", why=None),
-    "the planner choosing by MiniMac's rule": decision(rule="expected frugal"),
+    "ToroMind choosing by the planner's rule": decision(by="minimac", why=None),
+    "the planner choosing by ToroMind's rule": decision(rule="expected frugal"),
     "a negative busy count": decision(busy=-1),
     "a boolean unseen count": decision(unseen=True),
     "an unlisted count that is not whole": decision(unlisted=1.5),
     "a time allowed as text": decision(allowed="600"),
-    "no text although MiniMac answered": decision(text=None),
+    "no text although ToroMind answered": decision(text=None),
     "no steps": decision(steps=[]),
     "an answer without its expectation": decision(steps=[{"option": "D3", "answer": "expected", "expected": None,
                                                           "lately": None}]),
@@ -452,8 +452,8 @@ def test_the_route_has_no_way_to_read_the_files_back(served: tuple[int, Path]) -
 
 
 GUARDS: dict[str, dict[str, str | None]] = {
-    "no MiniMac header": {"X_MiniMac": None},
-    "a different MiniMac header": {"X_MiniMac": "2"},
+    "no ToroMind header": {"X_MiniMac": None},
+    "a different ToroMind header": {"X_MiniMac": "2"},
     "plain text": {"Content_Type": "text/plain"},
     "JSON with a charset": {"Content_Type": "application/json; charset=utf-8"},
     "another origin": {"Origin": "http://evil.example"},
@@ -751,7 +751,7 @@ def test_an_outcome_of_version_2_keeps_the_stated_number_and_version_1_stays_rea
 REFUSED_STATED = {
     "the planner's side is not the planner's number": {**STATED, "energy": side("planner", value=3.4, planner=3.5)},
     "a share above one": {**STATED, "seconds": side("minimac", share=1.2)},
-    "a share without MiniMac's reading": {**STATED, "seconds": side("minimac", read=False, share=0.3)},
+    "a share without ToroMind's reading": {**STATED, "seconds": side("minimac", read=False, share=0.3)},
     "a share on the planner's side": {**STATED, "energy": side("planner", value=3.5, planner=3.5, share=0.2)},
     "a share on the planner's side after a reading": {**STATED,
                                                       "energy": side("planner", value=3.5, planner=3.5, read=True, share=0.2)},
@@ -759,12 +759,12 @@ REFUSED_STATED = {
     "lately over no delivery": {**STATED, "seconds": side("minimac", lately={"count": 0, "minimac": 1, "planner": 1})},
     "a negative error": {**STATED, "seconds": side("minimac", lately={"count": 3, "minimac": -1, "planner": 1})},
     "no number": {**STATED, "seconds": side("minimac", value=None, minimac=None)},
-    "MiniMac's side stating another number": {**STATED, "seconds": side("minimac", value=97)},
-    "MiniMac's own number as text": {**STATED, "energy": side("planner", value=3.5, planner=3.5, minimac="3")},
+    "ToroMind's side stating another number": {**STATED, "seconds": side("minimac", value=97)},
+    "ToroMind's own number as text": {**STATED, "energy": side("planner", value=3.5, planner=3.5, minimac="3")},
     "time without energy": {"seconds": STATED["seconds"]},
-    "MiniMac's own number where it had not read the order": {
+    "ToroMind's own number where it had not read the order": {
         **STATED, "seconds": side("minimac", value=101, minimac=101, read=False, share=0)},
-    "MiniMac's own number beside the planner's, unread": {**STATED, "seconds": side("planner")},
+    "ToroMind's own number beside the planner's, unread": {**STATED, "seconds": side("planner")},
 }
 
 

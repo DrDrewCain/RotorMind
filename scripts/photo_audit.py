@@ -1,4 +1,4 @@
-"""Evaluate a RotorMind snapshot on disjoint, unmodified photographic panoramas."""
+"""Evaluate a ToroMind snapshot on disjoint, unmodified photographic panoramas."""
 
 from __future__ import annotations
 

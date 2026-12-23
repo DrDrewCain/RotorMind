@@ -1,4 +1,4 @@
-"""Offline phrase confirmation using existing RotorMind projections of the same audio.
+"""Offline phrase confirmation using existing ToroMind projections of the same audio.
 
 No new order can be created here. Word and phrase evidence share an acoustic
 encoder, so agreement is not independent corroboration of operator intent.

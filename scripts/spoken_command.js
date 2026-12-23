@@ -8,7 +8,7 @@ import {loadAudioInput} from "./audio_encoder.js";
 export async function prepare(core,sha){
   const states=await commandStates(async texts=>{
     const result=await core.hidden(texts);
-    if(!result||!("hidden" in result))throw Error("RotorMind is still loading");
+    if(!result||!("hidden" in result))throw Error("ToroMind is still loading");
     return result.hidden;
   });
   return loadAudioInput(sha,states);
@@ -23,7 +23,7 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
   if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode)return;
   // A local kiosk may install this read-only bridge before the page starts.
   // Its physical switch can block voice, but can never initiate recording.
-  const interlock=/** @type {Window & {rotorMindMicSwitch?:MicSwitch}} */(window).rotorMindMicSwitch;
+  const interlock=/** @type {Window & {toroMindMicSwitch?:MicSwitch}} */(window).toroMindMicSwitch;
   function permitted(){
     try{return interlock===undefined||interlock.allowed===true;}
     catch{return false;}
@@ -94,14 +94,14 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
     if(!enabled||button.disabled)return;
     if(stream){finish();return;}
     if(field.disabled||field.value){show("Clear the current command before speaking.");return;}
-    if(core.status().state!=="ready"){show("RotorMind is still loading.");return;}
+    if(core.status().state!=="ready"){show("ToroMind is still loading.");return;}
     button.disabled=true;
     const token=++session;
     try{
       const ctx=new AudioContext({sampleRate:16000});
       context=ctx;
       onListening(true);
-      show("Preparing RotorMind’s audio input…");
+      show("Preparing ToroMind’s audio input…");
       await ctx.resume();
       await ctx.audioWorklet.addModule("/command_mic.js");
       if(token!==session)return;
@@ -141,7 +141,7 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
   };
   field.addEventListener("input",()=>{draft="";cancel();});
   // A local hardware bridge can revoke access. Only the user switch enables it.
-  window.addEventListener("rotormind:mute",()=>setEnabled(false));
+  window.addEventListener("toromind:mute",()=>setEnabled(false));
   window.addEventListener("pagehide",()=>setEnabled(false));
   window.addEventListener("keydown",e=>{if(e.key==="Escape"&&(context||draft))setEnabled(false);});
   document.addEventListener("visibilitychange",()=>{if(document.hidden)setEnabled(false);});

@@ -1,4 +1,4 @@
-"""MiniMac's ears: a small causal audio encoder scored against the language model's frozen token embeddings with CTC."""
+"""ToroMind's ears: a small causal audio encoder scored against the language model's frozen token embeddings with CTC."""
 from __future__ import annotations
 
 import hashlib
@@ -35,7 +35,7 @@ class EarsState:
 def load_embedding(path: Path) -> torch.Tensor:
     saved = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
     if not isinstance(saved, dict) or not isinstance(saved.get("model_state_dict"), dict):
-        raise TypeError(f"{path} is not a MiniMac language model checkpoint")
+        raise TypeError(f"{path} is not a ToroMind language model checkpoint")
     weight = saved["model_state_dict"].get("token_embedding.weight")
     if not isinstance(weight, torch.Tensor) or weight.ndim != 2:
         raise TypeError(f"{path} has no token embedding matrix")

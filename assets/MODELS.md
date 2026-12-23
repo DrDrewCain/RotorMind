@@ -1,4 +1,4 @@
-# RotorMind model library
+# ToroMind model library
 
 This is the original, procedurally built 3D kit for the robot lab. Every model comes from a Blender Python
 builder in `assets/blender/families/`. The kit is `assets/blender/minimac_kit.py` and the driver is
@@ -7,7 +7,7 @@ The two Unitree G1 humanoids are built from a third-party robot description; see
 
 ## Use the prebuilt models
 
-The [v1 asset release](https://github.com/DrDrewCain/RotorMind/releases/tag/assets-v1)
+The [v1 asset release](https://github.com/DrDrewCain/ToroMind/releases/tag/assets-v1)
 has two ZIPs. Check each download against `SHA256SUMS` and extract into a fresh checkout.
 
 - **rotormind-simulator.zip** supplies the runtime meshes, manifest, textures,

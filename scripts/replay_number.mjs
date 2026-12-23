@@ -5,7 +5,7 @@ import {JOINED,STATED,USUAL_QUOTE} from "./live_learner.js";
 import {createGate,gateStep,meanOf,TARGETS} from "./stated_number.js";
 
 const USAGE="replay_number.mjs --hidden <hidden.jsonl> [--prep <prep.json>] [--dump <dump.jsonl>] [--order recorded|offers-first] [--keep <runs.json>] <recording.jsonl>...";
-const SOURCES=Object.freeze({"quote v1":"quote","v1 + usual miss":USUAL_QUOTE,plain:RAW_HEAD,MiniMac:MINIMAC_HEAD,joined:JOINED});
+const SOURCES=Object.freeze({"quote v1":"quote","v1 + usual miss":USUAL_QUOTE,plain:RAW_HEAD,ToroMind:MINIMAC_HEAD,joined:JOINED});
 
 const isRecord=v=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const lines=path=>readFileSync(path,"utf8").trim().split("\n").filter(Boolean).map(line=>JSON.parse(line));

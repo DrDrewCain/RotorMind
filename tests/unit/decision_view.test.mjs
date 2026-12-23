@@ -156,7 +156,7 @@ test("a click goes to the machine that gets there soonest and has no due time to
   assert.equal(reasonFor(alone)?.sentence,"D2 could get there soonest, in 3 s; no other free machine was near enough to beat it.");
   const view=decisionView(record,null);
   assert.equal(view.read,null);
-  assert.equal(view.readNote,"MiniMac read nothing for this place.");
+  assert.equal(view.readNote,"ToroMind read nothing for this place.");
   assert.ok(!/to spare|late|on time/.test(rows(view).map(item=>item.line).join("\n")),shown(view));
   assert.equal(decided([machine("D1","drone")],order,{text:null,from:null,to:"Millennium Park",n:3}).record.to,"Millennium Park");
   assert.equal(decisionView(decided([machine("D1","drone")],order,{text:null,from:null,to:"Millennium Park",n:3}).record,null).places,"to Millennium Park");
@@ -169,7 +169,7 @@ test("a standard order kept for ground machines says no drone was asked",()=>{
   assert.match(reason.sentence,/^Standard orders go to a ground machine that can be on time, so no drone was asked\. [A-Z]/);
 });
 
-test("an open trip says it has not ended, and the chosen machine comes first with the planner's quote and what MiniMac expected",()=>{
+test("an open trip says it has not ended, and the chosen machine comes first with the planner's quote and what ToroMind expected",()=>{
   const heard=option=>option==="R1"?{expected:{seconds:31,energy:.7},lately:{seconds:4.2,energy:.1,count:12}}:undefined;
   const {record}=decided([machine("D1","drone",{speed:8,cost:3}),machine("R1","rover",{speed:2})],{...deliver,due:60},{heard});
   const view=decisionView(record,null);
@@ -177,53 +177,53 @@ test("an open trip says it has not ended, and the chosen machine comes first wit
   assert.equal(view.places,"Jimmy John's to Gateway Center IV");
   assert.deepEqual(view.result,["The trip has not ended yet."]);
   assert.deepEqual(view.shown.map(item=>[item.name,item.chosen,item.line]),[["R1",true,"20 s (31 s) · 0.8% (0.7%) · on time"],["D1",false,"15 s · 2.4% · on time"]]);
-  assert.equal(view.legend,"Route planner's time · charge · on time or late; MiniMac's in brackets");
+  assert.equal(view.legend,"Route planner's time · charge · on time or late; ToroMind's in brackets");
   assert.equal(view.orders,"The route planner still gives out the orders.");
   assert.equal(view.who,"Chosen by the route planner");
-  assert.equal(view.why,"MiniMac has not earned this choice yet.");
+  assert.equal(view.why,"ToroMind has not earned this choice yet.");
   assert.equal(view.read,TEXT);
-  assert.equal(view.readNote,"Exactly as MiniMac reads it. Head and across are the two parts of the wind.");
+  assert.equal(view.readNote,"Exactly as ToroMind reads it. Head and across are the two parts of the wind.");
   assert.equal(view.moreLabel,null);
   assert.ok(!/answered|Route planner:/.test(shown(view)),shown(view));
   assert.ok(!BANNED.test(shown(view)),shown(view));
 });
 
-test("a finished trip that did not teach says what it took, how far off both were, and why MiniMac did not learn from it",()=>{
+test("a finished trip that did not teach says what it took, how far off both were, and why ToroMind did not learn from it",()=>{
   const heard=option=>option==="R1"?{expected:{seconds:31,energy:.7},lately:null}:undefined;
   const {record}=decided([machine("D1","drone",{speed:8,cost:3}),machine("R1","rover",{speed:2})],{...deliver,due:60},{heard});
   const ended=outcomeRecord({id:record.id,seconds:26,energy:.9,error:{seconds:5,energy:-.2},taught:false,why:"fleet stopped"});
   const view=decisionView(record,ended);
   assert.equal(record.choice,"R1");
-  assert.deepEqual(view.result,["MiniMac expected 31 s and 0.7% of its charge.",
-    "Took 26 s and 0.9% of its charge.","MiniMac expected 5 s more than it took.","The route planner quoted 6 s less than it took.",
-    "MiniMac did not learn from it: the fleet was stopped."]);
+  assert.deepEqual(view.result,["ToroMind expected 31 s and 0.7% of its charge.",
+    "Took 26 s and 0.9% of its charge.","ToroMind expected 5 s more than it took.","The route planner quoted 6 s less than it took.",
+    "ToroMind did not learn from it: the fleet was stopped."]);
   const taught=decisionView(record,outcomeRecord({id:record.id,seconds:26,energy:.9,error:{seconds:5,energy:-.2},taught:true,why:null}));
-  assert.equal(taught.result.at(-1),"MiniMac learned from this trip.");
+  assert.equal(taught.result.at(-1),"ToroMind learned from this trip.");
   const lost=decisionView(record,outcomeRecord({id:record.id,seconds:null,energy:null,error:null,taught:false,why:"not delivered"}));
-  assert.deepEqual(lost.result,["It was not delivered.","MiniMac did not learn from it: it was not delivered."]);
+  assert.deepEqual(lost.result,["It was not delivered.","ToroMind did not learn from it: it was not delivered."]);
   const unread=decisionView(record,outcomeRecord({id:record.id,seconds:26,energy:.9,error:null,taught:false,why:"not read"}));
-  assert.equal(unread.result.at(-1),"MiniMac did not learn from it: it had not read the order.");
+  assert.equal(unread.result.at(-1),"ToroMind did not learn from it: it had not read the order.");
   const broken=decisionView(record,outcomeRecord({id:record.id,seconds:1952,energy:31,error:{seconds:-1717,energy:-20},taught:false,why:"waited for wind or charge"}));
-  assert.equal(broken.result.at(-1),"MiniMac did not learn from it: it waited for the wind or for charge on the way.");
+  assert.equal(broken.result.at(-1),"ToroMind did not learn from it: it waited for the wind or for charge on the way.");
   const planned=decisionView(record,outcomeRecord({id:record.id,seconds:240,energy:9,error:{seconds:-30,energy:-1},taught:false,why:"waited for the planner"}));
-  assert.equal(planned.result.at(-1),"MiniMac did not learn from it: it waited while its way was planned.");
+  assert.equal(planned.result.at(-1),"ToroMind did not learn from it: it waited while its way was planned.");
 });
 
-test("MiniMac's own number shows on a trip under way once its answer is in, and says that it did not affect the choice",()=>{
+test("ToroMind's own number shows on a trip under way once its answer is in, and says that it did not affect the choice",()=>{
   const {record}=decided([machine("D3","drone")],deliver);
   const under=answer=>decisionView(record,null,{answer}).result;
   assert.deepEqual(under(null),["The trip has not ended yet."]);
   assert.deepEqual(under({heard:false,expected:undefined}),["The trip has not ended yet."],"while it is still reading, nothing");
   assert.deepEqual(under({heard:true,expected:undefined}),["The trip has not ended yet."]);
   assert.deepEqual(under({heard:true,expected:{seconds:69,energy:20}}),
-    ["MiniMac expects 1 min 9 s and 20% of its charge. The answer came after D3 was sent, so it did not affect the choice.","The trip has not ended yet."]);
-  assert.deepEqual(under({heard:true,expected:null}),["MiniMac has read this order and has no drone lessons yet.","The trip has not ended yet."]);
+    ["ToroMind expects 1 min 9 s and 20% of its charge. The answer came after D3 was sent, so it did not affect the choice.","The trip has not ended yet."]);
+  assert.deepEqual(under({heard:true,expected:null}),["ToroMind has read this order and has no drone lessons yet.","The trip has not ended yet."]);
   const walker=decided([machine("W1","walker",{speed:1.4})],{...deliver,due:4000}).record;
-  assert.deepEqual(decisionView(walker,null,{answer:{heard:true,expected:null}}).result[0],"MiniMac has read this order and has no walker lessons yet.");
+  assert.deepEqual(decisionView(walker,null,{answer:{heard:true,expected:null}}).result[0],"ToroMind has read this order and has no walker lessons yet.");
   const ended=outcomeRecord({id:record.id,seconds:70,energy:13.3,error:{seconds:-1,energy:6.7},taught:true,why:null});
   assert.deepEqual(decisionView(record,ended,{answer:{heard:true,expected:null}}).result.slice(0,3),
-    ["MiniMac expected 1 min 9 s and 20% of its charge. The answer came after D3 was sent, so it did not affect the choice.","Took 1 min 10 s and 13.3% of its charge.","MiniMac expected 1 s less than it took."],
-    "a kept decision works MiniMac's number out from what the trip took and how far off it was");
+    ["ToroMind expected 1 min 9 s and 20% of its charge. The answer came after D3 was sent, so it did not affect the choice.","Took 1 min 10 s and 13.3% of its charge.","ToroMind expected 1 s less than it took."],
+    "a kept decision works ToroMind's number out from what the trip took and how far off it was");
   const unknown=outcomeRecord({id:record.id,seconds:70,energy:13.3,error:null,taught:false,why:"not read"});
   assert.equal(decisionView(record,unknown).result[0],"Took 1 min 10 s and 13.3% of its charge.");
 });
@@ -261,7 +261,7 @@ test("a choice the named rule does not give is not explained",()=>{
   const minimac=decisionRecord({visit:VISIT,order:"T7",offer:1,place:"camp",machine:record.machine,kind:record.kind,t:100,text:TEXT,template:1,
     steps:record.steps,choice:record.choice,by:"minimac",why:null,rule:"expected frugal",busy:0,unseen:0,unlisted:0,allowed:60,made});
   assert.equal(reasonFor(minimac),null);
-  assert.equal(decisionView(minimac,null).who,"Chosen by MiniMac");
+  assert.equal(decisionView(minimac,null).who,"Chosen by ToroMind");
 });
 
 test("watt-hours never break away from their number",()=>{
@@ -429,8 +429,8 @@ test("a clicked place is titled by where the machine was sent, and its reason fo
   assert.equal(decisionView(click,null).title,"Why D1 was sent there");
   assert.equal(decisionView(order,null).title,"Why D2 took this order");
   const byHand=record=>outcomeRecord({id:record.id,seconds:6,energy:2.5,error:null,taught:false,why:"placed by hand"});
-  assert.equal(decisionView(click,byHand(click)).result.at(-1),"MiniMac did not learn from it: the place was chosen by hand.");
-  assert.equal(decisionView(order,byHand(order)).result.at(-1),"MiniMac did not learn from it: the order was placed by hand.");
+  assert.equal(decisionView(click,byHand(click)).result.at(-1),"ToroMind did not learn from it: the place was chosen by hand.");
+  assert.equal(decisionView(order,byHand(order)).result.at(-1),"ToroMind did not learn from it: the order was placed by hand.");
 });
 
 const lately=(minimac,planner,count=40)=>({count,minimac,planner});
@@ -441,23 +441,23 @@ function numbered(){
   return {record,quote};
 }
 
-test("the sheet states the number and whose, both recent errors, how the planner's number is made and MiniMac's share, in that order",()=>{
+test("the sheet states the number and whose, both recent errors, how the planner's number is made and ToroMind's share, in that order",()=>{
   const {record,quote}=numbered();
   const planner=quote.seconds-3;
   const stated={seconds:sideOf("minimac",6,{planner}),energy:sideOf("minimac",.8,{planner:quote.energy,lately:lately(.1,.2)})};
   const view=decisionView(record,null,{answer:{heard:true,expected:{seconds:6,energy:.8},stated,minimac:{seconds:6,energy:.8}}});
   assert.deepEqual(view.result,[
-    "MiniMac expects 6 s and 0.8% of its charge.",
+    "ToroMind expects 6 s and 0.8% of its charge.",
     "Lately 4 s off, the route planner 5 s.",
     "The route planner's number is its quote of "+duration(quote.seconds)+" less the 3 s it is usually over.",
-    "MiniMac's reading of the order makes up 62% of its number; the same facts as plain numbers make up the rest.",
+    "ToroMind's reading of the order makes up 62% of its number; the same facts as plain numbers make up the rest.",
     "The trip has not ended yet."]);
   assert.equal(view.who,"Chosen by the route planner");
   assert.equal(view.orders,"The route planner still gives out the orders.");
   assert.ok(!/joined|gate|facts B/i.test(view.result.join(" ")));
   const reading={seconds:sideOf("minimac",null,{planner}),energy:sideOf("minimac",null,{planner:quote.energy})};
   assert.equal(decisionView(record,null,{answer:{heard:false,expected:undefined,stated:reading,minimac:{seconds:7,energy:.9}}}).result[0],
-    "MiniMac is reading this order. The route planner quoted "+duration(quote.seconds)+".");
+    "ToroMind is reading this order. The route planner quoted "+duration(quote.seconds)+".");
 });
 
 test("after the trip the sheet says what it took, what the stated number missed by and the other side's miss, from the record",()=>{
@@ -468,15 +468,15 @@ test("after the trip the sheet says what it took, what the stated number missed 
   const ended=outcomeRecord({id:record.id,seconds:planner-1.5,energy:.9,error:{seconds:2,energy:0},taught:true,why:null,stated:kept});
   assert.deepEqual(decisionView(record,ended).result,[
     "Took 4 s and 0.9% of its charge.",
-    "MiniMac had expected 6 s, 2 s more than it took.",
+    "ToroMind had expected 6 s, 2 s more than it took.",
     "At that time 4 s off, the route planner 5 s.",
     "The route planner's number is its quote of "+duration(quote.seconds)+" less the 3 s it is usually over.",
-    "MiniMac's reading of the order makes up 62% of its number; the same facts as plain numbers make up the rest.",
+    "ToroMind's reading of the order makes up 62% of its number; the same facts as plain numbers make up the rest.",
     "The route planner had expected 5 s, 1 s more than it took.",
-    "MiniMac learned from this trip."]);
+    "ToroMind learned from this trip."]);
   assert.ok(!decisionView(record,ended).result.some(line=>line.startsWith("Shown")));
   const lost=outcomeRecord({id:record.id,seconds:null,energy:null,error:null,taught:false,why:"not delivered",stated:kept});
-  assert.deepEqual(decisionView(record,lost).result,["It was not delivered.","MiniMac did not learn from it: it was not delivered."],"a trip that never ended is not compared with any number");
+  assert.deepEqual(decisionView(record,lost).result,["It was not delivered.","ToroMind did not learn from it: it was not delivered."],"a trip that never ended is not compared with any number");
 });
 
 test("an old record without a stated number keeps its lines, and a planner exact to the second says so",()=>{
@@ -484,27 +484,27 @@ test("an old record without a stated number keeps its lines, and a planner exact
   const exact=outcomeRecord({id:record.id,seconds:quote.seconds+.4,energy:.9,error:null,taught:false,why:"not read"});
   assert.ok(decisionView(record,exact).result.includes("The route planner was right to the second."));
   const old={format:"minimac-thought",version:1,type:"outcome",id:record.id,seconds:quote.seconds+10,energy:.9,error:{seconds:3,energy:0},taught:true,why:null};
-  assert.deepEqual(decisionView(record,old).result.slice(2,4),["MiniMac expected 3 s more than it took.","The route planner quoted 10 s less than it took."]);
+  assert.deepEqual(decisionView(record,old).result.slice(2,4),["ToroMind expected 3 s more than it took.","The route planner quoted 10 s less than it took."]);
 });
 
-test("the text MiniMac read is named for an order or for a place, and the note says where the route figures come from",()=>{
+test("the text ToroMind read is named for an order or for a place, and the note says where the route figures come from",()=>{
   const click=decided([machine("D1","drone")],{id:"O1",kind:"click",to:{x:40,y:1,z:0},at:0},{text:null,from:null,to:"Millennium Park"}).record;
   const order=decided([machine("D2","drone")],deliver,{text:null}).record;
-  assert.deepEqual([decisionView(click,null).readTitle,decisionView(click,null).readNote],["Place text","MiniMac read nothing for this place."]);
+  assert.deepEqual([decisionView(click,null).readTitle,decisionView(click,null).readNote],["Place text","ToroMind read nothing for this place."]);
   assert.equal(decisionView(click,null).orders,null,"a clicked place is no order, so nothing is said about who gives out the orders");
-  assert.deepEqual([decisionView(order,null).readTitle,decisionView(order,null).readNote],["Order text","MiniMac read nothing for this order."]);
+  assert.deepEqual([decisionView(order,null).readTitle,decisionView(order,null).readNote],["Order text","ToroMind read nothing for this order."]);
   const textB={...decided([machine("D3","drone")],deliver).record,template:2};
   assert.equal(decisionView(textB,null).readNote,READ_NOTE_B);
-  assert.equal(READ_NOTE_B,"Exactly as MiniMac reads it. Head and across are the two parts of the wind; route, climb and crossings are from the route planner's route.");
+  assert.equal(READ_NOTE_B,"Exactly as ToroMind reads it. Head and across are the two parts of the wind; route, climb and crossings are from the route planner's route.");
 });
 
 test("while the model is not running the sheet says so, and only a running model is said to read the text",()=>{
   const {record}=decided([machine("D1","drone")],deliver);
   const off=decisionView(record,null,{running:false});
-  assert.equal(off.why,"MiniMac is not running.");
+  assert.equal(off.why,"ToroMind is not running.");
   assert.equal(off.readNote,"The order as text. Head and across are the two parts of the wind.");
-  assert.equal(decisionView({...record,why:"out of time"},null,{running:false}).why,"MiniMac is not running.");
-  assert.equal(decisionView(record,null).why,"MiniMac has not earned this choice yet.");
+  assert.equal(decisionView({...record,why:"out of time"},null,{running:false}).why,"ToroMind is not running.");
+  assert.equal(decisionView(record,null).why,"ToroMind has not earned this choice yet.");
   assert.equal(decisionView(record,null).readNote,READ_NOTE);
   assert.equal(decisionView({...record,template:2},null,{running:false}).readNote,"The order as text. Head and across are the two parts of the wind; route, climb and crossings are from the route planner's route.");
   const visit=decided([machine("D1","drone")],{id:"O1",kind:"click",to:{x:40,y:1,z:0},at:0},{from:null,to:"Millennium Park"}).record;
@@ -513,22 +513,22 @@ test("while the model is not running the sheet says so, and only a running model
   const blank=decided([machine("D2","drone")],deliver,{text:null}).record;
   assert.equal(decisionView(blank,null,{running:false}).readNote,"There is no text for this order.");
   const said=[off.who,off.why,off.orders,off.reason,...off.result,off.readNote].filter(Boolean).join("\n");
-  assert.deepEqual(said.split("\n").filter(line=>/MiniMac/.test(line)),["MiniMac is not running."],said);
+  assert.deepEqual(said.split("\n").filter(line=>/ToroMind/.test(line)),["ToroMind is not running."],said);
 });
 
-test("a trip that ended unread says once that MiniMac had not read it, running or not",()=>{
+test("a trip that ended unread says once that ToroMind had not read it, running or not",()=>{
   const {record}=decided([machine("D1","drone")],deliver);
   const side=value=>({by:"planner",value,planner:value,minimac:null,read:false,share:0,lately:null});
   const ended=outcomeRecord({id:record.id,seconds:26,energy:.9,error:null,taught:false,why:"not read",stated:{seconds:side(24),energy:side(.8)}});
   for(const running of [true,false])
-    assert.deepEqual(decisionView(record,ended,{running}).result.filter(line=>/MiniMac/.test(line)),["MiniMac did not learn from it: it had not read the order."]);
+    assert.deepEqual(decisionView(record,ended,{running}).result.filter(line=>/ToroMind/.test(line)),["ToroMind did not learn from it: it had not read the order."]);
 });
 
 test("a trip that has ended keeps the reason the planner chose, whatever the model's state now",()=>{
   const {record}=decided([machine("D1","drone")],deliver);
   const ended=outcomeRecord({id:record.id,seconds:26,energy:.9,error:{seconds:1,energy:0},taught:true,why:null});
   const view=decisionView(record,ended,{running:false});
-  assert.equal(view.why,"MiniMac has not earned this choice yet.");
-  assert.equal(view.result.at(-1),"MiniMac learned from this trip.");
-  assert.equal(decisionView(record,null,{running:false}).why,"MiniMac is not running.");
+  assert.equal(view.why,"ToroMind has not earned this choice yet.");
+  assert.equal(view.result.at(-1),"ToroMind learned from this trip.");
+  assert.equal(decisionView(record,null,{running:false}).why,"ToroMind is not running.");
 });

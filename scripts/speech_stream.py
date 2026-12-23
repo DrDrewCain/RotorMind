@@ -1,4 +1,4 @@
-"""Train MiniMac's ears on a resumable stream of synthetic and real speech; CPU only, audio is never kept on disk."""
+"""Train ToroMind's ears on a resumable stream of synthetic and real speech; CPU only, audio is never kept on disk."""
 from __future__ import annotations
 
 from abc import abstractmethod

@@ -1,4 +1,4 @@
-"""Apple GPU continuation of the tied MiniMac checkpoint with PyTorch import and export."""
+"""Apple GPU continuation of the tied ToroMind checkpoint with PyTorch import and export."""
 from __future__ import annotations
 
 from functools import partial

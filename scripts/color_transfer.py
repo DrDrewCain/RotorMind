@@ -1,4 +1,4 @@
-"""Paired evaluation of a recorded-color prior with RotorMind visual parcel memory.
+"""Paired evaluation of a recorded-color prior with ToroMind visual parcel memory.
 
 No caption labels, no new commands, no learning on the fixed simulator probes.
 """

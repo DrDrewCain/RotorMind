@@ -1,6 +1,6 @@
-# RotorMind v1 model card
+# ToroMind v1 model card
 
-RotorMind is an experimental robotics world model for the local drone
+ToroMind is an experimental robotics world model for the local drone
 simulator. It forecasts motion, trip time and energy use. The route planner
 still decides dispatch and movement. Use it for simulation and research.
 There has been no validation for operating physical vehicles.
@@ -133,7 +133,7 @@ speakers and real rotor recordings remain untested. See
 
 ## Distribution
 
-The [RotorMind license](LICENSE) permits noncommercial research. Commercial
+The [ToroMind license](LICENSE) permits noncommercial research. Commercial
 AI use requires separate written permission. Trained weights, private
 examples and recordings stay local. See the [data credits](README.md#data-licences-and-credits)
 for map, simulation and asset sources. The internal `minimac-13` path

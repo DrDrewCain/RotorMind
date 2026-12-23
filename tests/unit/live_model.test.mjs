@@ -134,7 +134,7 @@ test("every order a machine gets goes to one pass on the facts it had at the off
   model.state="ready";live.pump();
   assert.equal(model.calls.length,1);
   const facts=offerFacts({kind:"drone",from:{x:0,z:0},pickup:{x:100,z:0},drop:{x:100,z:200},kg:1.5,charge:80,air:{windSpeed:4,windToward:[1,0],temperature:12,rain:0},t:10,due:610,route:{toPickup:104,toDrop:212,climb:10,crossings:2}});
-  assert.deepEqual(model.calls[0].texts,[facts.textB],"MiniMac reads the offer with the planner's route");
+  assert.deepEqual(model.calls[0].texts,[facts.textB],"ToroMind reads the offer with the planner's route");
   live.pump();
   assert.equal(model.calls.length,1,"one pass at a time");
   model.answer();
@@ -155,7 +155,7 @@ test("every order a machine gets goes to one pass on the facts it had at the off
 
 const firstRead=model=>/pickup (\d+) m/.exec(model.calls[0]?.texts[0]??"")?.[1];
 
-test("a trip's end is counted on one clock, so at four times the speed MiniMac does not pick an order whose trip is already over",async()=>{
+test("a trip's end is counted on one clock, so at four times the speed ToroMind does not pick an order whose trip is already over",async()=>{
   for(const [rate,picked] of [[1,"100"],[4,"300"]]){
     clock=0;
     const {live,model,offer}=world({rate});
@@ -199,7 +199,7 @@ test("the facts of an offer come from one function, so the record and the pass r
   assert.ok(live.summary().waiting>=0);
 });
 
-test("what MiniMac heard of an order can be asked before and after its trip, whichever listener runs first",async()=>{
+test("what ToroMind heard of an order can be asked before and after its trip, whichever listener runs first",async()=>{
   const {live,learner,model,offer,trip}=world();
   model.state="ready";
   await settle();
@@ -211,7 +211,7 @@ test("what MiniMac heard of an order can be asked before and after its trip, whi
   await settle();
   const quoted={by:"planner",value:60,planner:60,read:true,share:0,lately:null};
   const stated={seconds:quoted,energy:{...quoted,value:20,planner:20}};
-  assert.deepEqual(live.answerOf("S1","D1"),{heard:true,reading:"reading",expected:null,stated,minimac:null},"with no delivery yet the planner's bare quote is the number, and MiniMac has read the order");
+  assert.deepEqual(live.answerOf("S1","D1"),{heard:true,reading:"reading",expected:null,stated,minimac:null},"with no delivery yet the planner's bare quote is the number, and ToroMind has read the order");
   trip("S1","D1");
   await settle();
   assert.equal(learner.expected("S1#1"),undefined,"the learner forgets the job at its delivery");
@@ -232,10 +232,10 @@ test("an order delivered before its pass is done counts as not answered and is n
   await settle();
   assert.equal(model.calls.length,0,"the delivered order still in line is not passed");
   assert.deepEqual([live.summary().answered,live.summary().late],[0,2]);
-  assert.ok(live.lines("D1").includes("0 of 2 orders answered · 2 were delivered before MiniMac had read them"),live.lines("D1").join(" / "));
-  assert.equal(learner.state().lessons,0,"MiniMac learned nothing it did not answer");
+  assert.ok(live.lines("D1").includes("0 of 2 orders answered · 2 were delivered before ToroMind had read them"),live.lines("D1").join(" / "));
+  assert.equal(learner.state().lessons,0,"ToroMind learned nothing it did not answer");
   assert.equal(learner.kind("drone").taught[RAW_HEAD],2,"the raw head still learns both deliveries");
-  assert.equal(learner.kind("drone").errors[MINIMAC_HEAD].seconds.paired,0,"MiniMac is never scored for an order it did not answer in time");
+  assert.equal(learner.kind("drone").errors[MINIMAC_HEAD].seconds.paired,0,"ToroMind is never scored for an order it did not answer in time");
 });
 
 test("when offers come faster than passes the newest that can still be answered go first, and what the line leaves out is counted",async()=>{
@@ -329,18 +329,18 @@ test("lessons are kept per place and come back after a reload, and a model packa
   await settle();
   other.offer("S2","D2");other.model.state="ready";other.live.pump();other.model.answer();
   await settle();
-  assert.equal(other.learner.expected("S2#1"),null,"MiniMac's lessons from another package are not loaded");
+  assert.equal(other.learner.expected("S2#1"),null,"ToroMind's lessons from another package are not loaded");
   assert.ok(other.learner.expected("S2#1",RAW_HEAD),"the raw head does not depend on the package and keeps its lessons");
 });
 
-test("the card states one number and whose it is, then how far MiniMac is from being compared, and the last delivery in one line",async()=>{
+test("the card states one number and whose it is, then how far ToroMind is from being compared, and the last delivery in one line",async()=>{
   const {live,model,offer,trip}=world();
   await settle();
-  assert.deepEqual(live.lines("D1"),["No drone delivery has taught MiniMac yet"]);
+  assert.deepEqual(live.lines("D1"),["No drone delivery has taught ToroMind yet"]);
   offer("S1","D1");
   assert.equal(live.lines("D1")[0],"The route planner quoted 1 min.","before the learner has answered, only the quote is known");
   await settle();
-  assert.deepEqual(live.lines("D1").slice(0,2),["The route planner expects 1 min and 20% of its charge.","MiniMac is still learning here: 0 of 10 deliveries compared."]);
+  assert.deepEqual(live.lines("D1").slice(0,2),["The route planner expects 1 min and 20% of its charge.","ToroMind is still learning here: 0 of 10 deliveries compared."]);
   model.state="ready";live.pump();model.answer();
   await settle();
   trip("S1","D1");
@@ -353,12 +353,12 @@ test("the card states one number and whose it is, then how far MiniMac is from b
   trip("S2","D2",{seconds:50});
   await settle();
   assert.equal(live.lines("D2")[0],"Last delivery took 50 s, the route planner had expected 1 min 5 s.");
-  assert.deepEqual(live.lines("R1"),["No rover delivery has taught MiniMac yet"]);
+  assert.deepEqual(live.lines("R1"),["No rover delivery has taught ToroMind yet"]);
   assert.ok(!live.lines("D2").some(line=>line.includes("still gives out")),"that the planner gives out the orders is said in the sheet, not on the card");
   offer("S3","D1");trip("S3","D1",{seconds:48});
   await settle();
   assert.equal(live.lines("D1")[0],"Last delivery took 48 s.","a trip that ended before the learner answered had no number stated");
-  assert.ok(live.lines("D1").includes("Learned from 2 drone deliveries, shared by all drones · 1 was D1's own"),"a delivery MiniMac did not answer in time does not teach it");
+  assert.ok(live.lines("D1").includes("Learned from 2 drone deliveries, shared by all drones · 1 was D1's own"),"a delivery ToroMind did not answer in time does not teach it");
   offer("S4","R1");model.answer();await settle();model.answer();await settle();trip("S4","R1");
   await settle();
   assert.ok(live.lines("R1").includes("Learned from 1 rover delivery, shared by all rovers · it was R1's own"),live.lines("R1").join(" / "));
@@ -376,7 +376,7 @@ test("a new physics version leaves the old lessons unread, and the card says the
   const again=world({store});
   await settle();
   assert.equal(again.learner.state().lessons,0);
-  assert.deepEqual(again.live.lines("D1"),["No drone delivery has taught MiniMac yet"]);
+  assert.deepEqual(again.live.lines("D1"),["No drone delivery has taught ToroMind yet"]);
 });
 
 test("two tabs on the same place: the first to keep its lessons keeps them, and the other says its own are kept for this visit only",async()=>{
@@ -460,7 +460,7 @@ test("an order offered again to another machine becomes that machine's own: the 
   assert.equal(s.offered,s.answered+s.late+s.leftOut+s.refused+s.withdrawn+s.waiting+(s.passing?1:0));
 });
 
-test("once MiniMac is closer by enough, the card states its number after its reading lands, and the last delivery keeps it",async()=>{
+test("once ToroMind is closer by enough, the card states its number after its reading lands, and the last delivery keeps it",async()=>{
   const {live,learner,model,offer,trip}=world();
   model.state="ready";
   await settle();
@@ -472,20 +472,20 @@ test("once MiniMac is closer by enough, the card states its number after its rea
   offer("S99","D2",{pickup:{x:600,z:0}});
   await settle();
   const [reading,lately]=live.lines("D2");
-  assert.equal(reading,"MiniMac is reading this order. The route planner quoted 1 min.");
+  assert.equal(reading,"ToroMind is reading this order. The route planner quoted 1 min.");
   assert.match(lately,/^Lately ([\d.]+ s|under 0\.1 s|\d+ min( \d+ s)?) off, the route planner ([\d.]+ s|under 0\.1 s|\d+ min( \d+ s)?)\.$/);
   model.answer(0,6);
   await settle();
   const said=live.lines("D2")[0];
-  assert.match(said,/^MiniMac expects (\d+ min( \d+ s)?|\d+ s)( and [\d.]+% of its charge)?\.$/);
+  assert.match(said,/^ToroMind expects (\d+ min( \d+ s)?|\d+ s)( and [\d.]+% of its charge)?\.$/);
   const stated=learner.stated("S99#1");
   assert.equal(stated?.seconds.read,true);
   trip("S99","D2",{seconds:62});
   await settle();
-  assert.equal(live.lines("D2")[0],"Last delivery took 1 min 2 s, MiniMac had expected "+said.replace(/^MiniMac expects /,"").replace(/ and .*$/,"").replace(/\.$/,"")+".");
+  assert.equal(live.lines("D2")[0],"Last delivery took 1 min 2 s, ToroMind had expected "+said.replace(/^ToroMind expects /,"").replace(/ and .*$/,"").replace(/\.$/,"")+".");
 });
 
-test("a trip that ends between the end of a pass and the learner's reply keeps MiniMac's reading, as the learner scored it",async()=>{
+test("a trip that ends between the end of a pass and the learner's reply keeps ToroMind's reading, as the learner scored it",async()=>{
   let holding=false;
   const workers=[];
   const made=world({worker:store=>{const worker=heldWorker(store,message=>holding&&message.type==="heard");workers.push(worker);return worker;}});
@@ -509,10 +509,10 @@ test("a trip that ends between the end of a pass and the learner's reply keeps M
   for(const send of workers[0].held.splice(0))send();
   await settle();
   const answer=live.answerOf("S99","D2");
-  assert.equal(answer?.stated?.seconds.read,true,"MiniMac had read the order");
-  assert.ok(answer?.minimac&&atOffer&&answer.minimac.seconds!==atOffer.seconds,"MiniMac's number is the one with its reading");
+  assert.equal(answer?.stated?.seconds.read,true,"ToroMind had read the order");
+  assert.ok(answer?.minimac&&atOffer&&answer.minimac.seconds!==atOffer.seconds,"ToroMind's number is the one with its reading");
   assert.equal(answer?.stated?.seconds.value,answer?.minimac?.seconds);
-  assert.match(live.lines("D2")[0],/^Last delivery took 1 min 2 s, MiniMac had expected \d/);
+  assert.match(live.lines("D2")[0],/^Last delivery took 1 min 2 s, ToroMind had expected \d/);
 });
 
 const openComparison=async({live,learner,model,offer,trip})=>{
@@ -525,7 +525,7 @@ const openComparison=async({live,learner,model,offer,trip})=>{
   assert.equal(learner.kind("drone").gates.seconds.open,true);
 };
 
-test("with the model not running every trip is the planner's, nothing waits for a pass, and the card says nothing of MiniMac",async()=>{
+test("with the model not running every trip is the planner's, nothing waits for a pass, and the card says nothing of ToroMind",async()=>{
   const {live,learner,model,offer,trip}=world();
   model.state="failed";
   await settle();
@@ -556,7 +556,7 @@ test("a model that stops after the comparison opened leaves every new trip to th
   assert.match(made.live.lines("D2")[0],/^The route planner expects /);
 });
 
-test("whether MiniMac reads a new order follows the one rule of whether its model is running",async()=>{
+test("whether ToroMind reads a new order follows the one rule of whether its model is running",async()=>{
   for(const state of ["loading","ready","restarting","failed","off"]){
     const made=world();
     await openComparison(made);
@@ -567,20 +567,20 @@ test("whether MiniMac reads a new order follows the one rule of whether its mode
   }
 });
 
-test("while the model loads, an order MiniMac will read has not been read yet",async()=>{
+test("while the model loads, an order ToroMind will read has not been read yet",async()=>{
   const made=world();
   await openComparison(made);
   made.model.state="loading";
   made.offer("S99","D2",{pickup:{x:600,z:0}});
   await settle();
   assert.equal(made.learner.stated("S99#1")?.seconds.by,"minimac");
-  assert.equal(made.live.lines("D2")[0],"MiniMac has not read this order yet. The route planner quoted 1 min.");
+  assert.equal(made.live.lines("D2")[0],"ToroMind has not read this order yet. The route planner quoted 1 min.");
   assert.equal(made.live.answerOf("S99","D2")?.reading,"waiting");
   made.model.state="ready";made.live.pump();
-  assert.equal(made.live.lines("D2")[0],"MiniMac is reading this order. The route planner quoted 1 min.");
+  assert.equal(made.live.lines("D2")[0],"ToroMind is reading this order. The route planner quoted 1 min.");
   made.model.answer(0,6);
   await settle();
-  assert.match(made.live.lines("D2")[0],/^MiniMac expects /);
+  assert.match(made.live.lines("D2")[0],/^ToroMind expects /);
 });
 
 test("a late reply from the place before never lands on this place's trip of the same number and machine",async()=>{
@@ -607,7 +607,7 @@ test("a late reply from the place before never lands on this place's trip of the
   assert.deepEqual(made.live.lines("D1"),card);
 });
 
-test("a trip that teaches nothing and ends before the learner's reply keeps MiniMac's reading too, and says when the reply is in",async()=>{
+test("a trip that teaches nothing and ends before the learner's reply keeps ToroMind's reading too, and says when the reply is in",async()=>{
   let holding=false;
   const workers=[];
   const made=world({worker:store=>{const worker=heldWorker(store,message=>holding&&message.type==="heard");workers.push(worker);return worker;}});
@@ -634,7 +634,7 @@ test("a trip that teaches nothing and ends before the learner's reply keeps Mini
   assert.equal(answer?.stated?.seconds.read,true);
   assert.ok(answer?.minimac&&atOffer&&answer.minimac.seconds!==atOffer.seconds);
   assert.equal(answer?.stated?.seconds.value,answer?.minimac?.seconds);
-  assert.match(live.lines("D2")[0],/^Last delivery took 1 min 2 s, MiniMac had expected \d/);
+  assert.match(live.lines("D2")[0],/^Last delivery took 1 min 2 s, ToroMind had expected \d/);
   offer("S100","D2");trip("S100","D2");
   assert.equal(live.replyOf("S100","D2"),null,"nothing to wait for when the page had no number or reading");
 });
@@ -654,13 +654,13 @@ async function lessonAfter(options,{fill=1,made=world(options)}={}){
   return {kept,lessons:made.learner.state().lessons,made};
 }
 
-test("MiniMac's lesson from a trip counts only when the learner confirms that it kept it",async()=>{
+test("ToroMind's lesson from a trip counts only when the learner confirms that it kept it",async()=>{
   const plain=await lessonAfter({});
   assert.deepEqual([plain.kept,plain.lessons],[true,1]);
   const dead=await lessonAfter({worker:deadWorker});
   assert.deepEqual([dead.kept,dead.lessons],[false,0],"a learner whose worker does not start keeps nothing");
   const broken=await lessonAfter({},{fill:Number.NaN});
-  assert.deepEqual([broken.kept,broken.lessons],[false,0],"numbers that are not finite teach MiniMac nothing");
+  assert.deepEqual([broken.kept,broken.lessons],[false,0],"numbers that are not finite teach ToroMind nothing");
   let expire=()=>{};
   const deaf=world({worker:deafWorker,wait:fn=>{expire=fn;return ()=>{};}});
   await settle();
@@ -698,7 +698,7 @@ test("a worker that stops after the trip ended takes the lesson with it, and the
   assert.equal(await made.live.lessonOf("S2","D1"),true);
 });
 
-test("with two tabs on one place only the tab whose lessons are saved says MiniMac learned",async()=>{
+test("with two tabs on one place only the tab whose lessons are saved says ToroMind learned",async()=>{
   const store=mapStore();
   const tabs=[world({store}),world({store})];
   await settle();
@@ -750,7 +750,7 @@ test("the same order number ending in two places keeps the two lessons apart, an
   assert.equal(await Promise.race([first,settle().then(()=>"never settled")]),true);
 });
 
-test("the planner's route at the offer goes into both MiniMac's text and the plain numbers, never its seconds or energy",()=>{
+test("the planner's route at the offer goes into both ToroMind's text and the plain numbers, never its seconds or energy",()=>{
   const around={kindOf:id=>({D1:"drone",R1:"rover"})[id]??null,air:()=>({windSpeed:4,windToward:[1,0],temperature:12,rain:0}),scale:.25};
   const order={from:{x:100,z:0},to:{x:100,z:200},due:610};
   const drone=offerFor({vehicle:"D1",from:[0,2,0],quote:{pickup:56.73,drop:682.153,climb:182.647,crossings:0},bid:{seconds:141.385,energy:6.345,payload:1.6,charge:78.039}},order,10,around);
@@ -830,7 +830,7 @@ test("what a trip ends with keeps the number stated at the offer and the plain n
   assert.ok(live.answerOf("S3","D1")?.stated);
 });
 
-test("MiniMac's own number follows its reading on either side, so both misses can be told after the trip",async()=>{
+test("ToroMind's own number follows its reading on either side, so both misses can be told after the trip",async()=>{
   const {live,learner,model,offer,trip}=world();
   model.state="ready";
   await settle();
@@ -848,12 +848,12 @@ test("MiniMac's own number follows its reading on either side, so both misses ca
   await settle();
   const atRead=learner.expected("S9#1",JOINED);
   assert.ok(atOffer&&atRead);
-  assert.notDeepEqual(atRead,atOffer,"the reading moved MiniMac's number");
+  assert.notDeepEqual(atRead,atOffer,"the reading moved ToroMind's number");
   assert.equal(learner.stated("S9#1")?.seconds.by,"planner");
   assert.deepEqual(live.answerOf("S9","D2")?.minimac,atRead);
 });
 
-test("an order left out of the line or refused is one MiniMac will not read, and the answer says so",async()=>{
+test("an order left out of the line or refused is one ToroMind will not read, and the answer says so",async()=>{
   const {live,model,offer}=world({lineLimit:1});
   await settle();
   offer("S1","D1");offer("S2","D2");

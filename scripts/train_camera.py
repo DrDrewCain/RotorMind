@@ -1,4 +1,4 @@
-"""Train selected MiniMac vocabulary rows, final RMSNorm and an RGB-D encoder on local 3D frames."""
+"""Train selected ToroMind vocabulary rows, final RMSNorm and an RGB-D encoder on local 3D frames."""
 from __future__ import annotations
 
 import argparse
@@ -23,7 +23,7 @@ PROMPT = "The robot camera sees a"
 
 
 class CameraHead(nn.Module):
-    """Exactly the selected MiniMac logits after replacing the final 64 inputs to RMSNorm."""
+    """Exactly the selected ToroMind logits after replacing the final 64 inputs to RMSNorm."""
 
     context: torch.Tensor
 
@@ -138,7 +138,7 @@ def main() -> None:
     base=json.loads((ROOT/"readout.json").read_bytes())
     from scripts.language_runtime import sha256 as file_hash
     if file_hash(args.model)!=base["initial"]["base_sha256"] or tokenizer_hashes(args.tokenizer)!=base["tokenizer"]:
-        raise ValueError("Use the same MiniMac base and tokenizer as the movement model")
+        raise ValueError("Use the same ToroMind base and tokenizer as the movement model")
     tokenizer=BPETokenizer.load(str(args.tokenizer))
     encoded=[tokenizer.encode(w) for w in WORDS]
     if any(len(ids)!=1 for ids in encoded):

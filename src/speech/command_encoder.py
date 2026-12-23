@@ -1,4 +1,4 @@
-"""MiniMac audio input. Suppress interference then align speech with the shared MoE."""
+"""ToroMind audio input. Suppress interference then align speech with the shared MoE."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def sample_frames(power: Tensor) -> Tensor:
 
 def prototypes(states: Tensor) -> Tensor:
     if states.ndim != 2 or states.size(1) != WIDTH or not states.isfinite().all():
-        raise ValueError("Expected valid MiniMac hidden states")
+        raise ValueError("Expected valid ToroMind hidden states")
     return F.normalize(states - states.mean(0), dim=-1)
 
 

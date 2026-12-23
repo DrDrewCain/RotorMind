@@ -1,4 +1,4 @@
-"""Hear a recording with MiniMac's own ears, reply with the MiniMac language model, and optionally render the reply to an audio file."""
+"""Hear a recording with ToroMind's own ears, reply with the ToroMind language model, and optionally render the reply to an audio file."""
 from __future__ import annotations
 
 import argparse
@@ -17,10 +17,10 @@ from src.speech.ears import Listener, load_embedding, load_ears
 from src.speech.text import normalise
 
 ORIGINS = {
-    "ears": "MiniMac's own ears: a small causal audio encoder scored against the frozen token embeddings of the "
-            "MiniMac language model (checkpoints/ears-01)",
-    "reply": "MiniMac language model (general-next-token-07, 35.71% next-token accuracy), greedy continuation",
-    "voice": "the operating system's speech synthesizer (macOS say), not MiniMac",
+    "ears": "ToroMind's own ears: a small causal audio encoder scored against the frozen token embeddings of the "
+            "ToroMind language model (checkpoints/ears-01)",
+    "reply": "ToroMind language model (general-next-token-07, 35.71% next-token accuracy), greedy continuation",
+    "voice": "the operating system's speech synthesizer (macOS say), not ToroMind",
 }
 TRAINED_ON = {
     "synthetic": "synthetic speech only (macOS voices, augmented)",

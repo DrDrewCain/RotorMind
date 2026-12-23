@@ -54,7 +54,7 @@ async function collect(browser,city){
             frames.push(btoa(bytes));
           }
           rows.push(Array.from(sample));
-          progress.textContent="RotorMind v1 · "+lab.site.place+" · "+(i+1)+" / "+n+" panoramas";
+          progress.textContent="ToroMind v1 · "+lab.site.place+" · "+(i+1)+" / "+n+" panoramas";
         }
       }finally{window.capturing=false;}
       return {samples:rows,frames};

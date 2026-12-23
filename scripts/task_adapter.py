@@ -1,4 +1,4 @@
-"""Self-hosted low-rank tuning on RotorMind states. No dispatch or network access."""
+"""Self-hosted low-rank tuning on ToroMind states. No dispatch or network access."""
 
 from __future__ import annotations
 

@@ -39,7 +39,7 @@ test("the real worker loads the trunk from /brain, asks for nothing else, and wa
   assert.equal(new Set(asked).size,asked.length,"no file is asked for twice");
 });
 
-test("the warm worker gives back MiniMac's hidden state for texts of plain facts, the same each time, and refuses more than a call may carry",{skip:!hasNet},async()=>{
+test("the warm worker gives back ToroMind's hidden state for texts of plain facts, the same each time, and refuses more than a call may carry",{skip:!hasNet},async()=>{
   const posted=[];
   globalThis.postMessage=message=>posted.push(message);
   const reply=async(key,texts)=>{globalThis.onmessage({data:{type:"hidden",key,texts}});await until(()=>posted.some(m=>m.type==="hidden"&&m.key===key),60000);return posted.find(m=>m.type==="hidden"&&m.key===key);};

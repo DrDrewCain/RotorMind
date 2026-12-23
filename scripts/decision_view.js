@@ -21,15 +21,15 @@ import {sheetLines} from "./number_words.js";
 export const UNEXPLAINED="The record does not explain this choice.";
 const WIND="Head and across are the two parts of the wind.";
 const WIND_B="Head and across are the two parts of the wind; route, climb and crossings are from the route planner's route.";
-export const READ_NOTE="Exactly as MiniMac reads it. "+WIND;
-export const READ_NOTE_B="Exactly as MiniMac reads it. "+WIND_B;
-const NOT_RUNNING="MiniMac is not running.";
+export const READ_NOTE="Exactly as ToroMind reads it. "+WIND;
+export const READ_NOTE_B="Exactly as ToroMind reads it. "+WIND_B;
+const NOT_RUNNING="ToroMind is not running.";
 const UNBEATEN="; no other free machine was near enough to beat it";
 /** @type {Readonly<Record<Limit,readonly [string,string]>>} */
 const LIMIT_WORDS=Object.freeze({payload:["cannot carry the weight","cannot carry the weight"],parcel:["does not carry this parcel","do not carry this parcel"],
   route:["has no way there","have no way there"],charge:["has too little charge","have too little charge"],wind:["cannot fly there: too windy","cannot fly there: too windy"]});
 /** @type {Readonly<Record<PlannerReason,string>>} */
-const PLANNER_WHY=Object.freeze({"not earned yet":"MiniMac has not earned this choice yet.","out of time":"MiniMac ran out of time.","model not ready":"MiniMac was not ready."});
+const PLANNER_WHY=Object.freeze({"not earned yet":"ToroMind has not earned this choice yet.","out of time":"ToroMind ran out of time.","model not ready":"ToroMind was not ready."});
 /** @type {Readonly<Record<UntaughtReason,string>>} */
 const UNTAUGHT=Object.freeze({
   "not delivered":"it was not delivered",
@@ -241,7 +241,7 @@ function machineRows(decision,rival){
 /** @param {Decision} decision */
 function legendOf(decision){
   const minimac=decision.steps.some(step=>step.answer==="expected");
-  return "Route planner's time · charge"+(decision.allowed!==null?" · on time or late":"")+(minimac?"; MiniMac's in brackets":"");
+  return "Route planner's time · charge"+(decision.allowed!==null?" · on time or late":"")+(minimac?"; ToroMind's in brackets":"");
 }
 
 /** @param {Decision} decision */
@@ -274,12 +274,12 @@ function minimacLine(decision,outcome,answer){
   if(outcome){
     const error=outcome.error;
     if(!error||outcome.seconds===null||outcome.energy===null)return null;
-    return "MiniMac expected "+estimateText(outcome.seconds+error.seconds,outcome.energy+error.energy)+"."+late;
+    return "ToroMind expected "+estimateText(outcome.seconds+error.seconds,outcome.energy+error.energy)+"."+late;
   }
   if(!answer?.heard)return null;
-  if(answer.expected===null)return "MiniMac has read this order and has no "+decision.kind+" lessons yet.";
+  if(answer.expected===null)return "ToroMind has read this order and has no "+decision.kind+" lessons yet.";
   if(!answer.expected)return null;
-  return "MiniMac expects "+estimateText(answer.expected.seconds,answer.expected.energy)+"."+late;
+  return "ToroMind expects "+estimateText(answer.expected.seconds,answer.expected.energy)+"."+late;
 }
 
 /** @param {Decision} decision @param {Outcome} outcome */
@@ -296,7 +296,7 @@ const untaughtWords=(decision,why)=>why==="placed by hand"&&isVisit(decision)?"t
 /** @param {Decision} decision @param {Outcome} outcome */
 const tookLine=(decision,outcome)=>outcome.seconds===null?unmeasuredEnd(decision,outcome):(isVisit(decision)?"Arrived after ":"Took ")+duration(outcome.seconds)+(outcome.energy!==null?" and "+percent(outcome.energy)+" of its charge":"")+".";
 /** @param {Decision} decision @param {Outcome} outcome */
-const learnedLine=(decision,outcome)=>outcome.taught||!outcome.why?"MiniMac learned from this trip.":"MiniMac did not learn from it: "+untaughtWords(decision,outcome.why)+".";
+const learnedLine=(decision,outcome)=>outcome.taught||!outcome.why?"ToroMind learned from this trip.":"ToroMind did not learn from it: "+untaughtWords(decision,outcome.why)+".";
 
 /** @param {Decision} decision @param {Outcome|null} outcome @param {boolean} waiting @param {Answer|null} answer */
 function resultLines(decision,outcome,waiting,answer){
@@ -308,7 +308,7 @@ function resultLines(decision,outcome,waiting,answer){
   const chosen=decision.steps.find(step=>step.option===decision.choice);
   lines.push(tookLine(decision,outcome));
   if(outcome.seconds!==null){
-    if(outcome.error)lines.push(missLine(outcome.error.seconds,"MiniMac","expected"));
+    if(outcome.error)lines.push(missLine(outcome.error.seconds,"ToroMind","expected"));
     if(chosen?.quote)lines.push(missLine(chosen.quote.seconds-outcome.seconds,"The route planner","quoted"));
   }
   lines.push(learnedLine(decision,outcome));
@@ -327,7 +327,7 @@ function numberedLines(decision,outcome,waiting,shown,reading){
 /** @param {Decision} decision @param {boolean} running */
 function readNoteOf(decision,running){
   const what=isVisit(decision)?"place":"order";
-  if(decision.text===null)return running?"MiniMac read nothing for this "+what+".":"There is no text for this "+what+".";
+  if(decision.text===null)return running?"ToroMind read nothing for this "+what+".":"There is no text for this "+what+".";
   if(running)return decision.template>=2?READ_NOTE_B:READ_NOTE;
   return "The "+what+" as text. "+(decision.template>=2?WIND_B:WIND);
 }
@@ -341,7 +341,7 @@ export function decisionView(decision,outcome,{waiting=true,answer=null,earlier=
     title:"Why "+decision.machine+(isVisit(decision)?" was sent there":" took this order"),
     places:placesOf(decision),
     note:decision.offer>1?"This was offer "+decision.offer+" of the order.":null,
-    who:decision.by==="minimac"?"Chosen by MiniMac":"Chosen by the route planner",
+    who:decision.by==="minimac"?"Chosen by ToroMind":"Chosen by the route planner",
     why:decision.why?running||outcome?PLANNER_WHY[decision.why]:NOT_RUNNING:null,
     orders:decision.by==="planner"&&!isVisit(decision)?"The route planner still gives out the orders.":null,
     reason:reason?reason.sentence:UNEXPLAINED,
@@ -360,7 +360,7 @@ export function decisionView(decision,outcome,{waiting=true,answer=null,earlier=
 
 /** @param {Decision} decision */
 export function decisionLine(decision){
-  return decision.machine+" · "+placesOf(decision)+" · "+(decision.by==="minimac"?"MiniMac":"route planner");
+  return decision.machine+" · "+placesOf(decision)+" · "+(decision.by==="minimac"?"ToroMind":"route planner");
 }
 
 /** @type {ReadonlySet<string|null>} */

@@ -46,7 +46,7 @@ export function audioInput(binary,states){
   if(size>4096||size%4||binary.byteLength>2_000_000)throw Error("Invalid audio header");
   const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(binary,4,size)));
   if(meta.format!==1||meta.manifest!==manifestHash||JSON.stringify(meta.intents)!==JSON.stringify(INTENTS)
-      ||meta.temperature!==20||meta.threshold!==.8)throw Error("Audio input does not match MiniMac");
+      ||meta.temperature!==20||meta.threshold!==.8)throw Error("Audio input does not match ToroMind");
   if(states.length!==INTENTS.length||states.some(s=>s.length!==width))throw Error("Missing command states");
   const mean=states[0].map((_,j)=>states.reduce((sum,row)=>sum+row[j],0)/states.length);
   const keys=states.map(row=>unit(row.map((v,j)=>v-mean[j])));

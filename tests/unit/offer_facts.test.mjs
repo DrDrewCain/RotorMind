@@ -7,7 +7,7 @@ import {tokenizer,tokenLimit} from "../../scripts/minimac_web.js";
 const offered={kind:"drone",from:{x:0,z:0},pickup:{x:640,z:0},drop:{x:640,z:1213},kg:1.64,charge:78.4,air:{windSpeed:6.2,windToward:[0,-1],temperature:-3.4,rain:.46},t:10,due:340.4};
 const route={toPickup:702.2,toDrop:1294,climb:182.6,crossings:0};
 
-test("numbers nobody needs are rounded, the same way for the raw head and for MiniMac's text",()=>{
+test("numbers nobody needs are rounded, the same way for the raw head and for ToroMind's text",()=>{
   assert.equal(metres(640),640);
   assert.equal(metres(1213),1210);
   assert.equal(metres(87.4),87);

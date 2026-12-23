@@ -35,7 +35,7 @@ test("a machine's card names the model, says whether it is loaded, how many expe
   Object.assign(status,{state:"ready",bytes:37_300_000,readyMs:5200,experts:0,expertTotal:101});
   assert.equal(drone.status().lines[0],"Ready · 0 of 101 experts · 37 MB read");
   Object.assign(status,{bytes:1_013_600_000,experts:101});
-  assert.deepEqual(drone.status(),{state:"RotorMind v1 · 1.01B core",lines:["Ready · 101 of 101 experts · 1,014 MB read","The route planner decides its orders"]});
+  assert.deepEqual(drone.status(),{state:"ToroMind v1 · 1.01B core",lines:["Ready · 101 of 101 experts · 1,014 MB read","The route planner decides its orders"]});
   assert.deepEqual(rover.status(),drone.status());
   assert.equal(modelCard({...status,edge:true,experts:7,bytes:104954163}).lines[0],
     "Ready · Edge · 7 experts at peak per layer · 105 MB peak weights");
@@ -53,7 +53,7 @@ test("the Observatory's own-model block shows the machine's card for a drone and
   const standing=(id,kind)=>({id,kind,delivered:0,medianSeconds:null,reward:0,model:machines.of(id).status()});
   for(const [id,kind] of [["D2","drone"],["R1","rover"]]){
     const found=vehicleRecord(id,[standing(id,kind)],[]);
-    assert.equal(found.model.state,"RotorMind v1 · 1.01B core");
+    assert.equal(found.model.state,"ToroMind v1 · 1.01B core");
     assert.deepEqual(found.model.lines,["Off on this page · turned off in the address","The route planner decides its orders"]);
   }
 });

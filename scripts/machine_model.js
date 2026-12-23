@@ -2,7 +2,7 @@
 import {capacityForExperts,manifestHash,originalManifest} from "./minimac_web.js";
 import {teaches} from "./policy.js";
 import {duration} from "./observatory.js";
-export const modelName="RotorMind v1";
+export const modelName="ToroMind v1";
 export const modelSize=manifestHash===originalManifest?"1.01B core":"Sparse MoE";
 
 /** @typedef {{state:"loading"|"ready"|"restarting"|"failed"|"off",bytes:number,edge?:boolean,reason:string,readyMs:number|null,experts:number,expertTotal:number,restarts:number,retryMs:number|null}} ModelStatus */

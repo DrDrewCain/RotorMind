@@ -62,7 +62,7 @@ def recording(source: str, root: Path = ROOT) -> tuple[SensorModel, list[Frame],
     if source == SONAR:
         initial = SensorModel.restore(json.loads((root / "readout.json").read_bytes())["initial"])
         if initial.source != SONAR or not initial.base_sha256 or initial.revision != 0:
-            raise ValueError("Expected the MiniMac sonar readout before training")
+            raise ValueError("Expected the ToroMind sonar readout before training")
     return initial, frames[:split], frames[split:]
 
 
