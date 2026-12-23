@@ -1,4 +1,4 @@
-import {WORLD_SCALE,gridMax,drawnSolids,insideRings,elevatedRail,groundRail,railBanks,railDecks,signedArea,citySite,textSeed,seeded,cityRequest,cityLookup,unitRing,facadeOf,storefronts,streetGraph,carriedStreets,streetLevelOf,pathRuns,unmappedNotice,railPillars,facadeStyle,mergePieces,CITY_CREDIT} from "./city_layer.js";
+import {WORLD_SCALE,gridMax,drawnSolids,insideRings,elevatedRail,groundRail,railBanks,railDecks,signedArea,citySite,textSeed,seeded,cityRequest,placeRequest,homeRequest,cityLookup,unitRing,facadeOf,storefronts,streetGraph,carriedStreets,streetLevelOf,pathRuns,unmappedNotice,railPillars,facadeStyle,mergePieces,CITY_CREDIT} from "./city_layer.js";
 import {facadeMaterial,STYLE_COLOURS} from "./city_facade.js";
 import {nearTreeGeometry,leafTexture,WOOD_TREE,HEDGE,LEAF_TINT,LEAF_VERTEX,LEAF_COLOUR,LEAF_NORMAL,LEAF_GLOW} from "./city_trees.js";
 import {parapetFor,kerbRuns,treePit} from "./city_near.js";
@@ -13,7 +13,7 @@ import {propLayer} from "./prop_layer.js";
 import {skyUniforms} from "./sky.js";
 import {tileManager,tileOf,tileKey,TILE} from "./city_tiles.js";
 
-export {cityRequest,unmappedNotice};
+export {cityRequest,placeRequest,homeRequest,unmappedNotice};
 
 const CHUNK=400,CLEAR_CELL=8,CLEAR_REACH=8,CLEAR_PAD=1.5,LAYER_UNITS=8,TREE_SWAP=80;
 const FAR_TREE=[7,5],FAR_WOOD=[6,4],HEDGE_OVERLAP=1.12,HEDGE_TOP=1,HEDGE_SPREAD=.5,LEAF_CUT=.42;

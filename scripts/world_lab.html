@@ -293,11 +293,12 @@ const cityIndex=fetch("/cities.json").then(r=>r.ok?r.json():{}).then(d=>d.cities
 const cityScene=import("/city_scene.js").catch(error=>{console.error(error);return null;});
 async function withMappedCities(places){
   const [cities,city]=await Promise.all([cityIndex,cityScene]);
-  if(!city)return places;
-  return text=>{
-    const named=places(text),mapped=city.cityRequest(cities,text,named,places.population);
-    return mapped?{...mapped,fallback:named?.kind?named:null}:named;
-  };
+  if(!city)return text=>{const named=places(text);return named?.kind==="city"?{unmapped:named.label}:named;};
+  return text=>city.placeRequest(cities,text,places(text),places.population);
+}
+async function homeCity(){
+  const [cities,city]=await Promise.all([cityIndex,cityScene]);
+  return city?.homeRequest(cities)??null;
 }
 setupViews();
 let inventory=[],recipeMeshes=[],inventoryKey="";
@@ -1011,7 +1012,7 @@ async function loadSiteData(data) {
 
 async function skyFor(kind, seed, request) {
   const where = placeFor({kind, label: request.label, profile: request.profile}, await cityIndex, new Date().getTimezoneOffset());
-  return {...where, glow: kind === "city" || lighting.openNight !== true ? 1 : 0, seed: LW.hash(seed, kind), start: Date.now() - world.state().tick * TICK_SECONDS * SKY_RATE * 1000,
+  return {...where, ...(request.city && liveWanted ? {hours: "place"} : {}), glow: kind === "city" || lighting.openNight !== true ? 1 : 0, seed: LW.hash(seed, kind), start: Date.now() - world.state().tick * TICK_SECONDS * SKY_RATE * 1000,
     clock: {now: Date.now, zone: ms => new Date(ms).getTimezoneOffset()}};
 }
 
@@ -1025,9 +1026,8 @@ async function loadCity(seed, request) {
     await loadSiteData(layout);
   } catch (error) {
     console.error(error);
-    const fallback = request.fallback;
-    if (!fallback?.kind) { put("status", "Map layer unavailable"); return false; }
-    return loadSite(fallback.kind, fallback.seed, fallback.size, fallback);
+    put("status", "The map of " + request.label + " could not be loaded");
+    return false;
   }
   put("status", "");
   return true;
@@ -1461,8 +1461,14 @@ function clearInstruction(done){
   input.value="";input.blur();
 }
 let changing=false;
-async function switchWorld(request){
+async function switchWorld(asked){
   if(changing)return;
+  const request=asked.kind==="city"&&!asked.city?await homeCity()??asked:asked;
+  if(request.unmapped){
+    put("notice",(await cityScene)?.unmappedNotice(request.unmapped)??"There is no map of that place yet.");
+    $("notice").hidden=false;
+    return;
+  }
   if(request.choices){
     put("notice","Which place?");
     for(const choice of request.choices){
@@ -2159,13 +2165,18 @@ async function initialWorld(){
   if(!startGround&&droneModule&&params.has("place")){
     const request=(await gazetteer)(params.get("place"));
     if(request?.kind)return loadSite(request.kind,request.seed,request.size,request);
-    await generatedWorld();
+    await openingWorld();
     if(request?.choices)return switchWorld(request);
-    put("notice",(await cityScene)?.unmappedNotice(params.get("place"))??"This is a generated site.");
+    put("notice",(await cityScene)?.unmappedNotice(request?.unmapped??params.get("place"))??"There is no map of that place yet.");
     $("notice").hidden=false;
     return;
   }
-  return generatedWorld();
+  return openingWorld();
+}
+async function openingWorld(){
+  const chosen=startGround||!droneModule||["kind","size","siteSeed"].some(key=>params.has(key));
+  const home=chosen?null:await homeCity();
+  return home?loadSite(home.kind,home.seed,home.size,home):generatedWorld();
 }
 async function drawnSite(seed,asked){
   const manifest=library.manifest??await (await fetch("/models/manifest.json")).json();
