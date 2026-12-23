@@ -238,6 +238,16 @@ def test_a_raised_landmark_is_as_tall_as_its_building(tmp_path: Path) -> None:
     assert mark["h"] == items(found, "buildings")[0]["h"] == 10
 
 
+def test_a_podium_reaches_the_lowest_part_that_stands_on_it(tmp_path: Path) -> None:
+    outline_nodes, outline = square(100, 0, 0, 40)
+    part_nodes, part = square(200, 0, 0, 10)
+    text = osm(outline_nodes + part_nodes, [
+        (10, outline, {"building": "yes"}),
+        (11, part, {"building:part": "yes", "min_height": "45", "height": "150"})])
+    [podium] = [b for b in items(area(city(tmp_path, {TILE: text})), "buildings") if b["id"] == "w10"]
+    assert (podium["h"], podium["hs"]) == (45, "estimate")
+
+
 def test_parts_that_cover_the_building_still_set_its_height(tmp_path: Path) -> None:
     outline_nodes, outline = square(100, 0, 0, 30)
     part_nodes, part = square(200, 0, 0, 28)

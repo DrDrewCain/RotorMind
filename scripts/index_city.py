@@ -1387,7 +1387,8 @@ def settle_heights(outlines: list[Building], parts: list[Building], children: di
     estimate = estimator([b for b in outlines if b.source in ("tag", "levels")])
     for building in everyone:
         if not building.source:
-            building.height, building.source = estimate(building), "estimate"
+            lowest = min((part.base for part in children.get(building.ident, [])), default=0.0)
+            building.height, building.source = max(estimate(building), lowest), "estimate"
         if building.source != "estimate":
             building.peak = building.height
         building.peak = building.peak and above_base(building.peak, building.base)[0]
