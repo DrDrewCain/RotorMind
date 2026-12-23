@@ -154,13 +154,14 @@ function* flightPlanning(space,pose,to) {
   for(let k=0;k<boxes.length;k++){
     if((k&4095)===4095)yield;
     const [x,z,w,d,h]=boxes[k];
+    if(h+.5<=cruise)continue;
     let first=0,last=1;
     for(const [a,b,c,r] of [[pose.x,to.x,x,w/2+clearance],[pose.z,to.z,z,d/2+clearance]]){
       if(a===b){if(Math.abs(a-c)>r)last=-1;continue;}
       const left=(c-r-a)/(b-a),right=(c+r-a)/(b-a);
       first=Math.max(first,Math.min(left,right));last=Math.min(last,Math.max(left,right));
     }
-    if(first<=last && h+.5>cruise)cruise=h+.85;
+    if(first<=last)cruise=h+.85;
   }
   if(cruise>maxAltitude(space.site))throw Error("No overhead clearance");
   const stages=[];

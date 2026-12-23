@@ -2,11 +2,14 @@ import {plantWoods,WOOD_CLEAR,WOOD_CROWN} from "./city_woods.js";
 import {waterChannels,waterSurface,quaySpot,WALK_RISE} from "./city_water.js";
 import {levelWays} from "./city_levels.js";
 import {placeLandmarks} from "./city_landmarks.js";
+import {roofOf} from "./city_roofs.js";
 import {railProfile,deckAt} from "./city_decks.js";
 import {railBanks as banksFor,bankSurface as surfaceOf,bankFootprints,railSpans as spansOf,openBands,clearAt,BANK_FLAT_M} from "./city_banks.js";
 
 export const WORLD_SCALE=.25;
 export const GRID_CELL=.5;
+export const ROOF_STEP=.25;
+const TOUCH=1e-6;
 export const CITY_CREDIT="© OpenStreetMap contributors, ODbL 1.0";
 
 const ROW_SPACING_M=8,ROW_CLEAR_M=4,HEDGE_METRES=1.6,HEDGE_HALF_M=.45;
@@ -86,6 +89,11 @@ function solidOf({g,h,mh=0,...tags},scale){
   return {...tags,rings:g.map(r=>worldRing(r,scale)),h:h*scale,mh:mh*scale};
 }
 
+function roofedOf(item,scale,city){
+  const solid=solidOf(item,scale);
+  return {...solid,roof:roofOf(solid,scale,city)};
+}
+
 function lineOf({g,w=0,y=0,...tags},scale){
   return {...tags,line:worldRing(g,scale),w:w*scale,y:y*scale};
 }
@@ -162,7 +170,7 @@ export function cityArea(layer,index=0,scale=WORLD_SCALE){
   return {slug:layer.slug,name:layer.name,area:area.name,index,credit:layer.credit,scale,
     frame:frameAt(area.center[0],area.center[1],scale),
     extent:[x0,x1,z0,z1],outline:worldRing(area.outline,scale),
-    buildings:list("buildings").map(b=>solidOf(b,scale)),parts:list("parts").map(p=>solidOf(p,scale)),
+    buildings:list("buildings").map(b=>roofedOf(b,scale,layer.name)),parts:list("parts").map(p=>roofedOf(p,scale,layer.name)),
     roads:list("roads").map(r=>lineOf(r,scale)),paths:list("paths").map(r=>lineOf(r,scale)),
     rail:list("rail").map(r=>lineOf(r,scale)),waterways:list("waterways").map(r=>lineOf(r,scale)),
     water:list("water").map(w=>patchOf(w,scale)),green:list("green").map(g=>patchOf(g,scale)),
@@ -342,6 +350,28 @@ function bandSpans(rings,za,zb){
   return spans;
 }
 
+function raiseSlope({x0,cell,cols,data},row,u,v,rise,level,top){
+  const c0=Math.max(0,Math.floor((u-x0)/cell)),c1=Math.min(cols-1,Math.floor((v-x0)/cell));
+  for(let c=c0;c<=c1;c++){
+    const k=row*cols+c,value=Math.min(top,Math.ceil((level+rise*(x0+(rise>0?c+1:c)*cell))/ROOF_STEP)*ROOF_STEP);
+    if(data[k]<value)data[k]=value;
+  }
+}
+
+export function raiseRoof(grid,{faces,deck,top}){
+  const {z0,cell,rows}=grid;
+  for(const {ring,plane:[a,b,k]} of faces){
+    let zmin=Infinity,zmax=-Infinity,high=-Infinity;
+    for(const [x,z] of ring){zmin=Math.min(zmin,z);zmax=Math.max(zmax,z);high=Math.max(high,a*x+b*z+k);}
+    const r0=Math.max(0,Math.floor((zmin-z0+TOUCH)/cell)),r1=Math.min(rows-1,Math.floor((zmax-z0-TOUCH)/cell));
+    for(let r=r0;r<=r1;r++){
+      const level=k+b*(z0+(b>0?r+1:r)*cell);
+      for(const [u,v] of bandSpans([ring],z0+r*cell+TOUCH,z0+(r+1)*cell-TOUCH))if(v-u>2*TOUCH)raiseSlope(grid,r,u+TOUCH,v-TOUCH,a,level,Math.min(top,high));
+    }
+  }
+  if(deck)fillRings(grid,deck,top);
+}
+
 function raiseRun({x0,cell,cols,data},row,u,v,value){
   const c0=Math.max(0,Math.floor((u-x0)/cell)),c1=Math.min(cols-1,Math.floor((v-x0)/cell));
   for(let k=row*cols+c0,end=row*cols+c1;k<=end;k++)if(data[k]<value)data[k]=value;
@@ -429,16 +459,18 @@ function seatedOn(rings,unit,edge){
 }
 
 function plantOn(f,scale){
-  const metres=footprintArea(f.rings)/(scale*scale);
-  if(metres<PLANT_MIN_M2||f.h/scale<PLANT_MIN_METRES||(f.rs&&f.rs!=="flat"))return [];
-  const random=seeded(textSeed(f.id)),yaw=longestEdgeYaw(f.rings[0]);
-  const xs=f.rings[0].map(p=>p[0]),zs=f.rings[0].map(p=>p[1]);
+  const top=f.roof?f.roof.deck:f.rs&&f.rs!=="flat"?null:f.rings;
+  if(!top)return [];
+  const metres=footprintArea(top)/(scale*scale);
+  if(metres<PLANT_MIN_M2||f.h/scale<PLANT_MIN_METRES)return [];
+  const random=seeded(textSeed(f.id)),yaw=longestEdgeYaw(top[0]);
+  const xs=top[0].map(p=>p[0]),zs=top[0].map(p=>p[1]);
   const [x0,x1,z0,z1]=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
   const count=Math.min(PLANT_MAX,Math.max(1,Math.round(metres/PLANT_M2_EACH))),units=[];
   for(let tries=0;tries<count*24&&units.length<count;tries++){
     const unit={x:x0+random()*(x1-x0),z:z0+random()*(z1-z0),yaw,base:f.h,of:f.id,
       w:(2.4+2.2*random())*scale,d:(1.8+1.4*random())*scale,h:(1.6+1.4*random())*scale};
-    if(!seatedOn(f.rings,unit,PLANT_EDGE_M*scale))continue;
+    if(!seatedOn(top,unit,PLANT_EDGE_M*scale))continue;
     if(units.some(u=>Math.hypot(u.x-unit.x,u.z-unit.z)<(Math.max(u.w,u.d)+Math.max(unit.w,unit.d))/2+.2))continue;
     units.push(unit);
   }
@@ -499,8 +531,7 @@ function woodsIn(area,{heights,water,roads}){
 export function cityWorld(area,{hidden=new Set(),extra=[],trees=true,rail=true,furniture=true,woods=trees}={}){
   const heights=createGrid(area.extent);
   const {outlines,parts}=drawnSolids(area,hidden);
-  for(const f of outlines)fillRings(heights,f.rings,f.h);
-  for(const f of parts)fillRings(heights,f.rings,f.h);
+  for(const f of [...outlines,...parts])if(f.roof)raiseRoof(heights,f.roof);else fillRings(heights,f.rings,f.h);
   if(rail)for(const f of bankFootprints(railBanks(area)))for(const ring of f.rings)fillRings(heights,[ring],f.h);
   if(rail)for(const r of railSpans(area))for(let i=1;i<r.line.length;i++)fillStroke(heights,[r.line[i-1],r.line[i]],RAIL_HALF,Math.max(r.ys[i-1],r.ys[i]));
   const surface=rail?bankSurface(area):()=>0,flat=BANK_FLAT_M*area.scale;
@@ -801,7 +832,7 @@ export function facadeStyle(b,scale){
 
 export function facadeOf(b,scale,storefront,styled=false){
   const mark=(textSeed(b.id)%997)/997+(storefront?1:0)+(styled?2*FACADE_STYLES.indexOf(facadeStyle(b,scale)):0);
-  const tall=b.h/scale;
+  const tall=(b.roof?.eave??b.h)/scale;
   if(NO_WINDOWS.has(b.k)||tall-(b.mh??0)/scale<2.2)return [3,2,0,mark];
   const [kindFloor,kindBay,kindGlass]=KIND_FACADE[b.k]??heightBandFacade(tall);
   const floor=b.lv>0?Math.min(FLOOR_RANGE[1],Math.max(FLOOR_RANGE[0],Math.round(tall/b.lv*100)/100)):kindFloor;

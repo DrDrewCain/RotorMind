@@ -7,6 +7,7 @@ import {PAD_CRAFT,PLANT_MODELS,PROP_RULES,feetOf,placeProps} from "../../scripts
 import {STREET_MODELS} from "../../scripts/ground.js";
 import {prepareSite} from "../../scripts/world_setup.js";
 import {airspace} from "../../scripts/flight.js";
+import {roofHeight} from "../../scripts/city_roofs.js";
 import {readCity} from "./city_file.mjs";
 
 const manifest=JSON.parse(readFileSync(new URL("../../assets/models/manifest.json",import.meta.url)));
@@ -72,7 +73,7 @@ test("every prop is part of the height map and of the flight solids",()=>{
 
 test("ground props stand off roads, paths and water",()=>{
   const {roads,paths,scale}=dressed.city;
-  const ground=standing.filter(q=>!["roof","pad","wall","bank","open","tower"].includes(q.on)).flatMap(q=>["arm","span"].includes(q.on)?feetOf(q,scale).map(f=>({...f,model:q.model})):[q]);
+  const ground=standing.filter(q=>!["roof","pad","wall","slope","ridge","bank","open","tower"].includes(q.on)).flatMap(q=>["arm","span"].includes(q.on)?feetOf(q,scale).map(f=>({...f,model:q.model})):[q]);
   assert.ok(ground.some(p=>p.on==="arm")&&ground.some(p=>p.on==="span"));
   for(const p of ground)for(const [x,z] of [...unitRing(p),[p.x,p.z]]){
     for(const r of roads)if(!r.t)assert.ok(lineGap(r.line,x,z)>r.w/2,p.model+" on "+(r.n??r.id));
@@ -106,7 +107,7 @@ test("every new model stands in the city, drives its streets or is named as gall
   const used=new Set([...PROP_RULES.map(r=>r.model),...PAD_CRAFT,...PLANT_MODELS,...STREET_MODELS]);
   const made=manifest.models.filter(m=>["craft","traffic","street","rooftop","leisure","works"].includes(m.family)).map(m=>m.name).filter(n=>!n.startsWith("craft_rotor_"));
   assert.ok(made.length>=100,String(made.length));
-  assert.deepEqual(made.filter(n=>!used.has(n)).sort(),["craft_airship","leisure_footbridge","rooftop_dormer"]);
+  assert.deepEqual(made.filter(n=>!used.has(n)).sort(),["craft_airship","leisure_footbridge"]);
 });
 
 test("each rule keeps to its cap and spacing",()=>{
@@ -125,6 +126,11 @@ test("aircraft wait on helipads with their rotors",()=>{
     assert.ok(pads.some(p=>p.x===c.x&&p.z===c.z&&c.base>p.base));
     assert.ok(c.rotor.hubs.length>0,c.model);
   }
+});
+
+test("a city of mostly pitched roofs still finds flat ones for its helipads",()=>{
+  const paris=prepareSite(citySite(readCity("paris"),{manifest,seed:7}),manifest);
+  assert.ok(paris.props.filter(p=>p.model==="craft_helipad").length>=12);
 });
 
 test("roof plant is drawn by models that fit the block they replace",()=>{
@@ -146,4 +152,33 @@ test("wall parts back onto a wall and roof parts stand on a roof",()=>{
   }
   for(const p of standing.filter(q=>q.on==="roof"))for(const [x,z] of unitRing(p))
     assert.ok(solids.some(f=>Math.abs(f.h-p.base)<1e-6&&insideRings(f.rings,x,z)),p.model+" overhangs its roof");
+});
+
+test("pitched roofs carry only dormers and chimneys, and flat roof props keep to flat tops",()=>{
+  const {buildings,parts,scale:s,world}=dressed.city,solids=[...buildings,...parts];
+  const under=(x,z)=>solids.filter(f=>insideRings(f.rings,x,z)),flatTop=(f,x,z)=>!f.roof||Boolean(f.roof.deck)&&insideRings(f.roof.deck,x,z);
+  for(const p of [...standing.filter(q=>q.on==="roof"),...world.plant])for(const [x,z] of unitRing(p))
+    assert.ok(under(x,z).some(f=>Math.abs(f.h-p.base)<1e-6&&flatTop(f,x,z)),(p.model??"plant")+" stands on a slope");
+  for(const p of standing.filter(q=>q.model==="craft_helipad"))assert.ok(under(p.x,p.z).every(f=>!f.roof||f.h<p.base-1e-6),"a helipad on a pitched building");
+  const dormers=standing.filter(p=>p.model==="rooftop_dormer"),chimneys=standing.filter(p=>p.on==="ridge");
+  assert.ok(dormers.length>=10&&chimneys.length>=10,dormers.length+" dormers, "+chimneys.length+" chimneys");
+  for(const p of [...dormers,...chimneys])for(const [x,z] of unitRing(p)){
+    const f=under(x,z).find(g=>g.roof&&p.base<g.h);
+    assert.ok(f,p.model+" is off its roof");
+    assert.ok(p.on==="ridge"?roofHeight(f.roof,x,z)>=p.base:p.base+p.h<=f.h+1e-6,p.model+" floats or tops the ridge");
+  }
+  for(const p of dormers){
+    const nx=-Math.sin(p.yaw),nz=Math.cos(p.yaw),f=under(p.x,p.z).find(g=>g.roof);
+    assert.equal(f.roof.cover,0,"a clay-capped dormer on a slate or metal roof");
+    const front=roofHeight(f.roof,p.x+nx*1.05*s,p.z+nz*1.05*s),back=roofHeight(f.roof,p.x-nx*2*s,p.z-nz*2*s);
+    assert.ok(front>=p.base&&front<p.base+.2*s,"a dormer's window wall leaves the slope");
+    assert.ok(back>=p.base+1.8*s,"a dormer's ridge does not reach the slope behind it");
+  }
+});
+
+test("the start, crates, charger bays and delivery points stand on open ground, never on a roof",()=>{
+  const {buildings,parts}=dressed.city,solids=[...buildings,...parts];
+  const spots=[[dressed.start[0],dressed.start[1]],...dressed.boxes.map(([x,z])=>[x,z]),...dressed.chargers.flatMap(c=>c.bays.map(b=>[b.x,b.z])),...dressed.points.map(p=>[p.set?.x??p.x,p.set?.z??p.z])];
+  assert.ok(spots.length>20);
+  for(const [x,z] of spots)assert.ok(!solids.some(f=>insideRings(f.rings,x,z)),"on a building at "+x+","+z);
 });
