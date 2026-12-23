@@ -126,7 +126,7 @@ const mapped=JSON.parse(readFileSync(new URL("../../assets/cities/index.json",im
 test("every mapped city finds the population of its own place, and Chicago's is the reference",()=>{
   for(const city of mapped){
     const population=gazetteer.population([city.name,...(city.aliases??[])],city.center[0]);
-    assert.ok(Number.isFinite(population)&&population>400000,city.slug+" "+population);
+    assert.ok(Number.isFinite(population)&&population>25000,city.slug+" "+population);
   }
   const find=slug=>{const city=mapped.find(c=>c.slug===slug);return gazetteer.population([city.name,...(city.aliases??[])],city.center[0]);};
   assert.equal(find("chicago-downtown"),CHICAGO);
@@ -135,6 +135,7 @@ test("every mapped city finds the population of its own place, and Chicago's is 
   assert.equal(find("washington"),populationOf("Washington","US.DC"));
   assert.equal(find("san-jose"),populationOf("San Jose","US.CA"));
   assert.equal(find("vancouver"),populationOf("Vancouver","CA.02"));
+  for(const [slug,low,high] of [["birmingham",9e5,13e5],["cologne",9e5,12e5],["frankfurt",6e5,9e5],["seville",6e5,8e5],["bruges",1e5,13e4],["kansas-city",45e4,55e4]])assert.ok(find(slug)>low&&find(slug)<high,slug+" "+find(slug));
 });
 
 test("a mapped request carries its city's population whatever name led to it",()=>{

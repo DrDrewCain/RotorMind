@@ -46,3 +46,18 @@ export function materialSlots(T){
   library??=loadSlots(T).catch(()=>({}));
   return library;
 }
+
+export const PAINT_STRENGTH=.38;
+const PAINT_PEAK=[.6,.2],LEMON=[40,70],OCHRE=40,CRIMSON=[345,12],BRICK=12;
+
+export function paintRgb(rgb){
+  const [r,g,b]=rgb,high=Math.max(r,g,b),span=high-Math.min(r,g,b);
+  if(span<=PAINT_STRENGTH)return rgb;
+  const sector=high===r?((g-b)/span+6)%6:high===g?(b-r)/span+2:(r-g)/span+4,mapped=sector*60;
+  const hue=mapped>LEMON[0]&&mapped<=LEMON[1]?OCHRE:mapped>=CRIMSON[0]||mapped<CRIMSON[1]?BRICK:mapped;
+  const peak=Math.min(high,PAINT_PEAK[0]+PAINT_PEAK[1]*(.2126*r+.7152*g+.0722*b));
+  return [5,3,1].map(offset=>{
+    const k=(offset+hue/60)%6;
+    return peak-PAINT_STRENGTH*Math.max(0,Math.min(k,4-k,1));
+  });
+}
