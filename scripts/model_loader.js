@@ -22,6 +22,22 @@ export function geometry(T,data){
  return g
 }
 export function path(entry,detail){return detail==="room"?entry.file:entry[detail].file}
+const hubOf=text=>{
+ const [x,y,z,radius,turn,axis]=text.split(",");
+ return {x:+x,y:+y,z:+z,radius:+radius,turn:+turn*Math.PI/180,axis}
+};
+export function rotorOf(entry){
+ const {rotor,hubs}=entry?.source??{};
+ return rotor&&hubs?.length?{model:rotor,hubs:hubs.map(hubOf)}:null
+}
+export function rotorPose(T){
+ const hub=new T.Object3D(),upright=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);
+ return ({x,y,z,radius,turn,axis})=>{
+  hub.position.set(x,y,z);hub.rotation.set(0,turn,0);
+  if(axis==="z")hub.quaternion.premultiply(upright);
+  hub.scale.setScalar(radius);hub.updateMatrix();return hub.matrix
+ }
+}
 export const MAP_KINDS=["colour","normal","orm"];
 export function mapFiles(p,maps){return maps&&!p.emissive?MAP_KINDS.map(k=>typeof maps[k]==="string"?maps[k]:""):["","",""]}
 export function applyMaps(m,[colour,normal,orm]){
@@ -108,6 +124,15 @@ export function createLibrary(T,{base="/models/",fetcher=globalThis.fetch.bind(g
   create(name,detail="room",{wire=false}={}){
    const k=id(name,detail),raw=data.get(k);if(!raw)return null;
    return surfaces(new T.Mesh(geometries.get(k),raw.parts.map(p=>material(p,wire,raw.textures))),raw)
+  },
+  complete(name,detail="room",options={}){
+   const mesh=api.create(name,detail,options),rotor=rotorOf(api.entry(name)),pose=rotor?rotorPose(T):null;
+   for(const hub of rotor?.hubs??[]){
+    const blades=api.create(rotor.model,api.has(rotor.model,detail)?detail:"room",options);
+    if(!mesh||!blades)continue;
+    blades.applyMatrix4(pose(hub));mesh.add(blades)
+   }
+   return mesh
   },
   instanced(name,count,detail="room"){
    const k=id(name,detail),raw=data.get(k);if(!raw)return null;

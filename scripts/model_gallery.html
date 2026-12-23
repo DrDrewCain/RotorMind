@@ -73,12 +73,15 @@ function outline(w,h,d,material){const l=new T.LineSegments(unitEdges,material);
 function ring(r,y,material){const pts=[];for(let i=0;i<72;i++){const a=i/72*Math.PI*2;pts.push(new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r))}const l=new T.LineLoop(new T.BufferGeometry().setFromPoints(pts),material);bin.push(l.geometry);outlines.push(l);return l}
 function floor(parent,w,d,x=0,z=0){block(parent,x,-.17,z,w,.34,d,0x8599a8);block(parent,x,-.38,z,w+.17,.2,d+.17,INK);const g=new T.GridHelper(1,Math.max(2,Math.round(w*2)),0x617687,0x617687);bin.push(g.geometry,g.material);g.scale.set(w,1,d);g.position.set(x,.006,z);g.material.opacity=.42;g.material.transparent=true;parent.add(g)}
 function aimSun(cx,cz,span){sun.position.set(cx-span*.45,Math.max(11,span),cz+span*.55);sun.target.position.set(cx,0,cz);Object.assign(sun.shadow.camera,{left:-span,right:span,bottom:-span,top:span,near:.1,far:span*4+40});sun.shadow.camera.updateProjectionMatrix()}
+const CITY_FAMILIES=[["craft","City · aircraft and ground robots"],["traffic","City · street vehicles"],["street","City · street furniture"],["rooftop","City · roof and wall parts"],["leisure","City · parks and waterfront"],["works","City · work sites"]];
 function sections(){
  const out=[{title:"Robot and dock",items:manifest.models.filter(e=>e.category==="robot"||e.category==="dock")}];
  for(const [tag,title] of TAGS){const items=manifest.models.filter(e=>e.tag===tag);if(items.length)out.push({title,items})}
  out.push({title:"Building kit · structures",items:manifest.models.filter(e=>!e.tag&&e.category==="structure")});
  out.push({title:"Building kit · modules",items:manifest.models.filter(e=>!e.tag&&e.category==="module")});
- out.push({title:"Dressing · no collision",items:manifest.models.filter(e=>e.category==="dressing")});
+ const dressing=manifest.models.filter(e=>e.category==="dressing"),named=new Map(CITY_FAMILIES);
+ out.push({title:"Dressing · no collision",items:dressing.filter(e=>!named.has(e.family))});
+ for(const [family,title] of CITY_FAMILIES)out.push({title,items:dressing.filter(e=>e.family===family)});
  return out.filter(s=>s.items.length)
 }
 function size(entry){const b=lib.data(entry.name).bounds;return [Math.max(entry.box[0],b[1][0]-b[0][0],.8),Math.max(entry.box[1],b[1][2]-b[0][2],.8)]}
@@ -90,7 +93,7 @@ function buildLibrary(){
   for(const entry of section.items){
    const [w,d]=size(entry),b=lib.data(entry.name).bounds;
    const cell=new T.Group();cell.position.set(x+w/2,0,z-d/2);libraryGroup.add(cell);
-   const mesh=lib.create(entry.name,tier);cell.add(mesh);
+   const mesh=lib.complete(entry.name,tier);cell.add(mesh);
    let box;
    if(entry.category==="obstacle")box=outline(entry.box[0],entry.box[2],entry.box[1],lines.box);
    else if(entry.radius){box=new T.Group();box.add(ring(entry.radius,.008,lines.box),ring(entry.radius,entry.category==="robot"?.71:.035,lines.box))}
@@ -112,7 +115,7 @@ async function setTier(next){
  if(next===tier)return;
  if(next==="far")await lib.load(null,"far");
  tier=next;$("tier").value=tier;
- for(const cell of cells.values()){const {entry,mesh}=cell.userData,made=lib.create(entry.name,tier);cell.remove(mesh);cell.add(made);cell.userData.mesh=made}
+ for(const cell of cells.values()){const {entry,mesh}=cell.userData,made=lib.complete(entry.name,tier);cell.remove(mesh);cell.add(made);cell.userData.mesh=made}
  applyHeight();status()
 }
 function applyHeight(){
@@ -253,8 +256,8 @@ async function openHero(name){
 function buildHero(){
  heroGroup.clear();bins.hero.splice(0).forEach(x=>x.dispose());bin=bins.hero;
  const entry=lib.entry(hero),b=lib.data(hero,"hero").bounds,w=b[1][0]-b[0][0],d=b[1][2]-b[0][2],h=b[1][1]-b[0][1],span=Math.max(w,d,h,1);
- const wire=$("wire").getAttribute("aria-pressed")==="true",mesh=lib.create(hero,"hero",{wire});heroGroup.add(mesh);
- if($("heroRoom").getAttribute("aria-pressed")==="true"){const r=lib.create(hero,"room",{wire});r.position.x=w+.6;heroGroup.add(r)}
+ const wire=$("wire").getAttribute("aria-pressed")==="true",mesh=lib.complete(hero,"hero",{wire});heroGroup.add(mesh);
+ if($("heroRoom").getAttribute("aria-pressed")==="true"){const r=lib.complete(hero,"room",{wire});r.position.x=w+.6;heroGroup.add(r)}
  floor(heroGroup,Math.max(4,span*2.2)+($("heroRoom").getAttribute("aria-pressed")==="true"?w+.6:0),Math.max(4,span*2.2),$("heroRoom").getAttribute("aria-pressed")==="true"?(w+.6)/2:0,0);
  if(entry.category==="obstacle"){const o=outline(entry.box[0],entry.box[2],entry.box[1],lines.box);heroGroup.add(o)}
  bin=bins.library;

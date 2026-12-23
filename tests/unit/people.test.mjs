@@ -15,6 +15,7 @@ const NAMES=PEOPLE_KINDS.flatMap(p=>[p.model,...PEOPLE_PARTS.map(part=>p.model+"
 const LOADED=new Map(NAMES.map(name=>[name,{...tier(read(name)),far:tier(read("far/"+name))}]));
 const library=(without=[])=>new Map([...LOADED].filter(([name])=>!without.includes(name)));
 const LINEAR=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+const AWAITING_ROWS=["person_visitor","person_teacher"];
 const TINTED=.8;
 const DT=1/60;
 
@@ -70,8 +71,9 @@ test("people drawn with no kinds or clothes given come out exactly as with the p
 test("the people table matches the contract and the models it draws",()=>{
   const rows=contract();
   assert.equal(rows.size,4);
+  assert.deepEqual(PEOPLE_KINDS.map(p=>p.model).filter(name=>!rows.has(name)),AWAITING_ROWS);
   for(const p of PEOPLE_KINDS){
-    const row=rows.get(p.model);
+    const row=rows.get(p.model)??{};
     for(const key of Object.keys(row))assert.ok(Math.abs(row[key]-p[key])<1e-9,p.model+" "+key+" "+p[key]+" against "+row[key]);
     const pivot=part=>LOADED.get(p.model+"_"+part).source.pivot.split(",").map(Number);
     assert.ok(Math.abs(pivot("thigh_l")[1]-p.hip)<1e-3);
