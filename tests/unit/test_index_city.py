@@ -197,6 +197,39 @@ def test_part_cover_below_half_keeps_the_outline(tmp_path: Path) -> None:
     assert outline_item["parts"] == 1 and "skip" not in outline_item
 
 
+def test_a_small_tall_part_does_not_set_the_height_of_a_wide_building(tmp_path: Path) -> None:
+    outline_nodes, outline = square(100, 0, 0, 60)
+    part_nodes, part = square(200, 20, 20, 8)
+    text = osm(outline_nodes + part_nodes, [(10, outline, {"building": "yes"}),
+                                             (11, part, {"building:part": "yes", "height": "240"})])
+    found = area(city(tmp_path, {TILE: text}))
+    [outline_item] = items(found, "buildings")
+    [part_item] = items(found, "parts")
+    assert part_item["h"] == 240 and "skip" not in outline_item
+    assert outline_item["hs"] == "estimate" and outline_item["h"] <= 60
+
+
+def test_a_tower_on_a_wide_base_stays_a_landmark_at_its_full_height(tmp_path: Path) -> None:
+    outline_nodes, outline = square(100, 0, 0, 60)
+    part_nodes, part = square(200, 5, 5, 16)
+    text = osm(outline_nodes + part_nodes, [(10, outline, {"building": "yes", "name": "Podium Tower"}),
+                                             (11, part, {"building:part": "yes", "height": "220"})])
+    found = area(city(tmp_path, {TILE: text}))
+    [outline_item] = items(found, "buildings")
+    [tower] = [lm for lm in items(found, "landmarks") if lm["n"] == "Podium Tower"]
+    assert outline_item["h"] <= 60
+    assert (tower["k"], tower["h"], tower["b"]) == ("tower", 220, "w10")
+
+
+def test_parts_that_cover_the_building_still_set_its_height(tmp_path: Path) -> None:
+    outline_nodes, outline = square(100, 0, 0, 30)
+    part_nodes, part = square(200, 0, 0, 28)
+    text = osm(outline_nodes + part_nodes, [(10, outline, {"building": "yes"}),
+                                             (11, part, {"building:part": "yes", "height": "90"})])
+    [outline_item] = items(area(city(tmp_path, {TILE: text})), "buildings")
+    assert (outline_item["h"], outline_item["hs"], outline_item["skip"]) == (90, "parts", 1)
+
+
 def test_buried_buildings_are_left_out_and_do_not_claim_parts(tmp_path: Path) -> None:
     garage_nodes, garage = square(100, 0, 0, 200)
     vault_nodes, vault = square(200, 60, 60, 20)
