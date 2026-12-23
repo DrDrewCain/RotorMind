@@ -293,7 +293,7 @@ const cityIndex=fetch("/cities.json").then(r=>r.ok?r.json():{}).then(d=>d.cities
 const cityScene=import("/city_scene.js").catch(error=>{console.error(error);return null;});
 async function withMappedCities(places){
   const [cities,city]=await Promise.all([cityIndex,cityScene]);
-  if(!city)return text=>{const named=places(text);return named?.kind==="city"?{unmapped:named.label}:named;};
+  if(!city)return text=>{const named=places(text);return named?.kind==="city"?{unmapped:named.label,label:named.label}:named;};
   return text=>city.placeRequest(cities,text,places(text),places.population);
 }
 async function homeCity(){
@@ -1034,9 +1034,14 @@ async function loadCity(seed, request) {
 }
 
 async function loadSite(kind, seed, size, request={}) {
+  const shown = {site, skyPlace};
   skyPlace = null;
   put("status", "Loading " + kind + " " + size + " …");
-  if(request.city&&droneModule)return loadCity(seed, request);
+  if(request.city&&droneModule){
+    const loaded=await loadCity(seed, request);
+    if(!loaded&&site===shown.site)skyPlace=shown.skyPlace;
+    return loaded;
+  }
   if(droneModule&&Object.hasOwn(droneModule.regions,kind)){
     if(!Number.isInteger(seed)||seed<0||seed>=2**31){put("status","Use an integer seed from 0 to 2147483647");return false;}
     const manifest=library.manifest??await (await fetch("/models/manifest.json")).json();
@@ -1491,6 +1496,7 @@ async function switchWorld(asked){
   $("notice").hidden=false;
   put("notice","Building "+(request.label??droneModule.regions[request.kind]??request.kind)+"…");
   $("send").disabled=$("instruction").disabled=true;
+  const {base,tick}=world.state();
   try{
     world.set({base:LW.hash(seed,"weather"),tick:0});
     const drawn=request.seed==null&&!request.city&&Object.hasOwn(droneModule.regions,request.kind)?await drawnSite(seed,{kind:request.kind,size:request.size}):null;
@@ -1499,6 +1505,7 @@ async function switchWorld(asked){
     showView("flight");
     $("notice").hidden=true;
   }catch(error){
+    world.set({base,tick});
     put("notice","Couldn’t build this scene. "+error.message);
   }finally{
     changing=false;
@@ -1530,7 +1537,7 @@ async function obeyText(text){
   const local=site.zones.some(z=>z.name.toLowerCase()===text.toLowerCase())||site.tags.includes(text.toLowerCase());
   const named=local||!mayNameWorld(text,isPlace)?null:((await gazetteer)(text)??droneModule.worldRequest(text));
   const spot=local?null:site.city?.place(text,drone.focus,named);
-  const request=spot?null:named;
+  const request=spot||site.city&&named?.kind==="city"&&!named.city?null:named;
   if(request){await switchWorld(request);return;}
   if(spot){sentTo(()=>drone.go(spot.x,spot.z,spot.name));return;}
   await otherwise();
@@ -2164,19 +2171,20 @@ new ResizeObserver(resize).observe(host);
 async function initialWorld(){
   if(!startGround&&droneModule&&params.has("place")){
     const request=(await gazetteer)(params.get("place"));
-    if(request?.kind)return loadSite(request.kind,request.seed,request.size,request);
-    await openingWorld();
+    if(request?.kind&&await loadSite(request.kind,request.seed,request.size,request))return true;
+    await openingWorld(request?.city?.slug);
     if(request?.choices)return switchWorld(request);
-    put("notice",(await cityScene)?.unmappedNotice(request?.unmapped??params.get("place"))??"There is no map of that place yet.");
+    put("notice",request?.kind?"The map of "+request.label+" could not be loaded.":(await cityScene)?.unmappedNotice(request?.unmapped??params.get("place"))??"There is no map of that place yet.");
     $("notice").hidden=false;
     return;
   }
   return openingWorld();
 }
-async function openingWorld(){
+async function openingWorld(failed=null){
   const chosen=startGround||!droneModule||["kind","size","siteSeed"].some(key=>params.has(key));
   const home=chosen?null:await homeCity();
-  return home?loadSite(home.kind,home.seed,home.size,home):generatedWorld();
+  if(home&&home.city.slug!==failed&&await loadSite(home.kind,home.seed,home.size,home))return true;
+  return generatedWorld();
 }
 async function drawnSite(seed,asked){
   const manifest=library.manifest??await (await fetch("/models/manifest.json")).json();

@@ -1359,6 +1359,13 @@ def estimator(known: Sequence[Building]) -> Callable[[Building], float]:
     return estimate
 
 
+def above_base(height: float, base: float) -> tuple[float, float]:
+    if height > base:
+        return height, base
+    base = 0.0 if base >= height + LEVEL else base
+    return max(height, base + LEVEL), base
+
+
 def settle_heights(outlines: list[Building], parts: list[Building], children: dict[str, list[Building]]) -> None:
     everyone = outlines + parts
     for building in everyone:
@@ -1370,7 +1377,7 @@ def settle_heights(outlines: list[Building], parts: list[Building], children: di
         group = children.get(building.ident, [])
         building.parts = len(group)
         tops = [p.height for p in group if p.source]
-        building.peak = building.height if building.source else max(tops, default=0.0)
+        building.peak = max(tops, default=0.0)
         building.skip = bool(group) and coverage(building, group) >= PART_COVER
         if not building.source and tops and building.skip:
             building.height, building.source = max(tops), "parts"
@@ -1381,9 +1388,10 @@ def settle_heights(outlines: list[Building], parts: list[Building], children: di
     for building in everyone:
         if not building.source:
             building.height, building.source = estimate(building), "estimate"
-        if building.height <= building.base:
-            building.base = 0.0 if building.base >= building.height + LEVEL else building.base
-            building.height = max(building.height, building.base + LEVEL)
+        if building.source != "estimate":
+            building.peak = building.height
+        building.peak = building.peak and above_base(building.peak, building.base)[0]
+        building.height, building.base = above_base(building.height, building.base)
 
 
 def buildings_layer(area: Area) -> tuple[list[Building], list[Building]]:

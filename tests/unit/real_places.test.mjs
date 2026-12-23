@@ -13,8 +13,8 @@ test("a city with a map opens its map",()=>{
 });
 
 test("a city without a map is refused by name and never becomes an invented one",()=>{
-  assert.deepEqual(placeRequest(cities,"Lusaka",generic("Lusaka, Zambia",-15.4)),{unmapped:"Lusaka, Zambia"});
-  assert.deepEqual(placeRequest([],"Tokyo",generic("Tokyo, Japan",35.7)),{unmapped:"Tokyo, Japan"});
+  assert.deepEqual(placeRequest(cities,"Lusaka",generic("Lusaka, Zambia",-15.4)),{unmapped:"Lusaka, Zambia",label:"Lusaka, Zambia"});
+  assert.deepEqual(placeRequest([],"Tokyo",generic("Tokyo, Japan",35.7)),{unmapped:"Tokyo, Japan",label:"Tokyo, Japan"});
 });
 
 test("choices, open country and unknown words pass through",()=>{

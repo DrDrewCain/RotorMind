@@ -221,6 +221,23 @@ def test_a_tower_on_a_wide_base_stays_a_landmark_at_its_full_height(tmp_path: Pa
     assert (tower["k"], tower["h"], tower["b"]) == ("tower", 220, "w10")
 
 
+def test_a_part_that_stands_alone_keeps_its_height_as_a_landmark(tmp_path: Path) -> None:
+    nodes, ring = square(100, 0, 0, 20)
+    text = osm(nodes, [(10, ring, {"building:part": "yes", "building:levels": "20", "name": "Lone Part",
+                                   "tourism": "attraction"})])
+    [mark] = [lm for lm in items(area(city(tmp_path, {TILE: text})), "landmarks") if lm["n"] == "Lone Part"]
+    assert (mark["h"], mark["b"]) == (60, "w10")
+
+
+def test_a_raised_landmark_is_as_tall_as_its_building(tmp_path: Path) -> None:
+    nodes, ring = square(100, 0, 0, 20)
+    text = osm(nodes, [(10, ring, {"building": "yes", "building:levels": "2", "min_height": "7", "name": "Raised Hall",
+                                   "tourism": "attraction"})])
+    found = area(city(tmp_path, {TILE: text}))
+    [mark] = [lm for lm in items(found, "landmarks") if lm["n"] == "Raised Hall"]
+    assert mark["h"] == items(found, "buildings")[0]["h"] == 10
+
+
 def test_parts_that_cover_the_building_still_set_its_height(tmp_path: Path) -> None:
     outline_nodes, outline = square(100, 0, 0, 30)
     part_nodes, part = square(200, 0, 0, 28)

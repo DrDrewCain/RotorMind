@@ -804,7 +804,7 @@ export function homeRequest(cities){
 export function placeRequest(cities,raw,named=null,population=null){
   const mapped=cityRequest(cities,raw,named,population);
   if(mapped)return mapped;
-  return named?.kind==="city"?{unmapped:named.label}:named;
+  return named?.kind==="city"?{unmapped:named.label,label:named.label}:named;
 }
 
 const NO_WINDOWS=new Set(["roof","column","garage","garages","parking","greenhouse","hut","shed","carport","storage_tank","silo","tank","ruins","bridge","service","kiosk"]);
