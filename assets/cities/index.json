@@ -2588,7 +2588,7 @@
    "file": "denver.json.gz",
    "bytes": 502363,
    "rawBytes": 2439204,
-   "sha256": "8ea0cd0ad10cd2f8f30e72b76f3c30d731f3981dac011ff26e27f66ef11dc3e8",
+   "sha256": "3e35d690fdcec4cd482eea2389c812b9b1884976a66d73d44c16e92a48f20c38",
    "fingerprint": "d6897ae556af9bea2245f73bee38e337fb9021f69c28a33b622f8fbe17627a18"
   },
   {
@@ -6527,8 +6527,8 @@
     {
      "slug": "new-york-piece-1",
      "file": "new-york-piece-1.json.gz",
-     "bytes": 537641,
-     "sha256": "7a48e7677c1d0fa6dd522e32ab6bf4165a48fea9aec000e8bba084941388483f"
+     "bytes": 537642,
+     "sha256": "0ac3fbcecd09271669be7c7ef084f6ba9198d018f2257e5c57410c7a57aadfa6"
     }
    ],
    "fingerprint": "7ebd687ea891dacb5798b9583cf5b3d90af543d2c8a26d06877c5f104bfb5586"
@@ -8797,9 +8797,9 @@
     "tagged": 0.7635
    },
    "file": "singapore.json.gz",
-   "bytes": 283632,
-   "rawBytes": 1160110,
-   "sha256": "c631791c09338cbbe73c9de3ca1ca07d6c0ce3ead961e9a4a3d311b6eec6976e",
+   "bytes": 283633,
+   "rawBytes": 1160109,
+   "sha256": "2c0884297be051335c16cdecb6d6ca91eadbf449ca0bf972b51746e07060f1d2",
    "fingerprint": "629322db94982a80e3ffa29b14a7a04bc440f079e09cc4dea194cc5a30d67bb1"
   },
   {
@@ -9091,9 +9091,9 @@
     "tagged": 0.0182
    },
    "file": "sydney.json.gz",
-   "bytes": 434703,
+   "bytes": 434706,
    "rawBytes": 1634933,
-   "sha256": "e329730a906a6dcd42e2de45b740d50f931d4885ffd8d300da4d63041540a75d",
+   "sha256": "d5cf57b7dc1028fbf7cb9331c535bb95201db92ec46e371bce9d33ca3e69f117",
    "fingerprint": "b1306ddec2125a9332556e62f4564a6866e4b70f19e65829149e47a38e365e91"
   },
   {
