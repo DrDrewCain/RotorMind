@@ -36,7 +36,7 @@ export function tokenizer({octets,merges}){
   const words=/'s|'t|'re|'ve|'m|'ll|'d|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+/giu;
   /** @param {string} text */
   return text=>{
-    if(!text.length||text.length>256)throw Error("Invalid MiniMac text length");
+    if(!text.length||text.length>256)throw Error("Invalid ToroMind text length");
     const ids=[];
     for(const piece of text.normalize("NFC").match(words)??[]){
       const row=Array.from(new TextEncoder().encode(piece),b=>octets[b]);
@@ -123,7 +123,7 @@ export function brainReader(get){
     const said=response.headers.get("Content-Length");
     const length=said!==null&&/^\d{1,10}$/.test(said)?Number(said):null;
     /** @param {string} problem */
-    const refuse=async problem=>{await response.body?.cancel();throw Error("RotorMind v1 "+name+" "+problem);};
+    const refuse=async problem=>{await response.body?.cancel();throw Error("ToroMind v1 "+name+" "+problem);};
     if(length===null)return refuse("did not say its size");
     if(size===null&&length>fileLimit)return refuse("is "+length+" bytes, over the limit");
     if(size!==null&&length!==size)return refuse("is "+length+" bytes, not "+size);
@@ -178,13 +178,13 @@ async function kernel(binary,slots,limit){
   /** @param {string} name */
   function slotOf(name){
     const slot=slots.get(name);
-    if(!slot)throw Error("RotorMind v1 has no slot for "+name);
+    if(!slot)throw Error("ToroMind v1 has no slot for "+name);
     return slot;
   }
   /** @param {string} name @param {ArrayBuffer} shard */
   function place(name,shard){
     const {at,size}=slotOf(name);
-    if(shard.byteLength!==size)throw Error("RotorMind v1 shard size mismatch "+name);
+    if(shard.byteLength!==size)throw Error("ToroMind v1 shard size mismatch "+name);
     new Uint8Array(memory.buffer,start+at,size).set(new Uint8Array(shard));
     placed.add(name);
   }
@@ -193,7 +193,7 @@ async function kernel(binary,slots,limit){
     const {at,size}=slotOf(name);
     /** @param {number} offset @param {number} rows @param {Vector} x */
     return (offset,rows,x)=>{
-      if(!placed.has(name))throw Error("RotorMind v1 "+name+" is not in memory");
+      if(!placed.has(name))throw Error("ToroMind v1 "+name+" is not in memory");
       if(rows>vocab||x.length>inner||x.length%16||offset<0||offset+rows*(4+x.length)>size)throw Error("Invalid matrix dimensions");
       new Float32Array(memory.buffer,input,x.length).set(x);
       project(start+at+offset,input,output,rows,x.length);
@@ -208,7 +208,7 @@ async function kernel(binary,slots,limit){
 /** @param {Reader} read @param {(progress:Progress)=>void} [progress] @param {{limit?:number,edge?:boolean,pin?:string}} [options] */
 export async function loadMiniMac(read,progress=()=>{},{limit=memoryLimit,edge=false,pin=manifestHash}={}){
   const manifest=await read("manifest.json",null);
-  if(await digest(manifest)!==pin)throw Error("RotorMind v1 manifest mismatch");
+  if(await digest(manifest)!==pin)throw Error("ToroMind v1 manifest mismatch");
   const meta=/** @type {{files:Record<string,string>,experts:number[],checkpoint:string,format:string,parameters:number}} */(JSON.parse(new TextDecoder().decode(manifest)));
   const size=capacity(meta.experts);
   if(meta.format!=="minimac-13-q8-v1"||meta.parameters!==size.total||
@@ -221,7 +221,7 @@ export async function loadMiniMac(read,progress=()=>{},{limit=memoryLimit,edge=f
   async function get(name){
     const shard=edge&&name.startsWith("expert-");
     const data=await read(name,shard?expertBytes:slots.get(name)?.size??null);
-    if(await digest(data)!==meta.files[name])throw Error("RotorMind v1 shard mismatch "+name);
+    if(await digest(data)!==meta.files[name])throw Error("ToroMind v1 shard mismatch "+name);
     if(!shard)bytes+=data.byteLength;
     return data;
   }
@@ -322,7 +322,7 @@ export async function loadMiniMac(read,progress=()=>{},{limit=memoryLimit,edge=f
       }
     }
     const hidden=runs.map(seq=>norm(seq[seq.length-1],normWeight));
-    if(hidden.some(x=>!x.every(Number.isFinite)))throw Error("Invalid RotorMind v1 output");
+    if(hidden.some(x=>!x.every(Number.isFinite)))throw Error("Invalid ToroMind v1 output");
     return {hidden,routes};
   }
   // Concurrent requests cannot share the scratch slots while a layer is executing.

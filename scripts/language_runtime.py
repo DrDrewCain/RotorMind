@@ -1,4 +1,4 @@
-"""Shared CPU loading and hidden-state extraction for local MiniMac add-ons."""
+"""Shared CPU loading and hidden-state extraction for local ToroMind add-ons."""
 from __future__ import annotations
 
 from pathlib import Path

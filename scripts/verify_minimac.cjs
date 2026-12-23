@@ -37,7 +37,7 @@ async function verify(browser) {
   await page.waitForFunction(() => window.lab.live().saved >= 1, null, {timeout: 150000});
   const taught = await live(page);
   const before = await card(page, taught.lastAnswered.machine);
-  assert.match(before, /Learned from \d+ \w+ deliver(y|ies)|No \w+ delivery has taught MiniMac yet/);
+  assert.match(before, /Learned from \d+ \w+ deliver(y|ies)|No \w+ delivery has taught ToroMind yet/);
   if (shot) await page.screenshot({path: shot});
   const kind = await page.evaluate(() => window.lab.site.kind);
   await page.close();

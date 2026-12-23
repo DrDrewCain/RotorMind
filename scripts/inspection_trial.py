@@ -1,4 +1,4 @@
-"""Speaker-held-out transfer of RotorMind AudioInput to inspection spectrograms.
+"""Speaker-held-out transfer of ToroMind AudioInput to inspection spectrograms.
 
 Li et al. (2023), Engineering Applications of Artificial Intelligence 117, 105597.
 Source, attribution and prospective thresholds are in inspection-policy.json.

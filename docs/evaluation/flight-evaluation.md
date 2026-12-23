@@ -1,4 +1,4 @@
-# RotorMind v1 flight evaluation
+# ToroMind v1 flight evaluation
 
 The local simulator loads an optional motion checkpoint and shows one-second
 predictions in Diagnostics. Each drone uses one of two motion experts according

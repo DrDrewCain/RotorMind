@@ -36,7 +36,7 @@ function setup(t, {pending = false, hardware = false} = {}) {
     return pending ? permission.promise : Promise.resolve(stream);
   }};
   const window = Object.assign(new EventTarget(), {AudioWorkletNode, setTimeout});
-  if (hardware) window.rotorMindMicSwitch = bridge;
+  if (hardware) window.toroMindMicSwitch = bridge;
   const mocks = {AudioContext, AudioWorkletNode, navigator: {mediaDevices}, window, document: new EventTarget()};
   for (const [key, value] of Object.entries(mocks)) {
     const original = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -94,7 +94,7 @@ test("late permission cannot start listening after cancellation, even if re-enab
   assert.equal(s.mic["aria-pressed"],"false");
 });
 
-for (const event of ["mute","ended","Escape","pagehide","rotormind:mute","visibilitychange"]) {
+for (const event of ["mute","ended","Escape","pagehide","toromind:mute","visibilitychange"]) {
   test(event+" cancels audio and discards queued samples", async t => {
     const s = setup(t);
     s.toggle.onclick();
@@ -119,7 +119,7 @@ test("recognition drafts a command for confirmation and mute withdraws it", asyn
   assert.equal(s.field.value,"Fly home");
   assert.match(s.notice.textContent,/press Send/);
   assert.equal(s.track.readyState,"ended");
-  s.window.dispatchEvent(new Event("rotormind:mute"));
+  s.window.dispatchEvent(new Event("toromind:mute"));
   assert.equal(s.field.value,"");
 });
 

@@ -814,8 +814,8 @@ def main() -> None:
     parser.add_argument("--manifest-sha256", help="Approved digest printed by the Q8 exporter")
     parser.add_argument("--no-voice", action="store_true", help="Withhold audio weights and block browser microphone access")
     parser.add_argument("--motion-only", type=Path, help="Use a telemetry-only flight checkpoint directory")
-    parser.add_argument("--no-panorama", action="store_true", help="Skip the optional RotorMind visual readout")
-    parser.add_argument("--thoughts", type=Path, help="Append RotorMind's decisions from the page to daily files here")
+    parser.add_argument("--no-panorama", action="store_true", help="Skip the optional ToroMind visual readout")
+    parser.add_argument("--thoughts", type=Path, help="Append ToroMind's decisions from the page to daily files here")
     args = parser.parse_args()
     if args.port in RESERVED or not 1024 <= args.port <= 65535:
         parser.error("Choose a free port outside 7448-7452, 7461 and 7462")
@@ -861,7 +861,7 @@ def main() -> None:
         parser.error(str(error))
         return
     with serve(lab, args.port) as server:
-        print(f"RotorMind v1 simulator at http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"ToroMind v1 simulator at http://127.0.0.1:{server.server_port}/", flush=True)
         with suppress(KeyboardInterrupt):
             server.serve_forever()
 

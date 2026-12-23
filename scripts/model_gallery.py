@@ -1,4 +1,4 @@
-"""Loopback-only gallery for the MiniMac model library. Serves the pinned Three.js module and manifest models only."""
+"""Loopback-only gallery for the ToroMind model library. Serves the pinned Three.js module and manifest models only."""
 from __future__ import annotations
 
 import argparse
@@ -143,7 +143,7 @@ def handler(table: Table) -> type[BaseHTTPRequestHandler]:
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cross-Origin-Resource-Policy", "same-origin")
             self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self' 'unsafe-inline'; "
-                             "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+                             "style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
             self.end_headers()
             try:
                 self.wfile.write(data)
@@ -197,7 +197,7 @@ def main() -> None:
         parser.error(str(error))
         return
     with serve(table, args.port) as server:
-        print(f"MiniMac model gallery at http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"ToroMind model gallery at http://127.0.0.1:{server.server_port}/", flush=True)
         with suppress(KeyboardInterrupt):
             server.serve_forever()
 

@@ -1,4 +1,4 @@
-"""Small RGB-D detector for the level, calibrated front camera in the MiniMac lab."""
+"""Small RGB-D detector for the level, calibrated front camera in the ToroMind lab."""
 from __future__ import annotations
 
 import math

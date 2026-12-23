@@ -29,7 +29,7 @@ from .recorded_words import digest
 CHANNELS = 9
 HZ = 200
 AGE_NS = (30_000_000, 110_000_000)
-# EuRoC world coordinates are Z-up, RotorMind uses X east, Y up and Z south.
+# EuRoC world coordinates are Z-up, ToroMind uses X east, Y up and Z south.
 TO_SIM = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]])
 AXES = np.array([[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]])
 

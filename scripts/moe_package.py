@@ -1,4 +1,4 @@
-"""Shape and provenance checks for the 896-wide RotorMind browser ABI."""
+"""Shape and provenance checks for the 896-wide ToroMind browser ABI."""
 from __future__ import annotations
 
 import hashlib

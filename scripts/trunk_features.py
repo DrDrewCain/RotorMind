@@ -16,7 +16,7 @@ from src.world.trunk_text import situation_text
 
 
 def parser() -> argparse.ArgumentParser:
-    cli = argparse.ArgumentParser(description="Cache MiniMac hidden states for each trip's situation, read as text")
+    cli = argparse.ArgumentParser(description="Cache ToroMind hidden states for each trip's situation, read as text")
     cli.add_argument("--data", type=Path, default=Path("data/trips-01"))
     cli.add_argument("--checkpoint", type=Path, default=Path("checkpoints/minimac-13/model.pt"))
     cli.add_argument("--out", type=Path, default=Path("data/trunk-13"))

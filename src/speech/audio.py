@@ -1,4 +1,4 @@
-"""Audio for MiniMac's ears: file decoding, synthesis to temporary files, augmentation, log-mel features, energy voice activity."""
+"""Audio for ToroMind's ears: file decoding, synthesis to temporary files, augmentation, log-mel features, energy voice activity."""
 from __future__ import annotations
 
 import math

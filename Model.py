@@ -1,6 +1,6 @@
 """Historical text-only training example retained for existing checkpoints.
 
-For the RotorMind v1 world model, see src/model/sparse.py and scripts/world_lab.py.
+For the ToroMind v1 world model, see src/model/sparse.py and scripts/world_lab.py.
 """
 
 import math

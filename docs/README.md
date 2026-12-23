@@ -1,8 +1,8 @@
-# RotorMind v1 documentation
+# ToroMind v1 documentation
 
 [Run the simulator](getting-started.md) · [How the pieces connect](architecture.md) · [Model card and results](../MODEL_CARD.md)
 
-RotorMind is a local research simulator. The fleet can survey and deliver
+ToroMind is a local research simulator. The fleet can survey and deliver
 with the planner alone. Add the model files to measure predictions, learn
 from completed trips or try voice commands. Physical flight is unvalidated.
 

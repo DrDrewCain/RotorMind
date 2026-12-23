@@ -239,7 +239,7 @@ def main() -> None:
         session.speed = args.speed
         session.export = args.save
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler(session)) as server:
-        print(f"MiniMac sensor monitor at http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"ToroMind sensor monitor at http://127.0.0.1:{server.server_port}/", flush=True)
         worker = (threading.Thread(target=session.read, args=(sys.stdin.buffer,), daemon=True)
                   if args.stdin else threading.Thread(target=session.replay, daemon=True))
         worker.start()

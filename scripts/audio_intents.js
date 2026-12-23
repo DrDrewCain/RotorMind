@@ -9,7 +9,7 @@ export async function commandStates(hidden){
   for(let i=0;i<INTENTS.length;i+=6){
     const phrases=INTENTS.slice(i,i+6);
     const states=await hidden(phrases);
-    if(states.length!==phrases.length||states.some(row=>row.length!==896||!row.every(Number.isFinite)))throw Error("Invalid MiniMac state");
+    if(states.length!==phrases.length||states.some(row=>row.length!==896||!row.every(Number.isFinite)))throw Error("Invalid ToroMind state");
     result.push(...states);
   }
   return result;

@@ -2,7 +2,7 @@
 
 Xiao Hu, Zichun Chen, Yanxing Wu and Shuo Sun, CC BY 4.0.
 https://huggingface.co/datasets/hux062303/PX4Forecast-v1.1/tree/v1.1.3
-Keep the original ATTRIBUTION.jsonl. Use the published anchors, a RotorMind
+Keep the original ATTRIBUTION.jsonl. Use the published anchors, a ToroMind
 direction label and onboard state, not a claim of ground-truth positioning.
 """
 from __future__ import annotations

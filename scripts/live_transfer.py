@@ -1,7 +1,7 @@
 """Optional local acoustic evidence for a live shadow experiment.
 
 The projection and audio feature extractor are fixed inputs to the trainable
-RotorMind pathways. No decoder, microphone or online service is used.
+ToroMind pathways. No decoder, microphone or online service is used.
 """
 
 from __future__ import annotations

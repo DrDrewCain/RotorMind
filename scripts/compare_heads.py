@@ -19,7 +19,7 @@ BUSY_PEOPLE = 15.5
 
 
 def parser() -> argparse.ArgumentParser:
-    cli = argparse.ArgumentParser(description="Train one small head on raw situation facts and on MiniMac hidden states")
+    cli = argparse.ArgumentParser(description="Train one small head on raw situation facts and on ToroMind hidden states")
     cli.add_argument("--data", type=Path, default=Path("data/trips-01"))
     cli.add_argument("--trunk", type=Path, default=Path("data/trunk-13"))
     cli.add_argument("--machine", choices=("drone", "rover"), default="rover")

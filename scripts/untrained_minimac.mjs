@@ -3,8 +3,8 @@ import {width,inner,vocab} from "./minimac_web.js";
 
 export const spread=0.02;
 const checks=[
-  '  if(await digest(manifest)!==pin)throw Error("RotorMind v1 manifest mismatch");\n',
-  '    if(await digest(data)!==meta.files[name])throw Error("RotorMind v1 shard mismatch "+name);\n',
+  '  if(await digest(manifest)!==pin)throw Error("ToroMind v1 manifest mismatch");\n',
+  '    if(await digest(data)!==meta.files[name])throw Error("ToroMind v1 shard mismatch "+name);\n',
 ];
 
 const hash=text=>{let h=2166136261;for(const c of text){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};

@@ -21,7 +21,7 @@ def main() -> None:
     parser.add_argument("--model", type=Path, default=Path("checkpoints/general-next-token-07/model.pt"))
     parser.add_argument("--tokenizer", type=Path, required=True)
     parser.add_argument("--data", type=Path, default=ROOT)
-    parser.add_argument("--check", type=Path, help="Verify a sonar audit against the full MiniMac output layer")
+    parser.add_argument("--check", type=Path, help="Verify a sonar audit against the full ToroMind output layer")
     args = parser.parse_args()
     torch.set_num_threads(1)
     tok = BPETokenizer.load(str(args.tokenizer))
@@ -46,7 +46,7 @@ def main() -> None:
     if not args.check:
         args.data.mkdir(exist_ok=True, parents=True)
         path.write_text(json.dumps(metadata, allow_nan=False) + "\n")
-        print(f"Saved {len(ids) * FEATURES} output weights from {hidden.numel()}-wide MiniMac to {path}")
+        print(f"Saved {len(ids) * FEATURES} output weights from {hidden.numel()}-wide ToroMind to {path}")
         return
 
     saved = json.loads(path.read_bytes())

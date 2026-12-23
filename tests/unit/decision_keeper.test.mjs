@@ -42,7 +42,7 @@ function world({answers=new Map(),live=true,lessons=new Map(),replies=null}={}){
 
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
-test("a decision is written once, when the order is given to its machine, with the places, the text MiniMac reads and every machine compared",async()=>{
+test("a decision is written once, when the order is given to its machine, with the places, the text ToroMind reads and every machine compared",async()=>{
   const {keeper,written,order,dispatch,assign}=world();
   order("S1");
   dispatch("S1","D1");
@@ -102,7 +102,7 @@ test("nothing is written for an order given without its dispatch row, or with a 
   assert.equal(keeper.state().missed,3);
 });
 
-test("the outcome says what the trip took, how far off MiniMac was and that it learned, when MiniMac read the order and the trip teaches",async()=>{
+test("the outcome says what the trip took, how far off ToroMind was and that it learned, when ToroMind read the order and the trip teaches",async()=>{
   const answers=new Map([["S1 D1",{heard:true,expected:{seconds:50,energy:7}}]]);
   const {keeper,written,told,order,dispatch,assign,trip}=world({answers});
   order("S1");dispatch("S1","D1");assign("S1","D1");
@@ -135,7 +135,7 @@ test("a trip that does not teach says why, in the record's own words",async()=>{
   order("S1");dispatch("S1","D1");assign("S1","D1");
   trip("S1","D1");
   await settle();
-  assert.equal(written[1].why,"not read","without MiniMac on the page nothing was read");
+  assert.equal(written[1].why,"not read","without ToroMind on the page nothing was read");
 });
 
 test("the record never says taught where the learner's rule does not teach: seconds held by a Stop the keeper was not told of say fleet stopped, held seconds that are not a measured number say not measured",async()=>{
@@ -191,7 +191,7 @@ test("a new site starts its own list, and the latest list keeps a bounded number
   assert.equal(keeper.find("S210","D1"),null);
 });
 
-test("what MiniMac made of an order can be asked by the decision's id while its trip is under way, and not after",async()=>{
+test("what ToroMind made of an order can be asked by the decision's id while its trip is under way, and not after",async()=>{
   const answers=new Map([["S1 D1",{heard:true,expected:{seconds:69,energy:20}}]]);
   const {keeper,order,dispatch,assign,trip}=world({answers});
   const id=thoughtId(VISIT,"S1",1);
@@ -208,7 +208,7 @@ test("what MiniMac made of an order can be asked by the decision's id while its 
   assert.equal(off.keeper.answer(id),null);
 });
 
-test("MiniMac is said to have learned only when the learner has kept the lesson, and the outcome waits for it and is written once",async()=>{
+test("ToroMind is said to have learned only when the learner has kept the lesson, and the outcome waits for it and is written once",async()=>{
   const answers=new Map([["S1 D1",{heard:true,expected:{seconds:50,energy:7}}],["S2 D1",{heard:true,expected:{seconds:50,energy:7}}]]);
   let keep=()=>{};
   const lessons=new Map([["S1 D1",new Promise(resolve=>{keep=resolve;})],["S2 D1",Promise.resolve(false)]]);
@@ -229,7 +229,7 @@ test("MiniMac is said to have learned only when the learner has kept the lesson,
   trip("S2","D1");
   await settle();
   assert.deepEqual([written[3].taught,written[3].why,written[3].error],[false,"lesson not kept",{seconds:-5,energy:-1}]);
-  assert.equal(decisionView(keeper.entry(written[3].id).decision,written[3]).result.at(-1),"MiniMac did not learn from it: the lesson was not kept.");
+  assert.equal(decisionView(keeper.entry(written[3].id).decision,written[3]).result.at(-1),"ToroMind did not learn from it: the lesson was not kept.");
 });
 
 
@@ -320,7 +320,7 @@ test("an order that is delivered says the same in the keeper, the line and the s
   const now=said(keeper,"S1","D1");
   assert.deepEqual([now.why,now.seconds,now.waiting,now.line],[null,72,false,"took 1\u00a0min\u00a012\u00a0s"]);
   assert.equal(now.sheet[1],"Took 1 min 12 s and 8% of its charge.");
-  assert.equal(now.sheet.at(-1),"MiniMac learned from this trip.");
+  assert.equal(now.sheet.at(-1),"ToroMind learned from this trip.");
 });
 
 test("an order that fails on the way says the same in the keeper, the line and the sheet",async()=>{
@@ -330,7 +330,7 @@ test("an order that fails on the way says the same in the keeper, the line and t
   trip("S1","D1",{outcome:"failed",seconds:30,energy:9});
   const now=said(keeper,"S1","D1");
   assert.deepEqual([now.why,now.seconds,now.waiting,now.line],["not delivered",null,false,"not delivered"]);
-  assert.deepEqual(now.sheet,["It was not delivered.","MiniMac did not learn from it: it was not delivered."]);
+  assert.deepEqual(now.sheet,["It was not delivered.","ToroMind did not learn from it: it was not delivered."]);
 });
 
 test("a clicked place that is reached says the same in the keeper, the line and the sheet",async()=>{
@@ -344,7 +344,7 @@ test("a clicked place that is reached says the same in the keeper, the line and 
   const now=said(keeper,"O1","D2");
   assert.deepEqual([now.waiting,now.line],[false,"arrived after 6\u00a0s"]);
   assert.equal(now.sheet[0],"Arrived after 6 s and 2.5% of its charge.");
-  assert.equal(now.sheet.at(-1),"MiniMac did not learn from it: the place was chosen by hand.");
+  assert.equal(now.sheet.at(-1),"ToroMind did not learn from it: the place was chosen by hand.");
   keeper.booked({type:"cancelled",id:"O1",vehicle:"D2",at:107,reason:"Replaced by a later click"});
   await settle();
   assert.equal(written.length,2,"a place reached has ended, a later click does not end it again");
@@ -360,7 +360,7 @@ test("a clicked place called off by a later click says the same in the keeper, t
   assert.equal(written[1].why,"called off");
   const now=said(keeper,"O1","D2");
   assert.deepEqual([now.seconds,now.waiting,now.line],[null,false,"called off"]);
-  assert.deepEqual(now.sheet,["Called off before it arrived.","MiniMac did not learn from it: it was called off."]);
+  assert.deepEqual(now.sheet,["Called off before it arrived.","ToroMind did not learn from it: it was called off."]);
 });
 
 test("a clicked place called off by a command after a Stop says the same in the keeper, the line and the sheet",async()=>{
@@ -433,7 +433,7 @@ test("an order delivered after a Stop in between says the same in the keeper, th
   trip("S1","D1",{seconds:72,energy:8});
   const now=said(keeper,"S1","D1");
   assert.deepEqual([now.why,now.line],["fleet stopped","took 1\u00a0min\u00a012\u00a0s"]);
-  assert.equal(now.sheet.at(-1),"MiniMac did not learn from it: the fleet was stopped.");
+  assert.equal(now.sheet.at(-1),"ToroMind did not learn from it: the fleet was stopped.");
 });
 
 test("an order still on the way says so in the keeper, the line and the sheet",()=>{
@@ -443,7 +443,7 @@ test("an order still on the way says so in the keeper, the line and the sheet",(
   assert.deepEqual([now.why,now.waiting,now.line,now.sheet],[null,true,"on the way",["The trip has not ended yet."]]);
 });
 
-test("a measured trip that taught nothing keeps MiniMac's expectation and its miss beside the reason it did not learn",async()=>{
+test("a measured trip that taught nothing keeps ToroMind's expectation and its miss beside the reason it did not learn",async()=>{
   const expected={heard:true,expected:{seconds:50,energy:7}};
   const answers=new Map([["S1 D1",expected],["S2 D1",expected],["S3 D1",expected],["S4 D1",{heard:false,expected:undefined}]]);
   const {keeper,written,order,dispatch,assign,trip}=world({answers});
@@ -460,10 +460,10 @@ test("a measured trip that taught nothing keeps MiniMac's expectation and its mi
   assert.deepEqual(ends.map(end=>[end.id.slice(-4),end.why,end.error]),[["S2#1","not the first offer",miss],["S3#1","placed by hand",miss],["S4#1","not the first offer",null],["S1#1","fleet stopped",miss]]);
   const reasons={S1:"the fleet was stopped",S2:"it was offered to another machine first",S3:"the order was placed by hand"};
   for(const [job,reason] of Object.entries(reasons)){
-    assert.deepEqual(said(keeper,job,"D1").sheet,["MiniMac expected 50 s and 7% of its charge. The answer came after D1 was sent, so it did not affect the choice.","Took 1 min 12 s and 8% of its charge.","MiniMac expected 22 s less than it took.",
-      "The route planner quoted 12 s less than it took.","MiniMac did not learn from it: "+reason+"."],job);
+    assert.deepEqual(said(keeper,job,"D1").sheet,["ToroMind expected 50 s and 7% of its charge. The answer came after D1 was sent, so it did not affect the choice.","Took 1 min 12 s and 8% of its charge.","ToroMind expected 22 s less than it took.",
+      "The route planner quoted 12 s less than it took.","ToroMind did not learn from it: "+reason+"."],job);
   }
-  assert.equal(said(keeper,"S4","D1").sheet[0],"Took 1 min 12 s and 8% of its charge.","without a number from MiniMac there is no miss to keep");
+  assert.equal(said(keeper,"S4","D1").sheet[0],"Took 1 min 12 s and 8% of its charge.","without a number from ToroMind there is no miss to keep");
 });
 
 const lately={count:40,minimac:24,planner:25};
@@ -479,12 +479,12 @@ test("the outcome keeps which number was stated and whose, also when the trip ta
     order("S1");dispatch("S1","D1");assign("S1","D1");
     trip("S1","D1",changes);
     await settle();
-    assert.deepEqual(written[1].stated,{seconds:kept(stated.seconds,52),energy:kept(stated.energy,7.2)},"with MiniMac's own number beside the planner's");
+    assert.deepEqual(written[1].stated,{seconds:kept(stated.seconds,52),energy:kept(stated.energy,7.2)},"with ToroMind's own number beside the planner's");
     assert.ok(isThought(written[1]));
   }
 });
 
-test("an order MiniMac never read keeps the plain numbers as its stated number, marked as not read, and nothing as MiniMac's own",async()=>{
+test("an order ToroMind never read keeps the plain numbers as its stated number, marked as not read, and nothing as ToroMind's own",async()=>{
   const answers=new Map([["S1 D1",{heard:false,expected:undefined,stated:{seconds:minimacSide(null),energy:plannerSide(7.5)},minimac:{seconds:51,energy:7.2}}]]);
   const {written,order,dispatch,assign,trip}=world({answers});
   order("S1");dispatch("S1","D1");assign("S1","D1");

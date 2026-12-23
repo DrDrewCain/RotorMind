@@ -1,7 +1,7 @@
 """Offline acoustic transfer benchmark. Use only the encoder, never transcripts.
 
 The optional local open-weight reference is separate from the default on-device
-front end. All command projections are trained against RotorMind's latent keys.
+front end. All command projections are trained against ToroMind's latent keys.
 """
 
 from __future__ import annotations

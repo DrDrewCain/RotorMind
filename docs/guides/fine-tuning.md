@@ -1,6 +1,6 @@
 # Fine-tune a task on your own machine
 
-Use this workflow to give RotorMind a small, closed set of labels for a
+Use this workflow to give ToroMind a small, closed set of labels for a
 workflow you define. The adapter learns a low-rank residual on the 896-value
 MoE state. It scores the result against the states for the label names. Rank
 8 trains 14,336 weights. The underlying checkpoint stays unchanged. The

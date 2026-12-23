@@ -1,8 +1,8 @@
-# Contributing to RotorMind
+# Contributing to ToroMind
 
 Start from a feature branch. Keep each pull request focused on a change that
 can be tested locally. Report reproducible bugs in
-[Issues](https://github.com/DrDrewCain/RotorMind/issues). For a vulnerability,
+[Issues](https://github.com/DrDrewCain/ToroMind/issues). For a vulnerability,
 follow the [private reporting policy](.github/SECURITY.md).
 
 ## Set up a checkout
@@ -11,8 +11,8 @@ Use Python 3.11 or later and Node 22 or later. Python 3.12 is the main test
 environment. Run the commands below from the checkout.
 
 ```sh
-git clone https://github.com/DrDrewCain/RotorMind.git
-cd RotorMind
+git clone https://github.com/DrDrewCain/ToroMind.git
+cd ToroMind
 git switch -c feature/your-change
 python3 -m venv .venv
 source .venv/bin/activate

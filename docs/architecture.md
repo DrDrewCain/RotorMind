@@ -1,4 +1,4 @@
-# RotorMind v1 architecture
+# ToroMind v1 architecture
 
 ## Inference in the simulator
 

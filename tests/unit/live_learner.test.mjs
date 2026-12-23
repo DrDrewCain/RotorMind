@@ -193,7 +193,7 @@ test("each scored delivery carries the quote with its usual miss for that kind, 
   assert.deepEqual(again.deliver("N",{outcome:late(x),teaches:true}).error[USUAL_QUOTE],live.deliver("N",{outcome:late(x),teaches:true}).error[USUAL_QUOTE]);
 });
 
-test("when MiniMac's hidden state comes, the raw head predicts again, so a lesson that lands in between is in both",()=>{
+test("when ToroMind's hidden state comes, the raw head predicts again, so a lesson that lands in between is in both",()=>{
   const live=learner(),random=seeded(31),latent=x=>[x[0]/100,x[1],x[2],1];
   teach(live,{count:6,random,inputs:x=>({raw:x,latent:latent(x)})});
   const x=facts(random);
@@ -209,7 +209,7 @@ test("when MiniMac's hidden state comes, the raw head predicts again, so a lesso
   const y=facts(random);
   const alone=live.offer({job:"L",kind:"drone",machine:"D1",t:70,quote:quoteOf(y),inputs:{raw:y}}).raw;
   teach(live,{count:1,random,from:80});
-  assert.equal(live.deliver("L",{outcome:rule(y),teaches:true}).error.raw.seconds,alone.seconds-rule(y).seconds,"without MiniMac's answer the raw head's offer stands");
+  assert.equal(live.deliver("L",{outcome:rule(y),teaches:true}).error.raw.seconds,alone.seconds-rule(y).seconds,"without ToroMind's answer the raw head's offer stands");
 });
 
 test("the quote's usual miss and its errors belong to one physics and one planner's quote: after a change of either they start afresh",()=>{
@@ -294,10 +294,10 @@ test("the comparison follows the fixed rule for each kind and each of time and e
     const {gates}=reference(scored),said=live.kind(kind).gates;
     for(const target of ["seconds","energy"])assert.deepEqual(said[target],{open:gates[target].open,first:gates[target].first,seen:gates[target].seen,lately:latelyOf(gates[target])},kind+" "+target);
   }
-  assert.equal(live.kind("drone").gates.seconds.open,true,"MiniMac's learner beats a quote that is 30% long");
+  assert.equal(live.kind("drone").gates.seconds.open,true,"ToroMind's learner beats a quote that is 30% long");
 });
 
-test("the side is fixed at the offer; MiniMac's number is fixed when its reading lands, and an order it never read keeps the plain numbers",()=>{
+test("the side is fixed at the offer; ToroMind's number is fixed when its reading lands, and an order it never read keeps the plain numbers",()=>{
   const live=blended(),random=seeded(33);
   const x=facts(random);
   live.offer({job:"early",kind:"drone",machine:"D2",t:-1,quote:quoteOf(x),inputs:{raw:x}});
@@ -311,7 +311,7 @@ test("the side is fixed at the offer; MiniMac's number is fixed when its reading
   live.offer({job:"read",kind:"drone",machine:"D1",t:100,quote:quoteOf(y),inputs:{raw:y}});
   const pending=live.statedOf("read");
   assert.equal(pending.seconds.by,"minimac");
-  assert.equal(pending.seconds.value,null,"no number before MiniMac has read the order");
+  assert.equal(pending.seconds.value,null,"no number before ToroMind has read the order");
   assert.ok(pending.seconds.lately.count>=10);
   live.hear("read","hidden",seen(y));
   const fixed=live.statedOf("read");
@@ -358,7 +358,7 @@ test("a new head, model or planner's quote starts the comparison and the joined 
   assert.deepEqual(same.kind("drone").gates,live.kind("drone").gates);
 });
 
-test("only deliveries MiniMac had read before they ended feed the comparison",()=>{
+test("only deliveries ToroMind had read before they ended feed the comparison",()=>{
   const live=blended(),random=seeded(36);
   blendRun(live,{count:80,random,hear:false});
   assert.deepEqual(live.kind("drone").gates.seconds,{open:false,first:null,seen:0,lately:null},"the plain numbers alone never open it");
@@ -369,7 +369,7 @@ test("only deliveries MiniMac had read before they ended feed the comparison",()
   assert.deepEqual(live.kind("drone").gates.seconds.lately,latelyOf(gates.seconds));
 });
 
-test("an order offered while MiniMac cannot read is the planner's, even with the comparison open",()=>{
+test("an order offered while ToroMind cannot read is the planner's, even with the comparison open",()=>{
   const live=blended(),random=seeded(37);
   blendRun(live,{count:80,random});
   assert.equal(live.kind("drone").gates.seconds.open,true);
@@ -388,7 +388,7 @@ test("a saved open comes back only if its rows support it: at least 10 and a mea
   const plain=blendRun(unread,{count:80,random,hear:false});
   const back=blended();
   back.restore(opened(unread.save()),structuredClone(plain.into));
-  assert.equal(back.kind("drone").gates.seconds.open,false,"rows of orders MiniMac never read support nothing");
+  assert.equal(back.kind("drone").gates.seconds.open,false,"rows of orders ToroMind never read support nothing");
   const few=blended(),again=seeded(39);
   const read=blendRun(few,{count:8,random:again});
   const short=blended();
@@ -435,7 +435,7 @@ test("the number scored is the one stated at the offer, not one made at the deli
   blendRun(live,{count:80,random,from:5});
   assert.equal(live.kind("drone").gates.seconds.open,true);
   live.offer({job:"probe",kind:"drone",machine:"D2",t:90,quote:quoteOf(x),inputs:{raw:x}});
-  assert.equal(live.statedOf("probe").seconds.by,"minimac","the same order offered now would be MiniMac's");
+  assert.equal(live.statedOf("probe").seconds.by,"minimac","the same order offered now would be ToroMind's");
   const done=live.deliver("early",{outcome:rule(x),teaches:true});
   assert.ok(Math.abs(done.error[STATED].seconds-(stated.seconds.value-rule(x).seconds))<1e-9);
   assert.ok(Math.abs(done.error[STATED].energy-(stated.energy.value-rule(x).energy))<1e-9);

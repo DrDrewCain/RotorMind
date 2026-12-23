@@ -1,7 +1,7 @@
 // This screen belongs only to the separate local dataset harness.
 const studio=node("div","");document.body.append(studio);
 studio.style.cssText="position:fixed;inset:0;background:#0b1117;overflow:auto;padding:4vh 4vw;z-index:99";
-studio.innerHTML='<div style="max-width:1180px;margin:auto"><div class="between"><h1>MiniMac &nbsp; / &nbsp; Camera training</h1><span class="badge" id="phase">Synthetic RGB-D</span></div><p id="sessionNote" style="color:#a6bfcc;margin:14px 0 22px">Separate geometry masks label the visible surfaces in each frame.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px">'+["Front camera","Reference classes","MiniMac prediction"].map((caption,i)=>'<section><h2>'+caption+'</h2><canvas style="width:100%;margin-top:12px;background:#1f2f39;image-rendering:pixelated" id="example'+i+'" width=160 height=96></canvas></section>').join("")+'</div><div id="legend" class="row" style="gap:22px;margin:20px 0"></div><div class="between"><strong id="readProgress">Preparing scene list…</strong><button id="capture" class="primary">Capture dataset</button></div><div class="track"><div class="bar" style="background:#69f2c9" id="doneBar"></div></div><section style="margin-top:20px"><div class="between"><h2 id="chartTitle">Validation results</h2><span class="mono" id="metric"></span></div><canvas id="lossChart" width="1080" height="178" style="width:100%;margin-top:15px"></canvas></section><p class="tip" id="trainingNote">All images come from local 3D scenes. No device camera or cloud services.</p></div>';
+studio.innerHTML='<div style="max-width:1180px;margin:auto"><div class="between"><h1>ToroMind &nbsp; / &nbsp; Camera training</h1><span class="badge" id="phase">Synthetic RGB-D</span></div><p id="sessionNote" style="color:#a6bfcc;margin:14px 0 22px">Separate geometry masks label the visible surfaces in each frame.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px">'+["Front camera","Reference classes","ToroMind prediction"].map((caption,i)=>'<section><h2>'+caption+'</h2><canvas style="width:100%;margin-top:12px;background:#1f2f39;image-rendering:pixelated" id="example'+i+'" width=160 height=96></canvas></section>').join("")+'</div><div id="legend" class="row" style="gap:22px;margin:20px 0"></div><div class="between"><strong id="readProgress">Preparing scene list…</strong><button id="capture" class="primary">Capture dataset</button></div><div class="track"><div class="bar" style="background:#69f2c9" id="doneBar"></div></div><section style="margin-top:20px"><div class="between"><h2 id="chartTitle">Validation results</h2><span class="mono" id="metric"></span></div><canvas id="lossChart" width="1080" height="178" style="width:100%;margin-top:15px"></canvas></section><p class="tip" id="trainingNote">All images come from local 3D scenes. No device camera or cloud services.</p></div>';
 const palette=[[30,46,60],[122,157,182],[245,180,88],[85,226,187],[252,75,194]];
 palette.forEach((col,i)=>{let s=node("span","","■  "+["Background","Floor","Wall","Crate","Dock"][i]);s.style.color="rgb("+col+")";$("legend").append(s)});
 const labelTarget=new T.WebGLRenderTarget(W,H);
@@ -82,7 +82,7 @@ function languageStatus(s){
  displayed=state;
  const c=s.capacity, last=s.history.at(-1), val=s.validation.at(-1), fmt=n=>n.toLocaleString("en-US");
  studio.innerHTML='<div style="max-width:1170px;margin:1vh auto">'+
-  '<div class="between"><h1>MiniMac &nbsp; / &nbsp; Sparse training</h1><span class="badge" id="phase"></span></div>'+
+  '<div class="between"><h1>ToroMind &nbsp; / &nbsp; Sparse training</h1><span class="badge" id="phase"></span></div>'+
   '<p style="color:#aec3d4;margin:16px 0 26px">Local stream &nbsp; / &nbsp; WikiText + FineWeb-Edu &nbsp; / &nbsp; Top-1 routing</p>'+
   '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:15px">'+
   [["Total parameters",fmt(c.total)],["Active per token",fmt(c.active_per_token)],["Validation accuracy",val?(100*val.accuracy).toFixed(2)+"%":"—"]].map(([title,value])=>
@@ -118,7 +118,7 @@ async function trainingStatus(){
     if(typeof displayed==="string"){location.reload();return}
     if(s.history&&displayed!==s.history.length+Number(!!s.complete)){
       displayed=s.history.length+Number(!!s.complete);$("capture").hidden=true;put("phase",s.complete?"Training complete":"Training");
-      put("sessionNote","MiniMac  ·  RGB-D features  ·  Final normalization and five vocabulary rows");
+      put("sessionNote","ToroMind  ·  RGB-D features  ·  Final normalization and five vocabulary rows");
       put("readProgress","Epoch "+s.epoch+" / "+s.epochs+"   ·   "+s.frames+" training images");
       $("doneBar").style.width=(100*s.epoch/s.epochs)+"%";const current=s.history.at(-1);
       put("metric","Mean IoU "+(100*current.miou).toFixed(1)+"%   ·   Loss "+current.loss.toFixed(3));

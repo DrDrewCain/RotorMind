@@ -1,4 +1,4 @@
-"""CPU inference for the MiniMac camera readout, using only RGB-D pixels and fixed calibration."""
+"""CPU inference for the ToroMind camera readout, using only RGB-D pixels and fixed calibration."""
 from __future__ import annotations
 
 import numpy as np

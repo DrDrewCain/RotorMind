@@ -1,6 +1,6 @@
 # Panoramic vision and trip forecasts
 
-The simulator pairs RotorMind's browser MoE with a small, locally trained 360°
+The simulator pairs ToroMind's browser MoE with a small, locally trained 360°
 camera encoder. The model predicts how much to add to a route's duration and
 energy quote. Diagnostics shows the estimate for each active job and recent
 mean absolute errors on matched trips. Dispatch and flight remain under the
@@ -73,7 +73,7 @@ export the fleet continues with the browser core alone.
    from an exponential moving average of the encoder. Other locations facing
    the same direction supply negatives. An auxiliary reconstruction loss
    preserves appearance. Only the shared encoder is needed at inference.
-3. On each eligible drone assignment, a control gets RotorMind's 896 hidden
+3. On each eligible drone assignment, a control gets ToroMind's 896 hidden
    features. A second readout gets the same features plus 96 visual values.
    Both predict corrections to the same quote, with a floor of zero on final
    duration and energy. The first eligible delivery supplies a lesson.

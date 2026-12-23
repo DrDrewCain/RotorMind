@@ -1,4 +1,4 @@
-"""Continue a dense or routed MiniMac. A validation plateau starts a held-out growth trial."""
+"""Continue a dense or routed ToroMind. A validation plateau starts a held-out growth trial."""
 from __future__ import annotations
 
 import argparse

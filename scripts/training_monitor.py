@@ -243,7 +243,7 @@ class MonitorHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
-                         "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+                         "style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         try:
             self.wfile.write(data)
@@ -280,7 +280,7 @@ def main() -> None:
     parser.add_argument("--parameters", type=int, default=PARAMETERS)
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler(args.run, args.log, args.parameters)) as server:
-        print(f"MiniMac training monitor at http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"ToroMind training monitor at http://127.0.0.1:{server.server_port}/", flush=True)
         with suppress(KeyboardInterrupt):
             server.serve_forever()
 

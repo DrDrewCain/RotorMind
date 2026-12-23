@@ -7,7 +7,7 @@ const origin = "http://127.0.0.1:" + (process.env.PORT || "7465") + "/";
 const visit = origin + (process.env.QUERY || "?place=Chicago&rate=4");
 const kept = process.env.THOUGHTS || "";
 const shots = process.env.SHOTS || "";
-const UNDER_WAY = /(MiniMac|The route planner) expects [^\n]+?\.(?=\s|$)|MiniMac (is reading|has not read) this order( yet)?\.[^\n]*/;
+const UNDER_WAY = /(ToroMind|The route planner) expects [^\n]+?\.(?=\s|$)|ToroMind (is reading|has not read) this order( yet)?\.[^\n]*/;
 const deadline = Number(process.env.TRIP_MS || 170000);
 
 async function openPage(context, url, errors) {
@@ -111,7 +111,7 @@ async function clickedPlaces(page) {
     const took = / · arrived after (.+)$/.exec(line)?.[1];
     assert.ok(took, "the line says when the place was reached: " + line);
     assert.ok(result[0].startsWith("Arrived after " + took.replace(/\u00a0/g, " ") + " "), result[0]);
-    assert.equal(result.at(-1), "MiniMac did not learn from it: the place was chosen by hand.");
+    assert.equal(result.at(-1), "ToroMind did not learn from it: the place was chosen by hand.");
   }
   for (const entry of ends) assert.deepEqual(serverLines(entry.id).map(record => record.type), ["decision", "outcome"], "the server keeps the visit's decision and its end");
   await page.keyboard.press("Escape");
@@ -141,7 +141,7 @@ async function verify(browser) {
   });
   assert.deepEqual(layout, {title: "Latest decisions", all: "All decisions", aboveMachines: true, filterWithRanking: true});
   const line = await opener.innerText();
-  assert.match(line, /^[A-Z]+\d+ · .+ · (route planner|MiniMac)/, line);
+  assert.match(line, /^[A-Z]+\d+ · .+ · (route planner|ToroMind)/, line);
   await opener.click();
   const sheet = page.locator("#observatory .dv-sheet:not([hidden])");
   await sheet.waitFor({timeout: 10000});

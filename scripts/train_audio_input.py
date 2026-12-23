@@ -1,4 +1,4 @@
-"""Fit a speech front end against the deployed MiniMac latent space, without a separate ASR."""
+"""Fit a speech front end against the deployed ToroMind latent space, without a separate ASR."""
 
 from __future__ import annotations
 

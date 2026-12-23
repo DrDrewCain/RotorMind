@@ -487,7 +487,7 @@ export function createLiveModel({model,learner,panorama,now=()=>performance.now(
     if(lastSaid)out.push(lastSaid);
     if(!able())return out;
     const standing=kind?learner.kind(kind):null,own=learner.machine(machine),taught=standing?.taught[MINIMAC_HEAD]??0;
-    if(!kind||!standing||!taught)out.push("No "+(kind??"delivery")+" delivery has taught MiniMac yet"+(shown.ready?"":" · its lessons are loading"));
+    if(!kind||!standing||!taught)out.push("No "+(kind??"delivery")+" delivery has taught ToroMind yet"+(shown.ready?"":" · its lessons are loading"));
     else{
       const mine=own?.taught[MINIMAC_HEAD]??0;
       const whose=!mine?"none by "+machine+" yet":taught===1?"it was "+machine+"'s own":mine+(mine===1?" was ":" were ")+machine+"'s own";
@@ -495,7 +495,7 @@ export function createLiveModel({model,learner,panorama,now=()=>performance.now(
     }
     if(shown.unkept)out.push("Lessons are kept for this visit only · "+shown.unkept);
     if(shown.failed)out.push("Learning stopped · "+shown.failed);
-    if(counts.late)out.push(counts.answered+" of "+counts.offered+" orders answered · "+counts.late+(counts.late===1?" was":" were")+" delivered before MiniMac had read "+(counts.late===1?"it":"them"));
+    if(counts.late)out.push(counts.answered+" of "+counts.offered+" orders answered · "+counts.late+(counts.late===1?" was":" were")+" delivered before ToroMind had read "+(counts.late===1?"it":"them"));
     return out;
   }
   function summary(){

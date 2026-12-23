@@ -85,7 +85,7 @@ async function run() {
     const hit=result.confirmed.events.find(e=>e.event==="confirmed"&&e.command==="purple parcel");
     assert.equal(hit.id,135);
     assert.ok(result.confirmed.events.some(e=>e.event==="scan"&&e.expected===hit.id&&e.observed===hit.id&&e.drone===hit.drone&&e.consecutive>=2));
-    await page.evaluate(()=>window.dispatchEvent(new Event("rotormind:mute")));
+    await page.evaluate(()=>window.dispatchEvent(new Event("toromind:mute")));
     assert.equal(await mic.isVisible(),false);
     await input.fill("Survey");
     await page.click("#send");

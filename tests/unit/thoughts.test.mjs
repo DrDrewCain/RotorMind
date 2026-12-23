@@ -89,13 +89,13 @@ const refusals=[
   ["a choice that is not on the list",{choice:"D9"}],
   ["a choice that was ruled out",{steps:[stepOf(ruledOut("D3","payload"),null)]}],
   ["a rule outside the list",{rule:"nearest"}],
-  ["MiniMac choosing by the planner's rule",{by:"minimac",why:null,rule:"frugal"}],
-  ["the planner choosing by MiniMac's rule",{rule:"expected frugal"}],
+  ["ToroMind choosing by the planner's rule",{by:"minimac",why:null,rule:"frugal"}],
+  ["the planner choosing by ToroMind's rule",{rule:"expected frugal"}],
   ["a negative busy count",{busy:-1}],
   ["an unseen count that is not whole",{unseen:1.5}],
   ["an unlisted count as text",{unlisted:"2"}],
   ["a time allowed as true",{allowed:true}],
-  ["no text although MiniMac answered",{text:null}],
+  ["no text although ToroMind answered",{text:null}],
   ["an offer that is not a whole number",{offer:1.5}],
   ["an offer of zero",{offer:0}],
   ["an order with a separator in it",{order:"T1#2"}],
@@ -103,7 +103,7 @@ const refusals=[
   ["a text that is too long",{text:"a".repeat(LIMITS.text+1)}],
   ["a text with half a surrogate pair",{text:"pickup \ud83d m"}],
   ["an empty text",{text:""}],
-  ["a reason when MiniMac chose",{by:"minimac",why:"out of time"}],
+  ["a reason when ToroMind chose",{by:"minimac",why:"out of time"}],
   ["the planner without a reason",{by:"planner",why:null}],
   ["a reason outside the list",{why:"tired"}],
   ["a chooser outside the list",{by:"someone"}],
@@ -123,7 +123,7 @@ for(const [name,changes] of refusals)test("a decision is refused for "+name,()=>
   assert.throws(()=>decisionRecord(offered(changes)),TypeError);
 });
 
-test("a decision may hold no text when MiniMac read nothing, and no time allowed when the order has no due time",()=>{
+test("a decision may hold no text when ToroMind read nothing, and no time allowed when the order has no due time",()=>{
   const click=decisionRecord(offered({text:null,steps:[stepOf(priced("D3"),undefined),stepOf(priced("D4",{score:300}),undefined)],rule:"soonest",allowed:null}));
   assert.equal(click.text,null);
   assert.equal(click.allowed,null);
@@ -159,7 +159,7 @@ test("a drone the wind rules out with a time but no energy, because its price in
   assert.deepEqual(record.steps.map(step=>[step.option,step.ruled,step.quote,step.late]),[["D3","wind",null,null],["W2",null,{seconds:150,energy:3},false]]);
 });
 
-test("the steps keep the dispatcher's order and MiniMac's answer only where it read the order",()=>{
+test("the steps keep the dispatcher's order and ToroMind's answer only where it read the order",()=>{
   const dispatch={vehicle:"R1",rule:"frugal",busy:2,unseen:1,allowed:300,bids:[row("D1","drone",90),unable("D2","drone","payload"),row("R1","rover",140,{wh:3})]};
   const heard=option=>option==="R1"?{expected:{seconds:70,energy:1.1},lately:{seconds:9,energy:.2,count:5}}:undefined;
   const got=compared(dispatch,heard);
@@ -257,9 +257,9 @@ test("an outcome of version 2 keeps the number that was stated and whose it was,
   assert.ok(isThought(kept));
   assert.equal(outcomeRecord({id,seconds:96,energy:3.1,error:null,taught:false,why:"not read",stated:null}).stated,null);
   const unread={...statedNow,seconds:sideOf("minimac",{value:101,minimac:null,read:false,share:0})};
-  assert.ok(isThought({...kept,stated:unread}),"an order MiniMac never read keeps the plain numbers as the value of MiniMac's side, and nothing as its own");
+  assert.ok(isThought({...kept,stated:unread}),"an order ToroMind never read keeps the plain numbers as the value of ToroMind's side, and nothing as its own");
   assert.ok(isThought({...kept,stated:{...statedNow,seconds:sideOf("planner",{read:false,minimac:null})}}));
-  assert.ok(isThought({...kept,stated:{...statedNow,energy:{...statedNow.energy,read:true}}}),"the planner's side says whether MiniMac had read the order");
+  assert.ok(isThought({...kept,stated:{...statedNow,energy:{...statedNow.energy,read:true}}}),"the planner's side says whether ToroMind had read the order");
   const old={format:THOUGHT_FORMAT,version:1,type:"outcome",id,seconds:96,energy:3.1,error:{seconds:2,energy:.1},taught:true,why:null};
   assert.ok(isThought(old),"a version 1 outcome stays readable");
   assert.ok(!isThought({...old,stated:statedNow}),"version 1 has no stated number");
@@ -268,17 +268,17 @@ test("an outcome of version 2 keeps the number that was stated and whose it was,
   for(const [why,bad] of [
     ["the planner's side is the planner's number",{...statedNow,energy:sideOf("planner",{value:3.4,planner:3.5})}],
     ["a share is a fraction",{...statedNow,seconds:sideOf("minimac",{share:1.2})}],
-    ["no share without MiniMac's reading",{...statedNow,seconds:sideOf("minimac",{read:false,share:.3})}],
+    ["no share without ToroMind's reading",{...statedNow,seconds:sideOf("minimac",{read:false,share:.3})}],
     ["the planner's side has no share",{...statedNow,energy:sideOf("planner",{value:3.5,planner:3.5,share:.2})}],
-    ["the planner's side has no share once MiniMac has read the order",{...statedNow,energy:sideOf("planner",{value:3.5,planner:3.5,read:true,share:.2})}],
-    ["only MiniMac or the planner",{...statedNow,seconds:sideOf("someone")}],
+    ["the planner's side has no share once ToroMind has read the order",{...statedNow,energy:sideOf("planner",{value:3.5,planner:3.5,read:true,share:.2})}],
+    ["only ToroMind or the planner",{...statedNow,seconds:sideOf("someone")}],
     ["lately counts at least one delivery",{...statedNow,seconds:sideOf("minimac",{lately:{count:0,minimac:1,planner:1}})}],
     ["errors are not negative",{...statedNow,seconds:sideOf("minimac",{lately:{count:3,minimac:-1,planner:1}})}],
     ["a number is a number",{...statedNow,seconds:sideOf("minimac",{value:null,minimac:null})}],
-    ["MiniMac's side states MiniMac's number",{...statedNow,seconds:sideOf("minimac",{value:97})}],
-    ["MiniMac's own number is a number or nothing",{...statedNow,energy:sideOf("planner",{value:3.5,planner:3.5,minimac:"3"})}],
+    ["ToroMind's side states ToroMind's number",{...statedNow,seconds:sideOf("minimac",{value:97})}],
+    ["ToroMind's own number is a number or nothing",{...statedNow,energy:sideOf("planner",{value:3.5,planner:3.5,minimac:"3"})}],
     ["both time and energy",{seconds:statedNow.seconds}],
-    ["nothing is MiniMac's own where it had not read the order",{...statedNow,seconds:sideOf("minimac",{value:101,minimac:101,read:false,share:0})}],
+    ["nothing is ToroMind's own where it had not read the order",{...statedNow,seconds:sideOf("minimac",{value:101,minimac:101,read:false,share:0})}],
     ["nor beside the planner's number",{...statedNow,seconds:sideOf("planner",{read:false})}],
   ])assert.ok(!isThought({...kept,stated:bad}),why);
 });

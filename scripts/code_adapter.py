@@ -1,4 +1,4 @@
-"""Opt-in low-rank correction to MiniMac's output layer for local programming examples."""
+"""Opt-in low-rank correction to ToroMind's output layer for local programming examples."""
 from __future__ import annotations
 
 import argparse

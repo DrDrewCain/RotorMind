@@ -87,7 +87,7 @@ test("a drone the wind keeps from an order is kept in the record as ruled out by
   assert.deepEqual(ruled[0].name.split(/, | and /).sort(),["D1","D2","D3","D4","D5","D6"]);
 });
 
-test("the record and the learner say the same about every trip, from the trips themselves: a delivery after Home teaches, one across a Stop, one MiniMac never read, one that charged and waited for the wind and one that charged on the way do not",async()=>{
+test("the record and the learner say the same about every trip, from the trips themselves: a delivery after Home teaches, one across a Stop, one ToroMind never read, one that charged and waited for the wind and one that charged on the way do not",async()=>{
   const model=readingModel(),learner=startLearner({worker:learnerWorker}),clock={ms:0};
   const live=createLiveModel({model,learner,now:()=>clock.ms});
   const camp=campWithRecord({minimac:live}),{fleet,energy,poses,written,rows,trips,weather}=camp;

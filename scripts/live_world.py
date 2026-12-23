@@ -188,7 +188,7 @@ class Motion:
 
 
 def capacity(core: dict, model: torch.nn.Module) -> dict:
-    """Count parameter slots exactly once. RotorMind Q8 uses top-one SwiGLU routing."""
+    """Count parameter slots exactly once. ToroMind Q8 uses top-one SwiGLU routing."""
     experts = core["experts"]
     if (
         core["format"] != "minimac-13-q8-v1"

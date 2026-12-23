@@ -1,4 +1,4 @@
-"""Measure MiniMac's ears: open-vocabulary word error rate on held-out synthetic speech, LibriSpeech, or a folder of NAME.wav and NAME.txt."""
+"""Measure ToroMind's ears: open-vocabulary word error rate on held-out synthetic speech, LibriSpeech, or a folder of NAME.wav and NAME.txt."""
 from __future__ import annotations
 
 import argparse

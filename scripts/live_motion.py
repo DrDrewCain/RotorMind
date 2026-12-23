@@ -360,7 +360,7 @@ def serve(args: argparse.Namespace) -> None:
                 self.send_error(404)
 
     with ThreadingHTTPServer(("127.0.0.1", args.port), Observer) as server:
-        print(f"RotorMind learning monitor at http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"ToroMind learning monitor at http://127.0.0.1:{server.server_port}/", flush=True)
         threading.Thread(target=consume, daemon=True).start()
         server.serve_forever()
 

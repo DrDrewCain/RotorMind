@@ -1,4 +1,4 @@
-"""Shared test configuration for the RotorMind source checkout."""
+"""Shared test configuration for the ToroMind source checkout."""
 
 from hashlib import sha256
 

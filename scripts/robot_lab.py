@@ -32,7 +32,7 @@ DIGEST = re.compile(r"[0-9a-f]{64}")
 LIBRARY = ("minimac-model-library", 3)
 SECURITY = (("X-Content-Type-Options", "nosniff"), ("Cross-Origin-Resource-Policy", "same-origin"),
             ("Content-Security-Policy", "default-src 'none'; script-src 'self' 'unsafe-inline'; "
-             "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"))
+             "style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"))
 
 
 def digest_of(value: object) -> str | None:

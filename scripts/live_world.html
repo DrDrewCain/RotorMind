@@ -2,7 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RotorMind · Training observatory</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ffb88c'/%3E%3Cg stroke='%233a2230' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M15 24C7 21 5 14 7 9C8 7 11 7 12 9C13 14 17 16 23 17ZM49 24C57 21 59 14 57 9C56 7 53 7 52 9C51 14 47 16 41 17Z' fill='%23fff3dc'/%3E%3Crect x='7' y='18' width='50' height='37' rx='13' fill='%237b4048'/%3E%3Cpath d='M8.5 40C18 37 46 37 55.5 40V42C55.5 49 51 53.5 44 53.5H20C13 53.5 8.5 49 8.5 42Z' fill='%23fff3dc' stroke='none'/%3E%3Cpath d='M14 33c1.5-5 8-5 9.5 0' fill='none' stroke-width='3.5'/%3E%3Ccircle cx='42' cy='31' r='10' fill='%232f9aa0' stroke='%23fff3dc' stroke-width='3.5'/%3E%3Ccircle cx='42' cy='31' r='12' fill='none'/%3E%3Cellipse cx='31' cy='46' rx='8' ry='5' fill='%23ffc9b5'/%3E%3C/g%3E%3Ccircle cx='42' cy='31' r='4.5' fill='%2312263c'/%3E%3Ccircle cx='39' cy='27.5' r='2.6' fill='%23fff'/%3E%3Cpath d='M28.5 45.5v1M33.5 45.5v1' stroke='%233a2230' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>ToroMind · Training observatory</title>
 <style>
 :root{color-scheme:dark;--bg:#0a0e15;--panel:#101620;--line:#24303f;--dim:#99aabd;--mint:#65e4ca;--purple:#b2a0ff;--gold:#ffc080;--blue:#7abaff;--num:ui-monospace,"SFMono-Regular",Menlo,monospace}
 *{box-sizing:border-box}
@@ -110,7 +111,7 @@ footer span{display:block}
 </style>
 <main>
 <header>
-<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="currentColor"><path id="blade" d="M17 16C10 16 4 13 4 8Q4 3 10 3C15 4 17 9 17 16Z"/><use href="#blade" transform="rotate(90 18 18)"/><use href="#blade" transform="rotate(180 18 18)"/><use href="#blade" transform="rotate(270 18 18)"/></svg>RotorMind<span>Training observatory</span></div>
+<div class="brand"><svg width="34" height="34" aria-hidden="true" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#ffb88c"/><g stroke="#3a2230" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M15 24C7 21 5 14 7 9C8 7 11 7 12 9C13 14 17 16 23 17ZM49 24C57 21 59 14 57 9C56 7 53 7 52 9C51 14 47 16 41 17Z" fill="#fff3dc"/><rect x="7" y="18" width="50" height="37" rx="13" fill="#7b4048"/><path d="M8.5 40C18 37 46 37 55.5 40V42C55.5 49 51 53.5 44 53.5H20C13 53.5 8.5 49 8.5 42Z" fill="#fff3dc" stroke="none"/><path d="M14 33c1.5-5 8-5 9.5 0" fill="none" stroke-width="3.5"/><circle cx="42" cy="31" r="10" fill="#2f9aa0" stroke="#fff3dc" stroke-width="3.5"/><circle cx="42" cy="31" r="12" fill="none"/><ellipse cx="31" cy="46" rx="8" ry="5" fill="#ffc9b5"/></g><circle cx="42" cy="31" r="4.5" fill="#12263c"/><circle cx="39" cy="27.5" r="2.6" fill="#fff"/><path d="M28.5 45.5v1M33.5 45.5v1" stroke="#3a2230" stroke-width="2.5" stroke-linecap="round"/></svg>ToroMind<span>Training observatory</span></div>
 <div class="tools"><span class="label" id="status" role="status">Connecting</span><span id="uptime"></span><a class="link" href="/state.json" target="_blank" rel="noopener">JSON <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M4 3h9v9"/></svg></a></div>
 </header>
 <div id="wait">Connecting to local trainer…</div>

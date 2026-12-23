@@ -243,7 +243,7 @@ def main() -> None:
         keys.shape != (11, 896)
         or sha256(keys.numpy().tobytes()).hexdigest() != INTENT_TENSOR_SHA256
     ):
-        raise ValueError("Expected original RotorMind keys from step 680")
+        raise ValueError("Expected original ToroMind keys from step 680")
     out = args.output
     out.mkdir(exist_ok=False)
     negatives = None
