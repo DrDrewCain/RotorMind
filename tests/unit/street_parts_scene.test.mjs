@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import * as T from "../../data/robots-10/three.module.min.js";
 import {loadCitySite} from "../../scripts/city_scene.js";
 import {prepareSite} from "../../scripts/world_setup.js";
+import {propLayer} from "../../scripts/prop_layer.js";
 import {STREET_PARTS} from "../../scripts/street_parts.js";
 import {readCity} from "./city_file.mjs";
 import {withStreetParts,withoutStreetParts} from "./street_part_library.mjs";
@@ -39,6 +40,17 @@ test("street parts are drawn as instances over every painted street layer",async
   assert.ok(parts.every(m=>m.isInstancedMesh&&m.material.polygonOffset&&m.material.polygonOffsetUnits<Math.min(...offsets)));
   assert.equal(named(dressed.root,"City props").some(m=>m.material.polygonOffset),false);
   assert.equal(plain.site.city.drawnParts(),null);
+});
+
+test("street parts are drawn in full only close by",()=>{
+  const part={model:"ramp",x:0,z:0,base:0,w:.7,d:.3,h:.04,yaw:0,files:{near:"near",far:"far"}},wantedAt=(x,options)=>{
+    const own=propLayer(T,new T.Group(),[part],{load:async()=>{throw Error("no files");},scale:.25,...options});
+    own.focus([{x,y:0,z:0}]);
+    own.release();
+    return own.wanted;
+  };
+  assert.deepEqual([5,20,38].map(x=>wantedAt(x,{near:10})),[["near"],["far"],["far"]]);
+  assert.deepEqual(wantedAt(20),["near"]);
 });
 
 test("the drawn kerb is open where a dropped kerb stands and whole without it",async()=>{

@@ -31,13 +31,13 @@ function gapsNear(cells,points){
   return gaps;
 }
 
-export function tiersFor(gaps){
+export function tiersFor(gaps,close=PROP_DRAW.near){
   const models=new Map();
   for(const [prop,gap] of [...gaps].sort((a,b)=>a[1]-b[1])){
     if(gap>reachOf(prop))continue;
     if(!models.has(prop.model))models.set(prop.model,{near:[],far:[]});
     const {near,far}=models.get(prop.model);
-    if(gap<=PROP_DRAW.near&&near.length<PROP_DRAW.nearCap)near.push(prop);
+    if(gap<=close&&near.length<PROP_DRAW.nearCap)near.push(prop);
     else if(far.length<PROP_DRAW.farCap)far.push(prop);
   }
   return models;
@@ -49,7 +49,7 @@ function blockGeometry(T){
   return geometry;
 }
 
-export function propLayer(T,parent,props,{load,scale,tints=[0x8d9296],name="City props",offset=0,now=()=>performance.now()}){
+export function propLayer(T,parent,props,{load,scale,tints=[0x8d9296],name="City props",offset=0,near=PROP_DRAW.near,now=()=>performance.now()}){
   const group=new T.Group(),cells=bucketed(props),files=new Map(),meshes=new Map(),pose=new T.Object3D(),spin=rotorPose(T),colour=new T.Color();
   const material=actorMaterial(T),stats={props:props.length,drawn:0,calls:0,triangles:0};
   let released=false,last=-Infinity,changed=false,shown=[],blocks=null;
@@ -134,7 +134,7 @@ export function propLayer(T,parent,props,{load,scale,tints=[0x8d9296],name="City
       if(!wanted.has(file))wanted.set(file,{tier,matrices:[]});
       wanted.get(file).matrices.push(matrix.clone());
     };
-    for(const tiers of tiersFor(gaps).values())for(const tier of ["near","far"])for(const p of tiers[tier]){
+    for(const tiers of tiersFor(gaps,near).values())for(const tier of ["near","far"])for(const p of tiers[tier]){
       const whole=matrixOf(p).clone();
       add(p.files[tier],tier,whole);
       if(geometryFor(p.files[tier]))modelled.add(p);
