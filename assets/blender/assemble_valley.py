@@ -9,65 +9,43 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from district_layers import clipped, district_sheets, kerb_stones
+
+
+def painted(name: str, rgb: str, vertices: list, faces: list) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.validate()
+    mesh.update()
+    material = bpy.data.materials.new(name)
+    material.diffuse_color = (*[(v/255)**2.2 for v in bytes.fromhex(rgb)], 1.)
+    mesh.materials.append(material)
+    col = mesh.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+    for item in col.data:
+        item.color = material.diffuse_color
+    return bpy.data.objects.new(name, mesh)
+
 
 def district_ground(scene: bpy.types.Scene, district: dict) -> None:
-    """Layer editable pavement, river, gardens, and street markings on the map."""
-    width, depth = district["width"] / 2, district["depth"] / 2
-    surfaces: dict[tuple[str, str], tuple[list[tuple[float, float, float]], list[list[int]]]] = {}
-
-    def polygon(name, rgb, height, points):
-        # Clip to the visible rectangle. Map ways can run kilometres past it.
-        for axis, limit in ((0, width), (1, depth)):
-            for sign in (-1, 1):
-                clipped = []
-                for a, b in zip(points, points[1:] + points[:1]):
-                    da, db = sign*a[axis] - limit, sign*b[axis] - limit
-                    if da <= 0:
-                        clipped.append(a)
-                    if (da < 0 < db) or (db < 0 < da):
-                        clipped.append([a[k]+(b[k]-a[k])*da/(da-db) for k in (0, 1)])
-                points = clipped
+    """Layer editable pavement, river, gardens, and streets on the map."""
+    surfaces: dict[tuple[str, str], tuple[list, list]] = {}
+    for sheet in district_sheets(district):
+        points = clipped(sheet.points, district["width"], district["depth"])
         if len(points) < 3:
-            return
-        vertices, faces = surfaces.setdefault((name, rgb), ([], []))
+            continue
+        vertices, faces = surfaces.setdefault((sheet.name, sheet.rgb), ([], []))
         start = len(vertices)
-        vertices.extend((x, -z, height) for x, z in points)
+        vertices.extend((x, -z, sheet.height) for x, z in points)
         face = list(range(start, len(vertices)))
         if sum(a[0]*b[1]-a[1]*b[0] for a,b in zip(points, points[1:] + points[:1])) > 0:
             face.reverse()
         faces.append(face)
-
-    polygon("Paving", "c4c1b2", -.055, [(-width,-depth), (width,-depth), (width,depth), (-width,depth)])
-    for park in district["parks"]:
-        polygon("Gardens", "749959", -.047, park)
-    polygon("River", "30898c", -.04, district["water"])
-    for w, line in district["roads"]:
-        for (x, z), (u, v) in zip(line, line[1:]):
-            length = math.hypot(u-x, v-z)
-            if length < .001:
-                continue
-            dx, dz = (u-x)/length, (v-z)/length
-
-            def strip(a, b, r):
-                return [(x+dx*t-dz*s, z+dz*t+dx*s) for t,s in [(a,r),(a,-r),(b,-r),(b,r)]]
-
-            polygon("Curbs", "dfd9cd", -.033, strip(-.12, length+.12, w/2+.56))
-            polygon("Roads", "424b54", -.02, strip(-.06, length+.06, w/2))
-            if w >= 2.3:
-                for i in range(math.ceil(length/1.72)):
-                    polygon("Lane markings", "f3ce76", -.01, strip(i*1.72, min(length, i*1.72+1), .05))
     for (name, rgb), (vertices, faces) in surfaces.items():
-        mesh = bpy.data.meshes.new(name)
-        mesh.from_pydata(vertices, [], faces)
-        mesh.validate()
-        mesh.update()
-        material = bpy.data.materials.new(name)
-        material.diffuse_color = (*[(v/255)**2.2 for v in bytes.fromhex(rgb)], 1.)
-        mesh.materials.append(material)
-        col = mesh.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
-        for item in col.data:
-            item.color = material.diffuse_color
-        scene.collection.objects.link(bpy.data.objects.new(name, mesh))
+        scene.collection.objects.link(painted(name, rgb, vertices, faces))
+    if "streets" in district:
+        kerb = district["streets"]["kerb"]
+        scene.collection.objects.link(painted("Kerbs", kerb["rgb"], *kerb_stones(kerb)))
     if district["mapped"]:
         scene["map_credit"] = "© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright"
         scene["scale_note"] = "Chicago Loop, quarter-scale streets with approximate building envelopes and heights."
@@ -106,7 +84,7 @@ def assemble(layout: dict, output: Path) -> None:
     graphite.diffuse_color = (.014,.021,.028,1.)
     blade_mesh.materials.append(graphite)
     ink: dict[str, bpy.types.Material] = {}
-    for item in layout["props"]:
+    for item in [*layout["props"], *(district or {}).get("streets", {}).get("parts", [])]:
         place(**item)
     for index, pose in enumerate(layout["agents"]):
         agent = place("survey_quad", pose["x"], pose["z"], pose["y"]-.18, 1., math.pi/2)
@@ -157,6 +135,7 @@ def assemble(layout: dict, output: Path) -> None:
         camera.name = "District overview"
         span = max(district["width"], district["depth"])
         camera.location = (.28*span, -1.38*span, 1.88*span)
+        camera.data.clip_start = .5*span
         camera.data.clip_end = 6*span
     elif layout.get("biome"):
         span = max(layout["biome"]["width"], layout["biome"]["depth"])

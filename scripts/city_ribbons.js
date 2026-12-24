@@ -1,9 +1,10 @@
 import {edgeIndex} from "./city_water.js";
 
 export const TAPER_M=6,DASH_M=12;
-const LEAST_WIDTH=.6,LEAST_PATH=.35,THROUGH=-.5,CROSSES=.5,MERGE_M=3;
+const LEAST_WIDTH=.6,LEAST_PATH=.35,THROUGH=-.5,CROSSES=.5,MERGE_M=3,END_REACH=.12;
 
 export const isDriveway=way=>way.c==="service";
+export const isPavedStreet=way=>way.c==="pedestrian"&&!way.s;
 export const isBikeLane=way=>way.c==="cycleway"&&!way.s;
 export const drawnWidth=way=>isBikeLane(way)?Math.max(way.w||.5,LEAST_PATH):Math.max(way.w,LEAST_WIDTH);
 
@@ -73,7 +74,7 @@ function straightest(ends){
     .filter(({a,b})=>!taken.has(a)&&!taken.has(b)&&taken.add(a).add(b));
 }
 
-const kindOf=way=>isDriveway(way)?"drive":isBikeLane(way)?"lane":"street";
+const kindOf=way=>isDriveway(way)?"drive":isBikeLane(way)?"lane":isPavedStreet(way)?"walk":"street";
 const groupsOf=(ends,key)=>[...Map.groupBy(ends,e=>key(e.road)).values()];
 
 function pairsAt(ends){
@@ -133,12 +134,21 @@ export function streetShapes(roads,scale){
   return new Map(drawn.map(([start])=>[start.road,shapeOf(start,TAPER_M*scale,joined)]));
 }
 
+function bendReach(line,i){
+  if(i===0||i===line.length-1)return END_REACH;
+  const [ax,az]=segmentNormal(line[i-1],line[i]),[bx,bz]=segmentNormal(line[i],line[i+1]);
+  return Math.min(1,Math.tan(Math.acos(Math.max(-1,Math.min(1,ax*bx+az*bz)))/2));
+}
+
 export function crossingStreets(roads){
-  const segments=roads.filter(r=>!r.t).flatMap(r=>r.line.slice(1).map((to,i)=>({way:r,from:r.line[i],to,half:drawnWidth(r)/2})));
+  const segments=roads.filter(r=>!r.t).flatMap(r=>{
+    const half=drawnWidth(r)/2,past=r.line.map((_,i)=>half*bendReach(r.line,i));
+    return r.line.slice(1).map((to,i)=>({way:r,from:r.line[i],to,half,past:[past[i],past[i+1]]}));
+  });
   return {...edgeIndex(segments),widest:segments.reduce((most,s)=>Math.max(most,s.half),0)};
 }
 
-function streetsNear({segments,cells,cell,widest},p,q){
+export function streetsNear({segments,cells,cell,widest},p,q){
   const found=new Set(),low=v=>Math.floor((v-widest)/cell),high=v=>Math.floor((v+widest)/cell);
   for(let i=low(Math.min(p[0],q[0]));i<=high(Math.max(p[0],q[0]));i++)
     for(let j=low(Math.min(p[1],q[1]));j<=high(Math.max(p[1],q[1]));j++)
@@ -146,14 +156,14 @@ function streetsNear({segments,cells,cell,widest},p,q){
   return found;
 }
 
-function crossingSpan([px,pz],[qx,qz],{from:[ax,az],to:[bx,bz],half}){
+function crossingSpan([px,pz],[qx,qz],{from:[ax,az],to:[bx,bz],half,past:[early,late]}){
   const length=Math.hypot(qx-px,qz-pz),block=Math.hypot(bx-ax,bz-az);
   if(length<1e-9||block<1e-9)return null;
   const dx=(qx-px)/length,dz=(qz-pz)/length,ux=(bx-ax)/block,uz=(bz-az)/block,across=dz*ux-dx*uz,along=dx*ux+dz*uz;
   if(Math.abs(across)<CROSSES)return null;
   const [ox,oz]=[px-ax,pz-az],side=oz*ux-ox*uz,ahead=ox*ux+oz*uz;
   const sides=[(-half-side)/across,(half-side)/across].sort((a,b)=>a-b);
-  const ends=Math.abs(along)<1e-9?(ahead<0||ahead>block?[1,0]:[0,length]):[-ahead/along,(block-ahead)/along].sort((a,b)=>a-b);
+  const ends=Math.abs(along)<1e-9?(ahead<-early||ahead>block+late?[1,0]:[0,length]):[(-early-ahead)/along,(block+late-ahead)/along].sort((a,b)=>a-b);
   const from=Math.max(0,sides[0],ends[0]),to=Math.min(length,sides[1],ends[1]);
   return to>from?[from,to]:null;
 }
@@ -169,10 +179,10 @@ function mergeSpans(spans,total,gap){
   return out;
 }
 
-export function laneRuns(line,streets,scale,own=[]){
+export function laneRuns(line,streets,scale,counts=()=>true){
   const lengths=lengthsOf(line),total=lengths.at(-1),spans=[];
   for(let i=1;i<line.length;i++)for(const street of streetsNear(streets,line[i-1],line[i])){
-    const span=own.includes(street.way)?null:crossingSpan(line[i-1],line[i],street);
+    const span=counts(street.way)?crossingSpan(line[i-1],line[i],street):null;
     if(span)spans.push(span.map(at=>lengths[i-1]+at));
   }
   const marks=[0,...mergeSpans(spans,total,MERGE_M*scale).flat(),total];

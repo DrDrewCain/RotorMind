@@ -5,6 +5,7 @@ import {citySite,gridMax,insideRings,unitRing} from "../../scripts/city_layer.js
 import {placeChargers,placeDeliveryPoints} from "../../scripts/drone.js";
 import {PAD_CRAFT,PLANT_MODELS,PROP_RULES,feetOf,placeProps} from "../../scripts/city_props.js";
 import {STREET_MODELS} from "../../scripts/ground.js";
+import {STREET_PARTS} from "../../scripts/street_parts.js";
 import {prepareSite} from "../../scripts/world_setup.js";
 import {airspace} from "../../scripts/flight.js";
 import {roofHeight} from "../../scripts/city_roofs.js";
@@ -104,7 +105,7 @@ test("a tower crane is solid along its mast and jib and nowhere else",()=>{
 });
 
 test("every new model stands in the city, drives its streets or is named as gallery only",()=>{
-  const used=new Set([...PROP_RULES.map(r=>r.model),...PAD_CRAFT,...PLANT_MODELS,...STREET_MODELS]);
+  const used=new Set([...PROP_RULES.map(r=>r.model),...PAD_CRAFT,...PLANT_MODELS,...STREET_MODELS,...Object.values(STREET_PARTS)]);
   const made=manifest.models.filter(m=>["craft","traffic","street","rooftop","leisure","works"].includes(m.family)).map(m=>m.name).filter(n=>!n.startsWith("craft_rotor_"));
   assert.ok(made.length>=100,String(made.length));
   assert.deepEqual(made.filter(n=>!used.has(n)).sort(),["craft_airship","leisure_footbridge"]);
