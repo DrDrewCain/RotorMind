@@ -136,6 +136,7 @@ test("the same city gets the same parts, once, and a library without them gets n
   const prepared=prepareSite(citySite(readCity("berlin"),{manifest,seed:7}),manifest),again=placeStreetParts(siteOf("berlin",manifest),manifest),count=prepared.streetParts.length;
   assert.deepEqual(again.streetParts,prepared.streetParts);
   assert.equal(placeStreetParts(prepared,manifest).streetParts.length,count);
+  assert.equal(placeStreetParts(prepared,manifest).streetParts,prepared.streetParts);
   assert.equal(prepareSite(citySite(readCity("berlin"),{manifest:without,seed:7}),without).streetParts,undefined);
   assert.ok(!Object.keys(prepared).includes("streetParts"));
 });

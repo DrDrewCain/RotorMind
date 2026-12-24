@@ -191,11 +191,15 @@ function partShelf(manifest){
   return name=>{const {box,file,far}=entries.get(name);return {box,files:{near:file,far:far?.file??file}};};
 }
 
-export function placeStreetParts(site,manifest){
-  const shelf=site.city&&!site.streetParts&&manifest?.models?partShelf(manifest):null;
-  if(!shelf)return site;
+function partsOf(site,shelf){
   const ground=groundRules(site),edges=kerbEdges(ground),lanes=levelLanes(ground);
-  const parts=[...aprons(ground,edges,shelf),...ramps(ground,edges,shelf),...symbols(ground,lanes,shelf),...separators(ground,lanes,shelf),...drains(ground,shelf),...covers(ground,shelf)];
-  Object.defineProperty(site,"streetParts",{value:parts,enumerable:false});
+  return [...aprons(ground,edges,shelf),...ramps(ground,edges,shelf),...symbols(ground,lanes,shelf),...separators(ground,lanes,shelf),...drains(ground,shelf),...covers(ground,shelf)];
+}
+
+export function placeStreetParts(site,manifest){
+  const shelf=site.city&&!Object.hasOwn(site,"streetParts")&&manifest?.models?partShelf(manifest):null;
+  if(!shelf)return site;
+  let parts=null;
+  Object.defineProperty(site,"streetParts",{get:()=>parts??=partsOf(site,shelf),enumerable:false});
   return site;
 }
