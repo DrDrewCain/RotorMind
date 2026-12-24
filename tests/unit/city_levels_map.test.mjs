@@ -15,10 +15,10 @@ async function siteOf(slug){
 
 const CELL=1,JOIN_REACH=.25+1e-9;
 
-function triangleIndex(root,name){
+function triangleIndex(root,...names){
   const cells=new Map();
   root.traverse(o=>{
-    if(!o.isMesh||o.name!==name)return;
+    if(!o.isMesh||!names.includes(o.name))return;
     const p=o.geometry.getAttribute("position");
     for(let k=0;k<p.count;k+=3){
       const t=[0,1,2].map(j=>[p.getX(k+j),p.getY(k+j),p.getZ(k+j)]);
@@ -87,7 +87,7 @@ for(const slug of ["chicago-downtown","amsterdam"]){
   test(slug+": every path edge by the water is drawn at its graph height, on a deck where it stays at street level over the channel",async()=>{
     const city=(await siteOf(slug)).city,s=city.scale,graph=city.streets({levels:true}),root=new T.Group(),release=city.build(T,root);
     try{
-      const paths=triangleIndex(root,"City paths"),decks=triangleIndex(root,"City bridge decks"),riser=RISER_M*s+1e-6;
+      const paths=triangleIndex(root,"City paths","City bike lanes"),decks=triangleIndex(root,"City bridge decks"),riser=RISER_M*s+1e-6;
       const walls=edgeIndex(channelCarving(city).flatMap(c=>c.walls));
       const nearWater=e=>{const xs=e.points.map(p=>p[0]),zs=e.points.map(p=>p[1]);return gridMax(city.world.sunk,Math.min(...xs)-1,Math.max(...xs)+1,Math.min(...zs)-1,Math.max(...zs)+1)>0;};
       const edges=graph.edges.filter(e=>e.kind==="path"&&!e.tunnel&&nearWater(e));
