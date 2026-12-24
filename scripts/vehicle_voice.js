@@ -8,14 +8,23 @@ import {spokenId} from "./vehicle_replies.js";
 
 export const PREFERENCE="minimac.vehicle.voices";
 const NOVELTY=/^(?:albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+const ROBOTIC=/^(?:eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i,REFINED=/\((?:premium|enhanced)\)/i;
 
 /** @param {string|null} id */
 const numberOf=id=>Number(id?.match(/\d+/)?.[0]??0);
 
+/** @template {VoiceLike} V @param {readonly V[]} voices @returns {readonly V[]} */
+function mostNatural(voices){
+  const refined=voices.filter(voice=>REFINED.test(voice.name));
+  if(refined.length>1)return refined;
+  const natural=voices.filter(voice=>!ROBOTIC.test(voice.name));
+  return natural.length?natural:voices;
+}
+
 /** @template {VoiceLike} V @param {readonly V[]} voices @param {string} kind @param {string|null} id @returns {V|null} */
 export function voiceFor(voices,kind,id){
   const local=voices.filter(voice=>voice.localService===true&&!NOVELTY.test(voice.name)),english=local.filter(voice=>/^en\b/i.test(voice.lang));
-  const pool=(english.length?english:local).toSorted((a,b)=>a.name.localeCompare(b.name)||a.lang.localeCompare(b.lang));
+  const pool=mostNatural(english.length?english:local).toSorted((a,b)=>a.name.localeCompare(b.name)||a.lang.localeCompare(b.lang));
   if(!pool.length)return null;
   const side=pool.filter((_,i)=>i%2===(kind==="drone"?0:1)),own=side.length?side:pool;
   return own[numberOf(id)%own.length];
@@ -23,9 +32,9 @@ export function voiceFor(voices,kind,id){
 
 /** @param {string} kind @param {string|null} id */
 export function toneFor(kind,id){
-  const step=numberOf(id)%4*.05;
-  if(kind==="drone")return {pitch:1.15+step,rate:1.08};
-  return kind==="rover"?{pitch:.65+step,rate:.95}:{pitch:.85+step,rate:1};
+  const step=numberOf(id)%4*.01;
+  if(kind==="drone")return {pitch:1.02+step,rate:1};
+  return {pitch:(kind==="rover"?.95:.98)+step,rate:1};
 }
 
 /** @param {Said} said */
