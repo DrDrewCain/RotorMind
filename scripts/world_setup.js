@@ -2,6 +2,7 @@
 import * as LW from "./living_world.js";
 import {droneCore,placeChargers,placeDeliveryPoints} from "./drone.js";
 import {placeProps} from "./city_props.js";
+import {placeStreetParts} from "./street_parts.js";
 import {cityGround} from "./ground.js";
 import {kerbFinder} from "./kerb.js";
 
@@ -18,7 +19,7 @@ const airOf=weather=>typeof weather==="object"&&weather!==null&&"air" in weather
 
 /** @param {unknown} site @param {unknown} [manifest] */
 export function prepareSite(site,manifest=null){
-  return placeProps(placeDeliveryPoints(placeChargers(site)),manifest);
+  return placeStreetParts(placeProps(placeDeliveryPoints(placeChargers(site)),manifest),manifest);
 }
 
 /**

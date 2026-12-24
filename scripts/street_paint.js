@@ -17,7 +17,7 @@ export function pathMarking(p,width){
   return [p.c==="crossing"?MARKING.crossing:isBikeLane(p)?MARKING.lane:MARKING.none,width];
 }
 
-const lanesAcross=width=>Math.max(1,Math.floor(width/PAINT.lane+.5));
+export const lanesAcross=width=>Math.max(1,Math.floor(width/PAINT.lane+.5));
 
 function laneLines(width){
   const lanes=lanesAcross(width),lane=width/lanes;

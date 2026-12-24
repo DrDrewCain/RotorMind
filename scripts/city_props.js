@@ -85,7 +85,7 @@ function lineGap(cells,x,z){
   return least;
 }
 
-function spotKeeper(){
+export function spotKeeper(){
   const cells=new Map(),keyOf=(x,z)=>Math.floor(x/SPOT_CELL)+":"+Math.floor(z/SPOT_CELL);
   const add=(x,z,r)=>{
     const key=keyOf(x,z);
@@ -101,7 +101,7 @@ function spotKeeper(){
   return {add,free};
 }
 
-function keptClear(site){
+export function keptClear(site){
   const boxes=[],around=([x,z,w,d],pad)=>boxes.push([x-w/2-pad,x+w/2+pad,z-d/2-pad,z+d/2+pad]);
   const special=new Map();
   for(const charger of site.chargers??[]){
@@ -295,7 +295,7 @@ function settings(area,world,random){
   };
 }
 
-const facing=(nx,nz)=>Math.atan2(nx,-nz);
+export const facing=(nx,nz)=>Math.atan2(nx,-nz);
 
 function unitAt(on,spot,{w,d,h},s,lift){
   if(on==="kerb"){

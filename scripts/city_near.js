@@ -1,7 +1,7 @@
 import {streetShapes,isDriveway,isBikeLane} from "./city_ribbons.js";
 
-const MITRE_LIMIT=2.5,KERB_STEP=2;
-const KERB_CLASSES=new Set(["primary","secondary","tertiary","residential","unclassified","living_street","trunk","primary_link","secondary_link","tertiary_link"]);
+const MITRE_LIMIT=2.5,KERB_STEP=2,KERB_DEPTH=.3;
+export const KERB_CLASSES=new Set(["primary","secondary","tertiary","residential","unclassified","living_street","trunk","primary_link","secondary_link","tertiary_link"]);
 const PARAPET_MIN_HEIGHT=3,PARAPET_MIN_AREA=30;
 const FLAT_ROOFS=new Set([undefined,"flat"]);
 
@@ -72,7 +72,7 @@ function samples(line,step){
   return points;
 }
 
-const onGround=r=>!r.t&&!r.b&&r.line.length>1;
+export const onGround=r=>!r.t&&!r.b&&r.line.length>1;
 const kerbable=r=>onGround(r)&&KERB_CLASSES.has(r.c);
 const breaksKerb=r=>kerbable(r)||onGround(r)&&(isDriveway(r)||isBikeLane(r));
 
@@ -91,6 +91,26 @@ export function kerbRuns(roads,scale,inside=()=>true,only=roads,shapes=streetSha
     }
   }
   return runs;
+}
+
+function openSpan([px,pz],[ux,uz],length,{x,z,nx,nz,half},depth){
+  const ox=x-px,oz=z-pz,across=Math.abs(ux*nx+uz*nz),off=Math.abs(ox*uz-oz*ux);
+  if(across>.5||off>depth)return null;
+  const middle=ox*ux+oz*uz,from=Math.max(0,middle-half),to=Math.min(length,middle+half);
+  return to>from?[from,to]:null;
+}
+
+export function kerbOpened(p,q,gaps,scale){
+  const length=Math.hypot(q[0]-p[0],q[1]-p[1]),along=[(q[0]-p[0])/(length||1),(q[1]-p[1])/(length||1)];
+  const spans=gaps.map(gap=>openSpan(p,along,length,gap,KERB_DEPTH*scale)).filter(Boolean).sort((a,b)=>a[0]-b[0]);
+  if(!spans.length)return [[p,q]];
+  const at=v=>v===0?p:v===length?q:[p[0]+along[0]*v,p[1]+along[1]*v],out=[];
+  let from=0;
+  for(const [a,b] of [...spans,[length,length]]){
+    if(a-from>1e-6)out.push([at(from),at(a)]);
+    from=Math.max(from,b);
+  }
+  return out;
 }
 
 export function treePit(tree,scale){
