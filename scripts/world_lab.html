@@ -2292,12 +2292,12 @@ if(modelChoice.on&&droneModule&&!startGround&&document.documentElement.dataset.f
 }
 if(modelChoice.on&&droneModule&&!startGround)Promise.all([import("/fleet_inference.js"),import("/live_model.js")]).then(([m,l])=>{
   const pin=document.documentElement.dataset.corePin;
-  const edge=!!pin||params.get("edge")==="1";
-  const worker=pin?()=>new Worker("/minimac_worker.js",{type:"module",name:"minimac-edge:"+pin}):undefined;
+  const edge=params.get("edge")==="1"||(!!pin&&document.documentElement.dataset.coreFits!=="1");
+  const worker=pin?()=>new Worker("/minimac_worker.js",{type:"module",name:(edge?"minimac-edge:":"minimac:")+pin}):undefined;
   fleetModel=m.startModel({edge,worker,hidden:()=>document.hidden,stall:LOOK_STALL*flightRate,onChange:()=>{live?.pump();lab.observatory.refresh();}});
-  const audio=document.documentElement.dataset.audio;
-  if(audio)import("/spoken_command.js").then(mod=>{
-    const cancel=mod.spokenCommand(fleetModel,audio,$("speak"),$("instruction"),$("notice"),$("voiceToggle"),undefined,voice.microphone);
+  const ownVoice=document.documentElement.dataset.voice,audio=ownVoice??document.documentElement.dataset.audio;
+  if(audio)Promise.all([import("/spoken_command.js"),ownVoice?import("/core_voice.js"):null]).then(([mod,own])=>{
+    const cancel=mod.spokenCommand(fleetModel,audio,$("speak"),$("instruction"),$("notice"),$("voiceToggle"),own?.loadCoreVoice,voice.microphone);
     if(cancel)$("command").addEventListener("submit",cancel);
   }).catch(()=>{$("speak").hidden=true;});
   const digest=document.documentElement.dataset.vision;

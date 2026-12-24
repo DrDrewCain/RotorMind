@@ -52,6 +52,7 @@ VISION_BYTES = (192 * 48 + 48 + 48 * 16 + 16) * 4
 BRAIN_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}\.(?:json|bin|wasm)")
 BRAIN_TYPES = {".json": "application/json", ".bin": "application/octet-stream", ".wasm": "application/wasm"}
 BRAIN_LIMIT = 10_000_000
+PAGE_MODEL_LIMIT = 1_050_000_000
 WASM_WORKER = "/minimac_worker.js"
 CAMERA = ROOT / "checkpoints" / "camera-11" / "camera.npz"
 FRAMES = ROOT / "data" / "robots-10" / "frames"
@@ -511,8 +512,10 @@ class Lab:
         self.motion_only = False
         self.flight: bytes | None = None
         self.audio: bytes | None = None
+        self.voice: bytes | None = None
         self.model_path = WEB_MODEL
         self.model_pin = ""
+        self.model_fits = False
 
     def register(self, raw: bytes) -> bytes:
         key = sha256(raw).hexdigest()
@@ -583,7 +586,7 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
         linkable = LINKABLE
 
         def end_headers(self) -> None:
-            permission = "(self)" if lab.audio is not None else "()"
+            permission = "(self)" if lab.audio is not None or lab.voice is not None else "()"
             self.send_header("Permissions-Policy", f"microphone={permission}")
             super().end_headers()
 
@@ -627,17 +630,21 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
                 if lab.model_pin:
                     tag = b' data-core-pin="' + lab.model_pin.encode("ascii") + b'"'
                     html = html.replace(b'<html lang="en"', b'<html lang="en"' + tag, 1)
+                if lab.model_pin and lab.model_fits:
+                    html = html.replace(b'<html lang="en"', b'<html lang="en" data-core-fits="1"', 1)
                 if lab.thoughts is not None:
                     html = html.replace(b'<html lang="en"', b'<html lang="en" data-keep-decisions="1"', 1)
                 if lab.motion_only:
                     html = html.replace(b'<html lang="en"', b'<html lang="en" data-motion-only="1"', 1)
-                for field_name, data in ((b"vision", lab.vision), (b"flight", lab.flight), (b"audio", lab.audio)):
+                for field_name, data in ((b"vision", lab.vision), (b"flight", lab.flight), (b"audio", lab.audio), (b"voice", lab.voice)):
                     if data is not None:
                         attr = b' data-' + field_name + b'="' + sha256(data).hexdigest().encode("ascii") + b'"'
                         html = html.replace(b'<html lang="en"', b'<html lang="en"' + attr, 1)
                 self.send(html, "text/html; charset=utf-8")
             elif self.path == "/audio.bin" and lab.audio is not None:
                 self.send(lab.audio, "application/octet-stream")
+            elif self.path == "/voice.bin" and lab.voice is not None:
+                self.send(lab.voice, "application/octet-stream")
             elif self.path == "/flight.bin" and lab.flight is not None:
                 self.send(lab.flight, "application/octet-stream")
             elif self.path == "/vision.bin" and lab.vision is not None:
@@ -804,6 +811,28 @@ def serve(lab: Lab, port: int = PORT) -> ThreadingHTTPServer:
     return ThreadingHTTPServer(("127.0.0.1", port), handler(lab, brain=lab.model_path))
 
 
+def bound_to(weights: bytes, pin: str) -> bool:
+    size = int.from_bytes(weights[:4], "little")
+    if not 0 < size <= 4096:
+        return False
+    header = json.loads(weights[4:4 + size])
+    return isinstance(header, dict) and header.get("manifest") == pin
+
+
+def own_voice(folder: Path, pin: str) -> bytes | None:
+    weights = read_brain(folder / "voice.bin")
+    if weights is None:
+        return None
+    if not bound_to(weights, pin):
+        raise ValueError("The voice in this package belongs to another model")
+    return weights
+
+
+def fits_page(folder: Path) -> bool:
+    files = json.loads((folder / "manifest.json").read_bytes())["files"]
+    return sum((folder / name).stat().st_size for name in files) <= PAGE_MODEL_LIMIT
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=PORT)
@@ -829,14 +858,15 @@ def main() -> None:
             verify_package(read_brain(args.model_dir / "manifest.json"), args.manifest_sha256)
             lab.model_pin = args.manifest_sha256
             lab.model_path = args.model_dir
+            lab.model_fits = fits_page(args.model_dir)
+            if not args.no_voice:
+                lab.voice = own_voice(args.model_dir, args.manifest_sha256)
         if not args.no_voice and AUDIO.is_file():
             lab.audio = read_brain(AUDIO)
             if not lab.audio or len(lab.audio) > 2_000_000:
                 raise ValueError("Unexpected audio checkpoint size")
-            if lab.model_pin:
-                size = int.from_bytes(lab.audio[:4], "little")
-                if not 0 < size <= 4096 or json.loads(lab.audio[4:4+size]).get("manifest") != lab.model_pin:
-                    lab.audio = None
+            if lab.model_pin and not bound_to(lab.audio, lab.model_pin):
+                lab.audio = None
         if FLIGHT.is_file():
             with FLIGHT.open("rb") as weights:
                 lab.flight = weights.read(FLIGHT_BYTES + 1)
