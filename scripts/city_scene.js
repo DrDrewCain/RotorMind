@@ -1,9 +1,9 @@
 import {WORLD_SCALE,gridMax,drawnSolids,insideRings,elevatedRail,groundRail,railBanks,railDecks,signedArea,citySite,textSeed,seeded,cityRequest,placeRequest,homeRequest,cityLookup,unitRing,facadeOf,storefronts,streetGraph,carriedStreets,streetLevelOf,pathRuns,unmappedNotice,railPillars,facadeStyle,mergePieces,CITY_CREDIT} from "./city_layer.js";
 import {facadeMaterial,STYLE_COLOURS} from "./city_facade.js";
 import {nearTreeGeometry,leafTexture,WOOD_TREE,HEDGE,LEAF_TINT,LEAF_VERTEX,LEAF_COLOUR,LEAF_NORMAL,LEAF_GLOW} from "./city_trees.js";
-import {parapetFor,kerbRuns,kerbOpened,treePit} from "./city_near.js";
-import {segmentNormal,mitre,lengthsOf,pointAt,sliceOf,evenRows,rowsBetween,isDriveway,isBikeLane} from "./city_ribbons.js";
-import {ROAD_PAINT,CROSSING_PAINT,roadRuns,bikeLaneRuns,pathMarking,isPaved,streetNetwork} from "./street_paint.js";
+import {KERB,parapetFor,kerbRuns,kerbOpened,treePit} from "./city_near.js";
+import {segmentNormal,mitre,lengthsOf,pointAt,sliceOf,evenRows,rowsBetween,isBikeLane} from "./city_ribbons.js";
+import {ROAD_PAINT,CROSSING_PAINT,LOOSE,TONE,streetTone,roadRuns,bikeLaneRuns,pathMarking,isPaved,streetNetwork} from "./street_paint.js";
 import {materialSlots,paintRgb} from "./city_materials.js";
 import {carve,triangles,clipToBox,boxOf,edgeIndex,splitLine,channelCarving,DECK_DEPTH_METRES} from "./city_water.js";
 import {RISER_M} from "./city_levels.js";
@@ -30,15 +30,14 @@ const GREEN={park:0x6f9a55,garden:0x75a05a,grass:0x7fa860,wood:0x4b7340,scrub:0x
   playground:0xb49a73,golf:0x79ad5f,cemetery:0x6c8e59,farmland:0xa3a35f,orchard:0x7c9a55,vineyard:0x8c9658,wetland:0x6b8768};
 const LAND_USE={construction:0xb39b7b,industrial:0xa8a299,railway:0x9b9289,commercial:0xbcb7ad,farmyard:0xaa9d7f,residential:0xb3b6a5};
 const LAND_ORDER=Object.keys(LAND_USE);
-const LOOSE={gravel:0xc6b89c,dirt:0x9b8467,sand:0xd6c69e,grass:0x86a565};
 const SURFACE={plaza:0xcdc6b6,pier:0x9a8466,bridge:0x8d9094};
-const PATH={footway:0xc8c3b7,sidewalk:0xc2beb3,crossing:0xe4e1d8,path:0xb7ac93,steps:0xa29d92,cycleway:0x5f6265,
+const PATH={footway:0xc8c3b7,sidewalk:0xc2beb3,crossing:0xe4e1d8,path:0xb7ac93,steps:0xa29d92,cycleway:TONE.lane,
   bridleway:0xb3a487,pier:0x8f7656};
 const MATERIAL={brick:0x9a5b45,glass:0x627f92,concrete:0xa4a19a,stone:0xc2b292,limestone:0xcbbd9c,sandstone:0xc9a97e,
   steel:0x7c868d,metal:0x80888c,marble:0xd5d1c6,granite:0x877f79,plaster:0xd7cebd,plastered:0xd7cebd,wood:0x8d6b4a,
   cement_block:0xa9a69e};
 const ROOF=[0x6f7275,0x7d7c77,0x5f6467,0x8a8780,0x696b6c];
-const WATER=0x2f6f86,LAND=0xb9b5aa,ROAD=0x4b5056,DRIVE=0xa6a39b,PAVED=0xb9b4a8,BALLAST=0x6e655c,STEEL=0x3b4844,RAILS=0x2a2c2e,LAMP=0x3d4247,PLANT=[0x9aa0a3,0x8b9094,0xb3b6b2,0x7f8a86];
+const WATER=0x2f6f86,LAND=0xb9b5aa,BALLAST=0x6e655c,STEEL=0x3b4844,RAILS=0x2a2c2e,LAMP=0x3d4247,PLANT=[0x9aa0a3,0x8b9094,0xb3b6b2,0x7f8a86];
 
 export async function loadCitySite(request,manifest){
   return citySiteOf(await fetchLayer(request.city.slug),request,manifest);
@@ -350,7 +349,6 @@ function buildingMeshes(T,group,area,hidden,materials,card){
   return triangles;
 }
 
-const roadColour=way=>LOOSE[way.s]??(isDriveway(way)?DRIVE:isPaved(way)?PAVED:ROAD);
 
 const GROUND_NOISE=`
 float cityHash2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -794,7 +792,7 @@ function groundLayers(T,group,area,materials,shapes){
     else lowerable(T,s.surface,banks,f.rings,colour,area,river,stone,deckAreas);
   }
   const ground={s,decks,banks,area,river,concrete,stone,offDeck,shapes};
-  for(const [r,shape] of shapes)if(!isBikeLane(r))roadInto(ground,r,shape,shade(T,roadColour(r),textSeed(r.id),.05));
+  for(const [r,shape] of shapes)if(!isBikeLane(r))roadInto(ground,r,shape,shade(T,streetTone(r),textSeed(r.id),.05));
   for(const p of area.paths)if(!p.t)pathInto(ground,p,shade(T,LOOSE[p.s]??PATH[p.c]??PATH.footway,textSeed(p.id),.04));
   for(const r of [...gradeRuns(groundRail(area),BANK_FLAT_M*scale),...gradeRuns(elevatedRail(area),0)]){
     ribbon(s.ballast,r.line,.62,0,shade(T,BALLAST,textSeed(r.id),.05),scale);
@@ -1175,10 +1173,10 @@ function tileContents(site,hedges){
   return byTile;
 }
 
-const KERB=0x9d9b95,SOIL=0x3a2e24,EDGING=0x8a8882;
+const SOIL=0x3a2e24,EDGING=0x8a8882;
 
 function kerbsInto(T,s,roads,[i,j],scale,only,decked,shapes,gaps){
-  const colour=new T.Color(KERB),half=.08*scale,height=.14*scale,[x0,z0]=[i*TILE,j*TILE];
+  const colour=new T.Color(TONE.kerb),half=KERB.half*scale,height=KERB.height*scale,[x0,z0]=[i*TILE,j*TILE];
   const inTile=(x,z)=>x>=x0&&x<x0+TILE&&z>=z0&&z<z0+TILE&&!decked(x,z);
   for(const run of kerbRuns(roads,scale,inTile,only,shapes))for(let k=1;k<run.length;k++)
     for(const [p,q] of kerbOpened(run[k-1],run[k],gaps,scale))beam(s,p,q,half,0,height,colour);

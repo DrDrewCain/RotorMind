@@ -7,7 +7,11 @@ export const PAINT=Object.freeze({lane:3.3,half:.06,centre:.12,centreFrom:6,edge
 const LINK=/_link$/,MARKED_ROADS=new Set(["motorway","trunk","primary","secondary","tertiary","motorway_link","trunk_link","primary_link","secondary_link","tertiary_link","unclassified"]);
 const stopsLines=way=>MARKED_ROADS.has(way.c)&&!LINK.test(way.c)&&!way.s;
 
+export const TONE=Object.freeze({road:0x4b5056,drive:0xa6a39b,paved:0xb9b4a8,lane:0x5f6265,kerb:0x9d9b95});
+export const LOOSE=Object.freeze({gravel:0xc6b89c,dirt:0x9b8467,sand:0xd6c69e,grass:0x86a565});
 export const isPaved=way=>isDriveway(way)||isPavedStreet(way);
+
+export const streetTone=way=>LOOSE[way.s]??(isDriveway(way)?TONE.drive:isBikeLane(way)?TONE.lane:isPavedStreet(way)?TONE.paved:TONE.road);
 
 export function roadMarking(r,scale){
   return [r.s?MARKING.loose:!MARKED_ROADS.has(r.c)?MARKING.none:r.o?MARKING.oneWay:MARKING.twoWay,drawnWidth(r)/scale];
@@ -98,6 +102,6 @@ export function streetStrips(area){
   return [...streetNetwork(area).shapes].flatMap(([way,{rows}])=>{
     if(isPaved(way))return [{way,surface:"drive",rows,marking:[MARKING.none,drawnWidth(way)/area.scale]}];
     const lane=isBikeLane(way),runs=lane?bikeLaneRuns(area,way,way.line):roadRuns(area,way);
-    return runs.map(({from,to,marking,dash})=>({way,surface:lane?"lane":"road",rows:rowsBetween(rows,from,to),marking,dash}));
+    return runs.map(({from,to,marking,dash={from:0,stretch:1}})=>({way,surface:lane?"lane":"road",rows:rowsBetween(rows,from,to),marking,dash}));
   });
 }

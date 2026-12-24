@@ -1,6 +1,7 @@
 import {streetShapes,isDriveway,isBikeLane} from "./city_ribbons.js";
 
 const MITRE_LIMIT=2.5,KERB_STEP=2,KERB_DEPTH=.3;
+export const KERB=Object.freeze({half:.08,height:.14});
 export const KERB_CLASSES=new Set(["primary","secondary","tertiary","residential","unclassified","living_street","trunk","primary_link","secondary_link","tertiary_link"]);
 const PARAPET_MIN_HEIGHT=3,PARAPET_MIN_AREA=30;
 const FLAT_ROOFS=new Set([undefined,"flat"]);
