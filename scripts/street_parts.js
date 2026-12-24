@@ -12,7 +12,7 @@ export const PART_RULES=Object.freeze({
   symbol:{after:3,least:9,lane:1.8},
   ramp:{across:.5},
   apron:{across:.97,drive:[3.3,4.9]},
-  drain:{every:60,first:12,clear:1},
+  drain:{every:60,first:12,clear:1,kerb:3},
   cover:{every:80,first:20,clear:1.2,road:5}
 });
 const STONE_M=.17,KERB_TRUE_M=.12,FOOT_GAP_M=.3,LOOK_M=8,WAY_GAP_M=.05,STRAIGHT=.995;
@@ -132,10 +132,10 @@ function kerbCuts(index,line){
   return out;
 }
 
-function onKerb(ground,kind,shelf,spot,{ignore=null,clear=FOOT_GAP_M}={}){
+function onKerb(ground,kind,shelf,spot,{ignore=null,clear=FOOT_GAP_M,kerb=0}={}){
   const {s}=ground,unit=sized(kind,shelf,s,{}),own=ground.joined(spot.way),toRoad=kind==="drain"?-1:1,out=toRoad*(unit.d/2-STONE_M/2*s);
   Object.assign(unit,{x:spot.x+spot.nx*out,z:spot.z+spot.nz*out,yaw:facing(spot.nx,spot.nz),kerb:{x:spot.x,z:spot.z,nx:spot.nx,nz:spot.nz,half:unit.w/2}});
-  const ends=[-1,0,1].map(k=>[spot.x-spot.nz*k*unit.w/2,spot.z+spot.nx*k*unit.w/2]);
+  const half=Math.max(unit.w/2,kerb*s),ends=[-1,0,1].map(k=>[spot.x-spot.nz*k*half,spot.z+spot.nx*k*half]);
   const {gap}=ground.ways(unit),ownGap=gap(w=>own.includes(w)),otherGap=gap(w=>!own.includes(w)&&w!==ignore);
   if(ends.some(p=>Math.abs(ownGap(p))>KERB_TRUE_M*s||otherGap(p)<clear*s)||crowded(otherGap,unit,WAY_GAP_M*s))return [];
   return [unit];
@@ -153,14 +153,14 @@ function ramps(ground,edges,shelf){
 }
 
 function drains(ground,shelf){
-  const {s,shapes}=ground,{every,first,clear}=PART_RULES.drain;
+  const {s,shapes}=ground,{every,first,clear,kerb}=PART_RULES.drain;
   return [...shapes].filter(([way])=>kerbed(way)).flatMap(([way,{rows}])=>[["left",1],["right",-1]].flatMap(([side,out])=>{
     const line=rows.map(row=>row[side]),lengths=lengthsOf(line),spots=[];
     for(let at=first*s;at<lengths.at(-1)-first*s/2;at+=every*s){
       const {x,z,dx,dz}=pointAt(line,lengths,at);
       spots.push({way,x,z,nx:-dz*out,nz:dx*out});
     }
-    return spots.flatMap(spot=>onKerb(ground,"drain",shelf,spot,{clear})).filter(unit=>!crowded(ground.walkGap(unit),unit,clear*s)).flatMap(ground.settle);
+    return spots.flatMap(spot=>onKerb(ground,"drain",shelf,spot,{clear,kerb})).filter(unit=>!crowded(ground.walkGap(unit),unit,clear*s)).flatMap(ground.settle);
   }));
 }
 

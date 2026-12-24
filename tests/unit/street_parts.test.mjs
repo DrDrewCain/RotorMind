@@ -107,6 +107,10 @@ for(const slug of ["chicago-downtown","barcelona"]){
       assert.ok(of(kind).length>50&&of(kind).length<metres/25,kind);
       for(const p of of(kind))for(const way of around(walks,p).filter(w=>w.c==="crossing"))assert.ok(edgeGap(way,[p.x,p.z])>.5,kind+" off "+way.id);
     }
+    for(const {kerb:{x,z,nx,nz}} of of("drain"))for(const along of [-2.9,2.9]){
+      const spot=[x-nz*along*s,z+nx*along*s];
+      assert.ok(around(boxed,{x,z}).every(way=>edgeGap(way,spot)>-.2),"drain on an unbroken kerb at "+[x,z]);
+    }
     for(const p of of("cover")){
       const inside=around(boxed,p).filter(way=>edgeGap(way,[p.x,p.z])<0);
       assert.ok(inside.length>=1&&inside.every(way=>!isBikeLane(way)&&!isDriveway(way)),"in the carriageway");
