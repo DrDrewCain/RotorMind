@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "../../data/robots-10/three.module.min.js";
 import {loadCitySite} from "../../scripts/city_scene.js";
+import {skyUniforms} from "../../scripts/sky.js";
 import {readCity} from "./city_file.mjs";
 
 const base=readCity("kyiv"),first=base.areas[0],[bx0,bz0,bx1,bz1]=first.box;
@@ -10,7 +11,8 @@ const way=(id,c,w,[x0,z0],[x1,z1],tags={})=>({id,c,w,...tags,g:[(cx+x0)*10,(cz+z
 const roads=[
   way("w1","primary",9.9,[0,0],[60,0],{n:"Main",o:1}),way("w2","primary",13.2,[60,0],[62,0],{n:"Main",o:1}),way("w3","primary",13.2,[62,0],[140,0],{n:"Main",o:1}),
   way("w4","residential",6.5,[100,-60],[100,60],{n:"Cross"}),way("w5","service",4,[30,0],[30,40]),
-  way("w6","secondary",13.2,[0,-120],[60,-120],{n:"Two"}),way("w7","secondary",6.6,[60,-120],[120,-120],{n:"Two"})];
+  way("w6","secondary",13.2,[0,-120],[60,-120],{n:"Two"}),way("w7","secondary",6.6,[60,-120],[120,-120],{n:"Two"}),
+  way("w8","residential",5,[0,140],[60,140],{s:"gravel"})];
 const paths=[way("w10","cycleway",2.5,[0,12],[140,12]),way("w11","cycleway",3,[0,80],[140,80],{s:"gravel"}),
   way("w12","sidewalk",2,[0,16],[140,16]),way("w13","crossing",3,[60,-10],[60,20])];
 const layer={...base,areas:[{...first,roads,paths,surfaces:[],rail:[]},...base.areas.slice(1)]};
@@ -40,7 +42,7 @@ const toneNear=(name,[x,z],reach)=>{
   assert.ok(found.length,name+" near "+x+","+z);
   return light(found[0][0].colour);
 };
-const kindsAlong=(name,z)=>faces(name).map(f=>({kind:f[0].marking[0],xs:f.map(v=>metres(v.at)[0]),zs:f.map(v=>metres(v.at)[1])})).filter(f=>f.zs.every(v=>Math.abs(v-z)<2));
+const kindsAlong=(name,z,reach=2)=>faces(name).map(f=>({kind:f[0].marking[0],xs:f.map(v=>metres(v.at)[0]),zs:f.map(v=>metres(v.at)[1])})).filter(f=>f.zs.every(v=>Math.abs(v-z)<reach));
 
 test("a street that changes width between two mapped pieces widens gradually about its own centre line",()=>{
   let before=null;
@@ -89,4 +91,16 @@ test("every painted ground mesh carries a marking for each vertex",()=>{
     const g=mesh(name).geometry;
     assert.equal(g.getAttribute("marking")?.count,g.getAttribute("position").count,name);
   }
+});
+
+test("asphalt is lifted at night only, so it can be told from black",()=>{
+  const program={vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader,uniforms:{}};
+  mesh("City streets").material.onBeforeCompile(program);
+  assert.equal(program.uniforms.skyNight,skyUniforms.skyNight);
+  assert.match(program.fragmentShader,/uniform float skyNight;/);
+  const [,lift]=program.fragmentShader.match(/diffuseColor\.rgb\*=1\.\+vec3\(([\d.,]+)\)\*skyNight\*step\(-\.5,cityMarking\.x\);/),[red,green,blue]=lift.split(",").map(Number);
+  assert.ok(blue>1&&green>blue&&red>green,"street light warms the blue out of dark asphalt");
+  const kinds=z=>new Set(kindsAlong("City streets",z,7).map(f=>f.kind)),lifted=kind=>kind>=-.5;
+  assert.ok(kinds(140).size&&![...kinds(140)].some(lifted),"pale gravel is not lifted");
+  assert.ok(kinds(0).size&&[...kinds(0)].every(lifted));
 });

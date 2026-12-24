@@ -351,10 +351,10 @@ function buildingMeshes(T,group,area,hidden,materials,card){
 
 const MARKED_ROADS=new Set(["motorway","trunk","primary","secondary","tertiary","motorway_link","trunk_link","primary_link","secondary_link","tertiary_link","unclassified"]);
 
-const MARKING={none:0,oneWay:1,twoWay:2,crossing:3,lane:4,laneCrossing:5};
+const MARKING={loose:-1,none:0,oneWay:1,twoWay:2,crossing:3,lane:4,laneCrossing:5};
 
 function roadMarking(r,scale){
-  return [r.s||!MARKED_ROADS.has(r.c)?MARKING.none:r.o?MARKING.oneWay:MARKING.twoWay,drawnWidth(r)/scale];
+  return [r.s?MARKING.loose:!MARKED_ROADS.has(r.c)?MARKING.none:r.o?MARKING.oneWay:MARKING.twoWay,drawnWidth(r)/scale];
 }
 
 function pathMarking(p,width){
@@ -366,6 +366,8 @@ float cityHash2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);re
 float cityNoise(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
   return mix(mix(cityHash2(i),cityHash2(i+vec2(1.,0.)),u.x),mix(cityHash2(i+vec2(0.,1.)),cityHash2(i+vec2(1.,1.)),u.x),u.y);}
 `;
+
+const ASPHALT_NIGHT=[3,2.5,1.7];
 
 const GROUND_DETAIL={
   grass:`
@@ -401,6 +403,7 @@ const GROUND_DETAIL={
   asphalt:`
     float cityGrain=cityNoise(cityM*5.)*(1.-smoothstep(.04,.2,cityPx));
     diffuseColor.rgb*=.9+.16*cityNoise(cityM*.12)+.1*(cityGrain-.5);
+    diffuseColor.rgb*=1.+vec3(${ASPHALT_NIGHT.map(v=>v.toFixed(2)).join(",")})*skyNight*step(-.5,cityMarking.x);
     float cityW=max(cityMarking.y,.1),cityAcross=(cityGroundUv.y-.5)*cityW,cityAw=fwidth(cityAcross)+.001;
     float cityLanes=max(1.,floor(cityW/3.3+.5)),cityDash=step(abs(fract(cityGroundUv.x/${DASH_M.toFixed(1)})-.5),.125);
     float cityPaint=0.;
@@ -456,12 +459,12 @@ function groundDetail(material,detail,scale){
   const road=MARKED_DETAIL.has(detail),slotUniforms=groundSlot(material,detail);
   material.customProgramCacheKey=()=>"city-ground-"+detail+(material.map?"-mapped":"");
   material.onBeforeCompile=program=>{
-    Object.assign(program.uniforms,slotUniforms,{skyWet:skyUniforms.skyWet,skySnow:skyUniforms.skySnow});
+    Object.assign(program.uniforms,slotUniforms,{skyWet:skyUniforms.skyWet,skySnow:skyUniforms.skySnow,skyNight:skyUniforms.skyNight});
     const varyings="varying vec3 cityGroundPoint;\nvarying vec2 cityGroundUv;\n"+(road?"varying vec2 cityMarking;\n":"");
     program.vertexShader="uniform float citySlotScale;\n"+(road?"attribute vec2 marking;\n":"")+varyings+program.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\ncityGroundPoint=(modelMatrix*vec4(transformed,1.)).xyz;\ncityGroundUv=uv;\n"+(road?"cityMarking=marking;\n":""))
       .replace("#include <fog_vertex>","#include <fog_vertex>\n"+SLOT_UVS);
-    program.fragmentShader="#define WET_ROUGHNESS "+WET_ROUGHNESS.toFixed(2)+"\nuniform float skyWet;\nuniform float skySnow;\n"+varyings+GROUND_NOISE+program.fragmentShader.replace("#include <map_fragment>",
+    program.fragmentShader="#define WET_ROUGHNESS "+WET_ROUGHNESS.toFixed(2)+"\nuniform float skyWet;\nuniform float skySnow;\nuniform float skyNight;\n"+varyings+GROUND_NOISE+program.fragmentShader.replace("#include <map_fragment>",
       "#include <map_fragment>\n#ifdef USE_MAP\ndiffuseColor.rgb/=max(textureLod(map,vec2(.5),12.).rgb,vec3(.04));\n#endif")
       .replace("#include <color_fragment>",`
       #include <color_fragment>
