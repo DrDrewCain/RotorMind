@@ -72,7 +72,7 @@ def stroke(m: Model, a: tuple[float, float], b: tuple[float, float], band: float
 
 
 def bicycle_symbol(m: Model, w: float, d: float, h: float) -> None:
-    base, tall = -d / 2, 1.55
+    base = -d / 2
     rear, front, axle = (-.3, base + .36), (.3, base + .36), .36
     for x, y in (rear, front):
         oval(m, x, y, w / 2 - .3, axle, .055, h)
@@ -82,9 +82,6 @@ def bicycle_symbol(m: Model, w: float, d: float, h: float) -> None:
     for k, (a, b) in enumerate(bars):
         stroke(m, a, b, .055, h - LAP * (k + 2))
     stroke(m, (-.29, base + 1.24), (-.07, base + 1.24), .075, h - LAP)
-    top, stem = d / 2, base + tall + .1
-    m.prism([(-.055, stem), (.055, stem), (.055, top - .55), (-.055, top - .55)], 0., h, MARK, "label")
-    m.prism([(-.24, top - .55), (.24, top - .55), (0., top)], 0., h, MARK, "label")
 
 
 def kerb_drop(m: Model, side: float, inner: float, outer: float, y0: float, y1: float) -> None:
@@ -204,7 +201,7 @@ def item(name: str, size: tuple[float, float, float], build: Build, variant: str
 
 SPECS = (
     item("street_lane_separator", (1.8, .24, .95), separator, "part"),
-    item("street_bicycle_symbol", (1.12, 2.8, .004), bicycle_symbol, "marking"),
+    item("street_bicycle_symbol", (1.12, 1.39, FLUSH), bicycle_symbol, "marking"),
     item("street_dropped_kerb", (2.7, 1.07, .15), dropped_kerb, "part"),
     item("street_driveway_apron", (6., 1.4, .15), apron, "part"),
     item("street_kerb_drain", (.9, .62, .15), drain, "part"),
