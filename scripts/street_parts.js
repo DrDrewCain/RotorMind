@@ -45,7 +45,7 @@ function groundRules(site){
       &&ring.every(([x,z])=>insideRings([area.outline],x,z)&&!gridAt(world.water,x,z));
   };
   const reachOf=unit=>Math.hypot(unit.w,unit.d)/2;
-  return {area,s,shapes,streets,walks,
+  return {area,s,shapes,streets,
     joined:way=>[way,...shapes.get(way)?.joins??[]],
     ways:spot=>waysAround(streets,spot,LOOK_M*s),walkGap:unit=>waysAround(walks,unit,LOOK_M*s).gap(everyWay),
     settle:unit=>{
