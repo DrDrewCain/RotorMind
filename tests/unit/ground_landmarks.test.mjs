@@ -20,8 +20,10 @@ test("Chicago's ground obstacles leave out every outline and part a landmark hid
   const drawn=new Set(shapes.buildings),wet=new Set(shapes.water);
   assert.ok(area.hidden.size>=50,"hidden "+area.hidden.size);
   assert.deepEqual([...area.buildings,...area.parts].filter(b=>area.hidden.has(b.id)&&drawn.has(b.rings)).map(b=>b.id),[]);
-  const visible=[...area.buildings.filter(b=>!b.skip),...area.parts].filter(b=>!area.hidden.has(b.id));
+  const mapped=[...area.buildings.filter(b=>!b.skip),...area.parts].filter(b=>!area.hidden.has(b.id)),nested=b=>b.within!==undefined&&!area.hidden.has(b.within);
+  const visible=mapped.filter(b=>!nested(b)),standing=new Set(visible.map(b=>b.id));
   assert.equal(visible.filter(b=>!drawn.has(b.rings)).length,0);
+  assert.deepEqual(mapped.filter(nested).filter(b=>!standing.has(b.within)||drawn.has(b.rings)).map(b=>b.id),[]);
   const pools=area.water.filter(w=>landmark("Buckingham Fountain").hides.includes(w.id));
   assert.ok(pools.length>0);
   for(const w of pools)assert.ok(wet.has(w.rings),"pool "+w.id);
