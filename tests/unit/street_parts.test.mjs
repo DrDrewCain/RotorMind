@@ -8,7 +8,7 @@ import {PART_RULES,placeStreetParts} from "../../scripts/street_parts.js";
 import {drawnWidth,isBikeLane,isDriveway,isPavedStreet} from "../../scripts/city_ribbons.js";
 import {streetNetwork} from "../../scripts/street_paint.js";
 import {kerbOpened} from "../../scripts/city_near.js";
-import {groundNetwork,groundObstacles,groundRoute,groundShapes} from "../../scripts/ground.js";
+import {GROUND_KINDS,groundNetwork,groundObstacles,groundRoute,groundShapes,pickupDocks} from "../../scripts/ground.js";
 import {prepareSite} from "../../scripts/world_setup.js";
 import {readCity} from "./city_file.mjs";
 import {withStreetParts,withoutStreetParts} from "./street_part_library.mjs";
@@ -55,6 +55,18 @@ for(const slug of ["chicago-downtown","barcelona"]){
     const routes=planned(site);
     assert.ok(routes.filter(Boolean).length>3);
     assert.deepEqual(routes,planned(plain));
+  });
+
+  test(slug+": no separator stands where a rover or walking robot drives or docks",()=>{
+    const graph=streetGraph(area),obstacles=groundObstacles(groundShapes(area)),homes=pickupDocks(graph,{scale:s,start:site.start,pickups:site.points.filter(p=>p.role==="pickup")});
+    for(const spec of [GROUND_KINDS.rover,GROUND_KINDS.walker]){
+      const net=groundNetwork(graph,{obstacles,scale:s,spec}),docks=homes(net,2).map(d=>[[d.x,d.z],[d.bay.x,d.bay.z]]);
+      assert.equal(docks.length,2);
+      for(const p of of("separator")){
+        const lines=[...net.near(p.x,p.z,4*s)].map(k=>net.edges[k]).filter(e=>e.valid.some(Boolean)).map(e=>e.points);
+        for(const line of [...lines,...docks])assert.ok(cornersOf(p).every(v=>lineGap(line,v)>=spec.half*s),spec.kind+" meets a separator at "+[p.x,p.z]);
+      }
+    }
   });
 
   test(slug+": nothing stands in a building, on a lamp post, on a prop or in the water",()=>{
