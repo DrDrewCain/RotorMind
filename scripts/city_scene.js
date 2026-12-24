@@ -1,7 +1,7 @@
 import {WORLD_SCALE,gridMax,drawnSolids,insideRings,elevatedRail,groundRail,railBanks,railDecks,signedArea,citySite,textSeed,seeded,cityRequest,placeRequest,homeRequest,cityLookup,unitRing,facadeOf,storefronts,streetGraph,carriedStreets,streetLevelOf,pathRuns,unmappedNotice,railPillars,facadeStyle,mergePieces,CITY_CREDIT} from "./city_layer.js";
 import {facadeMaterial,STYLE_COLOURS} from "./city_facade.js";
 import {nearTreeGeometry,leafTexture,WOOD_TREE,HEDGE,LEAF_TINT,LEAF_VERTEX,LEAF_COLOUR,LEAF_NORMAL,LEAF_GLOW} from "./city_trees.js";
-import {parapetFor,kerbRuns,treePit} from "./city_near.js";
+import {parapetFor,kerbRuns,kerbOpened,treePit} from "./city_near.js";
 import {segmentNormal,mitre,lengthsOf,pointAt,sliceOf,evenRows,rowsBetween,isDriveway,isBikeLane} from "./city_ribbons.js";
 import {ROAD_PAINT,CROSSING_PAINT,roadRuns,bikeLaneRuns,pathMarking,isPaved,streetNetwork} from "./street_paint.js";
 import {materialSlots,paintRgb} from "./city_materials.js";
@@ -25,7 +25,7 @@ export const HEDGE_SWAP_M=2*HEDGE.card*HEDGE_WIDTH_M*PAGE_ROWS/(2*Math.tan(PAGE_
 const HEDGE_HUE=[.25,.06],HEDGE_SATURATION=[.32,.16],HEDGE_LIGHTNESS=[.2,.07];
 export const CLEAR_SLICE=1<<17;
 const LAND_SLOPE=1;
-const LAYER={land:1,green:2,water:3,surface:4,ballast:5,drive:6,road:7,lane:8,path:9,rail:10};
+const LAYER={land:1,green:2,water:3,surface:4,ballast:5,drive:6,road:7,lane:8,path:9,rail:10,part:11};
 const GREEN={park:0x6f9a55,garden:0x75a05a,grass:0x7fa860,wood:0x4b7340,scrub:0x7e8b57,pitch:0x5f9d4f,
   playground:0xb49a73,golf:0x79ad5f,cemetery:0x6c8e59,farmland:0xa3a35f,orchard:0x7c9a55,vineyard:0x8c9658,wetland:0x6b8768};
 const LAND_USE={construction:0xb39b7b,industrial:0xa8a299,railway:0x9b9289,commercial:0xbcb7ad,farmyard:0xaa9d7f,residential:0xb3b6a5};
@@ -48,7 +48,7 @@ export function citySiteOf(layer,request,manifest){
   const site=citySite(layer,{area:request.city.area??0,seed:request.seed??textSeed(request.city.slug),label:request.label,manifest,
     attach:{build:(T,root)=>buildCity(T,root,site),clearance:(position,points)=>cityClearance(site,position,points),
       drawMap:(ctx,frame)=>drawCityMap(ctx,site,frame),caption:()=>cityCaption(site),
-      focus:points=>scenes.get(site.city)?.focus(points)??0,tiles:()=>scenes.get(site.city)?.stats??null,drawnProps:()=>scenes.get(site.city)?.props??null,
+      focus:points=>scenes.get(site.city)?.focus(points)??0,tiles:()=>scenes.get(site.city)?.stats??null,drawnProps:()=>scenes.get(site.city)?.props??null,drawnParts:()=>scenes.get(site.city)?.parts??null,
       drawnLandmarks:()=>scenes.get(site.city)?.landmarks??Promise.resolve(0),
       at:(x,z)=>lookupOf(site).at(x,z),streets:options=>streetsOf(site,options),place:(text,near,request)=>lookupOf(site).place(text,near,request),
       hint:near=>hintFor(lookupOf(site).examples(near??{x:site.start[0],z:site.start[1]}))}});
@@ -1143,10 +1143,12 @@ function plantInto(T,s,u){
   prism(T,s,unitRing(u),u.base,u.base+u.h,colour);
 }
 
+const PART_REACH_M=4;
+
 function tileContents(site,hedges){
   const area=site.city,{lamps,plant}=area.world,byTile=new Map();
   const slot=key=>{
-    if(!byTile.has(key))byTile.set(key,{trees:[],woods:[],hedges:[],lamps:[],plant:[],parapets:[],roads:[],top:0});
+    if(!byTile.has(key))byTile.set(key,{trees:[],woods:[],hedges:[],lamps:[],plant:[],parapets:[],roads:[],kerbGaps:[],top:0});
     return byTile.get(key);
   };
   const put=(list,x,z,item,top)=>{const tile=slot(tileKey(...tileOf(x,z)));tile[list].push(item);tile.top=Math.max(tile.top,top);};
@@ -1155,6 +1157,10 @@ function tileContents(site,hedges){
   for(const h of hedges)put("hedges",h.swap[0],h.swap[2],h,h.h);
   for(const l of lamps)put("lamps",l.x,l.z,l,l.h);
   for(const u of plant)put("plant",u.x,u.z,u,u.base+u.h);
+  for(const {kerb} of (site.streetParts??[]).filter(p=>p.kerb)){
+    const reach=PART_REACH_M*area.scale,keys=new Set([-reach,reach].flatMap(a=>[-reach,reach].map(b=>tileKey(...tileOf(kerb.x+a,kerb.z+b)))));
+    for(const key of keys)slot(key).kerbGaps.push(kerb);
+  }
   const {outlines,parts}=drawnSolids(area,area.hidden);
   for(const f of [...outlines.filter(o=>!o.parts),...parts]){
     const parapet=parapetFor(f,area.scale);
@@ -1171,10 +1177,11 @@ function tileContents(site,hedges){
 
 const KERB=0x9d9b95,SOIL=0x3a2e24,EDGING=0x8a8882;
 
-function kerbsInto(T,s,roads,[i,j],scale,only,decked,shapes){
+function kerbsInto(T,s,roads,[i,j],scale,only,decked,shapes,gaps){
   const colour=new T.Color(KERB),half=.08*scale,height=.14*scale,[x0,z0]=[i*TILE,j*TILE];
   const inTile=(x,z)=>x>=x0&&x<x0+TILE&&z>=z0&&z<z0+TILE&&!decked(x,z);
-  for(const run of kerbRuns(roads,scale,inTile,only,shapes))for(let k=1;k<run.length;k++)beam(s,run[k-1],run[k],half,0,height,colour);
+  for(const run of kerbRuns(roads,scale,inTile,only,shapes))for(let k=1;k<run.length;k++)
+    for(const [p,q] of kerbOpened(run[k-1],run[k],gaps,scale))beam(s,p,q,half,0,height,colour);
 }
 
 const DETAIL_BATCH={roads:6,trees:80,parapets:24};
@@ -1231,7 +1238,7 @@ function nearTile(ctx,i,j){
   for(const u of items?.plant??[])if(!u.model)plantInto(T,fixtures,u);
   tileMesh(T,tile,fixtures,materials.steel,"City street and roof fixtures "+key);
   const edges=sink(),walls=sink(),roads=items?.roads??[];
-  for(const only of batches(roads,DETAIL_BATCH.roads))later(tile,()=>kerbsInto(T,edges,roads,[i,j],scale,only,ctx.decked,ctx.shapes));
+  for(const only of batches(roads,DETAIL_BATCH.roads))later(tile,()=>kerbsInto(T,edges,roads,[i,j],scale,only,ctx.decked,ctx.shapes,items?.kerbGaps??[]));
   for(const trees of batches(items?.trees??[],DETAIL_BATCH.trees))later(tile,()=>pitsInto(T,edges,trees,paved,scale));
   later(tile,()=>tileMesh(T,tile,edges,materials.steel,"City kerbs and tree pits "+key));
   for(const list of batches(items?.parapets??[],DETAIL_BATCH.parapets))later(tile,()=>{for(const {f,parapet} of list)parapetInto(T,walls,f,parapet,scale);});
@@ -1361,6 +1368,7 @@ export function buildCity(T,root,site){
   const triangles=buildingMeshes(T,group,area,area.hidden,materials,(f,x,z)=>lookupOf(site).card(f,x,z));
   const landmarks=drawLandmarks(T,group,site);
   const props=site.props?.length?propLayer(T,group,site.props,{load:modelData,scale:area.scale,tints:PLANT}):null;
+  const parts=site.streetParts?.length?propLayer(T,group,site.streetParts,{load:modelData,scale:area.scale,name:"City street parts",offset:LAYER_UNITS*LAYER.part}):null;
   elevated(T,group,area,materials.steel);
   embankments(T,group,area,materials.earth);
   const farTree=farTreeGeometry(T),farWood=farTreeGeometry(T,FAR_WOOD);
@@ -1377,12 +1385,13 @@ export function buildCity(T,root,site){
     build:(i,j)=>nearTile(ctx,i,j),dispose:tile=>disposeTile(tile,readiness)});
   const details=detailQueue(manager.stats);
   ctx.later=details.later;
-  scenes.set(site.city,{stats:manager.stats,focus:points=>{props?.focus(points);return manager.focus(points)+details.drain();},landmarks:landmarks.ready,props:props?.stats??null});
+  scenes.set(site.city,{stats:manager.stats,focus:points=>{props?.focus(points);parts?.focus(points);return manager.focus(points)+details.drain();},landmarks:landmarks.ready,props:props?.stats??null,parts:parts?.stats??null});
   group.userData.summary={buildingTriangles:triangles,meshes:group.children.length,ms:Math.round(performance.now()-started)};
   return ()=>{
     released=true;
     landmarks.release();
     props?.release();
+    parts?.release();
     manager.release();
     scenes.delete(site.city);
     group.traverse(o=>{

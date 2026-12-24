@@ -49,11 +49,12 @@ function blockGeometry(T){
   return geometry;
 }
 
-export function propLayer(T,parent,props,{load,scale,tints=[0x8d9296],now=()=>performance.now()}){
+export function propLayer(T,parent,props,{load,scale,tints=[0x8d9296],name="City props",offset=0,now=()=>performance.now()}){
   const group=new T.Group(),cells=bucketed(props),files=new Map(),meshes=new Map(),pose=new T.Object3D(),spin=rotorPose(T),colour=new T.Color();
   const material=actorMaterial(T),stats={props:props.length,drawn:0,calls:0,triangles:0};
   let released=false,last=-Infinity,changed=false,shown=[],blocks=null;
-  group.name="City props";
+  group.name=name;
+  if(offset)Object.assign(material,{polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-offset});
   parent.add(group);
   function geometryFor(file){
     if(!files.has(file)){
@@ -73,7 +74,7 @@ export function propLayer(T,parent,props,{load,scale,tints=[0x8d9296],now=()=>pe
     if(!geometry)return null;
     if(held){held.removeFromParent();held.dispose();}
     const mesh=new T.InstancedMesh(geometry,material,Math.ceil(count/8)*8);
-    mesh.name="City props "+file;
+    mesh.name=name+" "+file;
     mesh.frustumCulled=false;
     mesh.receiveShadow=true;
     mesh.castShadow=tier==="near";
