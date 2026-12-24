@@ -10,7 +10,9 @@ function element() {
   return node;
 }
 
-function setup(t, {pending = false, hardware = false} = {}) {
+const settled = () => new Promise(resolve => setImmediate(resolve));
+
+function setup(t, {pending = false, hardware = false, answer = async () => ({command:"Fly home"})} = {}) {
   const track = Object.assign(new EventTarget(), {
     readyState: "live", muted: false, stop() {this.readyState = "ended";},
   });
@@ -50,7 +52,7 @@ function setup(t, {pending = false, hardware = false} = {}) {
   const core = {status: () => ({state:"ready"})};
   spokenCommand(core, "test", mic, field, notice, toggle, async () => () => {
     encodes++;
-    return {command:"Fly home"};
+    return answer();
   }, on => listening.push(on));
   return {listening, mic, field, notice, toggle, track, window,
     requested: requested.promise, grant: () => permission.resolve(stream),
@@ -116,11 +118,42 @@ test("recognition drafts a command for confirmation and mute withdraws it", asyn
   s.toggle.onclick();
   await s.mic.onclick();
   s.fill();
+  assert.match(s.notice.textContent,/Working out/);
+  await settled();
   assert.equal(s.field.value,"Fly home");
   assert.match(s.notice.textContent,/press Send/);
   assert.equal(s.track.readyState,"ended");
   s.window.dispatchEvent(new Event("toromind:mute"));
   assert.equal(s.field.value,"");
+});
+
+for (const [name, act] of [
+  ["Escape", s => s.window.dispatchEvent(Object.assign(new Event("keydown"), {key:"Escape"}))],
+  ["muting", s => s.window.dispatchEvent(new Event("toromind:mute"))],
+  ["typing", s => {s.field.value = "Survey"; s.field.dispatchEvent(new Event("input"));}],
+]) {
+  test(name+" while the model is still working out a command drops its answer", async t => {
+    const answer = Promise.withResolvers();
+    const s = setup(t, {answer: () => answer.promise});
+    s.toggle.onclick();
+    await s.mic.onclick();
+    s.fill();
+    act(s);
+    answer.resolve({command:"Fly home"});
+    await settled();
+    assert.notEqual(s.field.value,"Fly home");
+    assert.doesNotMatch(s.notice.textContent,/press Send/);
+  });
+}
+
+test("a model that fails to answer turns voice off and says so", async t => {
+  const s = setup(t, {answer: async () => {throw Error("no answer");}});
+  s.toggle.onclick();
+  await s.mic.onclick();
+  s.fill();
+  await settled();
+  assert.equal(s.toggle["aria-checked"],"false");
+  assert.match(s.notice.textContent,/Voice unavailable/);
 });
 
 test("typed instructions survive a voice shutdown", async t => {
