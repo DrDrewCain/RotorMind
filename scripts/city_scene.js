@@ -1141,7 +1141,7 @@ function plantInto(T,s,u){
   prism(T,s,unitRing(u),u.base,u.base+u.h,colour);
 }
 
-const PART_REACH_M=4,PART_NEAR_M=40;
+const PART_REACH_M=4,PART_NEAR_M=40,PART_FAR_CAP=64;
 
 function tileContents(site,hedges){
   const area=site.city,{lamps,plant}=area.world,byTile=new Map();
@@ -1366,7 +1366,7 @@ export function buildCity(T,root,site){
   const triangles=buildingMeshes(T,group,area,area.hidden,materials,(f,x,z)=>lookupOf(site).card(f,x,z));
   const landmarks=drawLandmarks(T,group,site);
   const props=site.props?.length?propLayer(T,group,site.props,{load:modelData,scale:area.scale,tints:PLANT}):null;
-  const parts=site.streetParts?.length?propLayer(T,group,site.streetParts,{load:modelData,scale:area.scale,name:"City street parts",offset:LAYER_UNITS*PART_LAYER,near:PART_NEAR_M*area.scale}):null;
+  const parts=site.streetParts?.length?propLayer(T,group,site.streetParts,{load:modelData,scale:area.scale,name:"City street parts",offset:LAYER_UNITS*PART_LAYER,near:PART_NEAR_M*area.scale,farCap:PART_FAR_CAP}):null;
   elevated(T,group,area,materials.steel);
   embankments(T,group,area,materials.earth);
   const farTree=farTreeGeometry(T),farWood=farTreeGeometry(T,FAR_WOOD);

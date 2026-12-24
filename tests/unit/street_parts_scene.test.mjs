@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import * as T from "../../data/robots-10/three.module.min.js";
 import {loadCitySite} from "../../scripts/city_scene.js";
 import {prepareSite} from "../../scripts/world_setup.js";
-import {propLayer} from "../../scripts/prop_layer.js";
+import {propLayer,tiersFor} from "../../scripts/prop_layer.js";
 import {STREET_PARTS} from "../../scripts/street_parts.js";
 import {readCity} from "./city_file.mjs";
 import {withStreetParts,withoutStreetParts} from "./street_part_library.mjs";
@@ -51,6 +51,13 @@ test("street parts are drawn in full only close by",()=>{
   };
   assert.deepEqual([5,20,38].map(x=>wantedAt(x,{near:10})),[["near"],["far"],["far"]]);
   assert.deepEqual(wantedAt(20),["near"]);
+});
+
+test("a long row of parts is drawn to its end",()=>{
+  const row=Array.from({length:50},(_,i)=>({model:"kerb",x:i*.6,z:0,base:0,w:.45,d:.06,h:.24,yaw:0,files:{near:"near",far:"far"}}));
+  const drawn=options=>[...tiersFor(new Map(row.map(p=>[p,p.x])),options).values()].reduce((t,{near,far})=>t+near.length+far.length,0);
+  assert.equal(drawn({near:10,farCap:64}),50);
+  assert.equal(drawn(),44);
 });
 
 test("the drawn kerb is open where a dropped kerb stands and whole without it",async()=>{
