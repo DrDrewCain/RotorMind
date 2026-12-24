@@ -135,7 +135,7 @@ def assemble(layout: dict, output: Path) -> None:
         camera.name = "District overview"
         span = max(district["width"], district["depth"])
         camera.location = (.28*span, -1.38*span, 1.88*span)
-        camera.data.clip_start = .02*span
+        camera.data.clip_start = .5*span
         camera.data.clip_end = 6*span
     elif layout.get("biome"):
         span = max(layout["biome"]["width"], layout["biome"]["depth"])

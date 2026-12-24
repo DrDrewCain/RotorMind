@@ -12,9 +12,9 @@ from district_layers import clipped, district_sheets, kerb_stones
 
 LAND = {"width": 40., "depth": 20., "parks": [[[0, 0], [4, 0], [4, 4], [0, 4]]], "water": [[-9, -30], [9, -30], [9, -8], [-9, -8]],
         "roads": [[3.6, [[-30, 0], [30, 0]]]]}
-STREETS = {"surfaces": [{"name": "Driveways", "rgb": "a6a39b", "level": -.012, "polygons": [[[0, 0], [1, 0], [1, 1], [0, 1]]]},
-                        {"name": "Streets", "rgb": "4b5056", "level": -.008, "polygons": [[[-30, -1], [30, -1], [30, 1], [-30, 1]]]}],
-           "kerb": {"rgb": "9d9b95", "base": -.008, "half": .02, "height": .035, "lines": [[0, 5, 10, 5], [3, 0, 3, 8], [1, 1, 1, 1]]}, "parts": []}
+STREETS = {"surfaces": [{"name": "Driveways", "rgb": "a6a39b", "level": -.008, "polygons": [[[0, 0], [1, 0], [1, 1], [0, 1]]]},
+                        {"name": "Streets", "rgb": "4b5056", "level": -.007, "polygons": [[[-30, -1], [30, -1], [30, 1], [-30, 1]]]}],
+           "kerb": {"rgb": "9d9b95", "base": -.007, "half": .02, "height": .035, "lines": [[0, 5, 10, 5], [3, 0, 3, 8], [1, 1, 1, 1]]}, "parts": []}
 
 
 def cross(a: tuple, b: tuple) -> tuple:
@@ -31,7 +31,7 @@ def test_mapped_streets_replace_the_old_strips_and_lie_over_the_land() -> None:
     sheets = list(district_sheets({**LAND, "streets": STREETS}))
     assert [s.name for s in sheets] == ["Paving", "Gardens", "River", "Driveways", "Streets"]
     heights = [s.height for s in sheets]
-    assert heights == sorted(heights) and min(b - a for a, b in zip(heights, heights[1:])) >= .0039
+    assert heights == sorted(heights) and min(b - a for a, b in zip(heights, heights[1:])) >= .00099
 
 
 def test_a_district_without_mapped_streets_is_drawn_as_before() -> None:
@@ -44,7 +44,7 @@ def test_a_district_without_mapped_streets_is_drawn_as_before() -> None:
 def test_kerb_stones_face_outward() -> None:
     vertices, faces = kerb_stones(STREETS["kerb"])
     assert (len(vertices), len(faces)) == (16, 10)
-    assert max(v[2] for v in vertices) == pytest.approx(.027)
+    assert max(v[2] for v in vertices) == pytest.approx(.028)
     for box in range(2):
         own = vertices[box * 8:box * 8 + 8]
         centre = [sum(v[k] for v in own) / 8 for k in range(3)]

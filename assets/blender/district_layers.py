@@ -8,7 +8,7 @@ from typing import NamedTuple, NotRequired, TypedDict
 Point = Sequence[float]
 Vertex = tuple[float, float, float]
 OLD_GROUND = {"Paving": -.055, "Gardens": -.047, "River": -.04}
-MAPPED_GROUND = {"Paving": -.024, "Gardens": -.02, "River": -.016}
+MAPPED_GROUND = {"Paving": -.014, "Gardens": -.012, "River": -.01}
 
 
 class Layer(TypedDict):

@@ -1,16 +1,18 @@
-import {unitRing} from "./city_layer.js";
+import {signedArea,unitRing} from "./city_layer.js";
+import {carve} from "./city_water.js";
 import {KERB,kerbOpened,kerbRuns} from "./city_near.js";
 import {drawnWidth,evenRows,isBikeLane,lengthsOf,rowsBetween} from "./city_ribbons.js";
 import {MARKING,PAINT,TONE,paintLines,pathMarking,streetNetwork,streetStrips,streetTone} from "./street_paint.js";
 
 export const DISTRICT_MAPS=Object.freeze({"4887398":Object.freeze({slug:"chicago-downtown",lat:41.883,lon:-87.6312,degree:111200,scale:.25})});
-export const LEVELS=Object.freeze({drive:-.012,street:-.008,lane:-.004,crossing:0,paint:.004});
+export const LEVELS=Object.freeze({drive:-.008,street:-.007,streetLine:-.006,lane:-.005,laneLine:-.004,crossing:-.003,stripe:-.002,part:0});
 
-const LEVEL_OF={drive:"drive",road:"street",lane:"lane"},LEVEL_NAMES={drive:"Driveways",street:"Streets",lane:"Bike lanes",crossing:"Crossings",paint:"Lane lines"};
-const PLAIN={from:0,stretch:1},ROAD_REACH=8,PAVED=TONE.paved.toString(16);
+const LEVEL_OF={drive:"drive",road:"street",lane:"lane"},LEVEL_NAMES={drive:"Driveways",street:"Streets",streetLine:"Lane lines",lane:"Bike lanes",laneLine:"Bike lane lines",crossing:"Crossings",stripe:"Crossing stripes"};
+const PART_LEVEL={symbol:"lane",cover:"street",drain:"street"};
+const PLAIN={from:0,stretch:1},ROAD_REACH=8,SLIVER=1e-4,PAVED=TONE.paved.toString(16);
 const hexOf=tone=>tone.toString(16).padStart(6,"0");
 const paintHex=colour=>colour.map(v=>Math.round(255*v**(1/2.2)).toString(16).padStart(2,"0")).join("");
-const rounded=v=>Math.round(v*1e4)/1e4;
+const rounded=v=>Math.round(v*1e5)/1e5;
 
 export function fitted(frame,{lat,lon,degree,scale}){
   const north=degree*scale,east=north*Math.cos(lat*Math.PI/180);
@@ -47,16 +49,21 @@ function crossingStrips({paths,scale}){
   return paths.filter(p=>p.c==="crossing"&&!p.t&&p.line.length>1).map(p=>({rows:evenRows(p.line,drawnWidth(p)/2),marking:pathMarking(p,drawnWidth(p)/scale)}));
 }
 
+function joinedTones(level,tones){
+  if(!tones.size)return [];
+  const names=[...tones.keys()],{pieces}=carve(names.map(rgb=>tones.get(rgb).map(ring=>[ring])),flags=>names[flags.indexOf(true)]);
+  return [...Map.groupBy(pieces,piece=>piece.which)].map(([rgb,own])=>({name:rgb===PAVED?"Pedestrian streets":LEVEL_NAMES[level],rgb,level:LEVELS[level],
+    polygons:own.map(({corners})=>corners.map(p=>p.map(rounded))).filter(ring=>Math.abs(signedArea(ring))>SLIVER)}));
+}
+
 function layerKeeper(place,touches){
-  const layers=new Map();
+  const levels=new Map(Object.keys(LEVEL_NAMES).map(level=>[level,new Map()]));
   return {
     add(level,rgb,rings){
-      const kept=rings.map(ring=>ring.map(place)).filter(touches),key=LEVELS[level]+rgb;
-      if(!kept.length)return;
-      if(!layers.has(key))layers.set(key,{name:rgb===PAVED?"Pedestrian streets":LEVEL_NAMES[level],rgb,level:LEVELS[level],polygons:[]});
-      layers.get(key).polygons.push(...kept.map(ring=>ring.map(p=>p.map(rounded))));
+      const kept=rings.map(ring=>ring.map(place)).filter(touches),tones=levels.get(level);
+      if(kept.length)tones.set(rgb,[...tones.get(rgb)??[],...kept]);
     },
-    all:()=>[...layers.values()].sort((a,b)=>a.level-b.level)
+    all:()=>[...levels].flatMap(([level,tones])=>joinedTones(level,tones))
   };
 }
 
@@ -84,21 +91,21 @@ function partsIn(site,place,within,boxes){
   return (site.streetParts??[]).flatMap(part=>{
     const [x,z]=place([part.x,part.z]),ring=unitRing({...part,x,z});
     if(!ring.every(p=>within(p))||!standsOff(boxes,ring))return [];
-    return [{name:part.model,x,z,altitude:LEVELS[part.kind==="symbol"?"lane":"street"],scale:site.city.scale,turn:-part.yaw}];
+    return [{name:part.model,x,z,altitude:LEVELS[PART_LEVEL[part.kind]??"part"],scale:site.city.scale,turn:-part.yaw}];
   });
 }
 
 export function districtStreets(site,map,{width,depth,boxes}){
   const area=site.city,place=fitted(area.frame,map),within=([x,z],pad=0)=>Math.abs(x)<=width/2+pad&&Math.abs(z)<=depth/2+pad;
   const touches=ring=>[[0,width/2],[1,depth/2]].every(([k,edge])=>ring.some(p=>p[k]<edge)&&ring.some(p=>p[k]>-edge)),layers=layerKeeper(place,touches);
-  const paint=strip=>{for(const [rgb,quads] of Map.groupBy(stripeQuads(strip,area.scale),q=>paintHex(q.colour)))layers.add("paint",rgb,quads.map(q=>q.ring));};
+  const paint=(level,strip)=>{for(const [rgb,quads] of Map.groupBy(stripeQuads(strip,area.scale),q=>paintHex(q.colour)))layers.add(level,rgb,quads.map(q=>q.ring));};
   for(const strip of streetStrips(area)){
     layers.add(LEVEL_OF[strip.surface],hexOf(streetTone(strip.way)),quadsOf(strip.rows));
-    if(strip.marking[0]>MARKING.none)paint(strip);
+    if(strip.marking[0]>MARKING.none)paint(strip.surface==="lane"?"laneLine":"streetLine",strip);
   }
   for(const strip of crossingStrips(area)){
     layers.add("crossing",paintHex(PAINT.stripeDark),quadsOf(strip.rows));
-    paint(strip);
+    paint("stripe",strip);
   }
   return {surfaces:layers.all(),parts:partsIn(site,place,within,boxes),
     kerb:{rgb:hexOf(TONE.kerb),base:LEVELS.street,half:KERB.half*area.scale,height:KERB.height*area.scale,lines:kerbLines(site,place,within)}};

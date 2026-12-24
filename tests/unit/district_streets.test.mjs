@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {citySite,insideRings,unitRing} from "../../scripts/city_layer.js";
+import {citySite,insideRings,signedArea,unitRing} from "../../scripts/city_layer.js";
 import {DISTRICT_MAPS,LEVELS,districtStreets,fitted,stripeQuads} from "../../scripts/district_streets.js";
 import {MARKING,streetStrips} from "../../scripts/street_paint.js";
 import {evenRows} from "../../scripts/city_ribbons.js";
@@ -39,11 +39,13 @@ test("the scene has the same street, driveway and bike lane surface as the page 
 });
 
 test("lane lines lie on their street and crossings carry stripes",()=>{
-  const lines=layerOf("paint").flatMap(l=>l.polygons),ground=["street","lane","crossing"].flatMap(layerOf);
-  assert.ok(lines.length>500&&layerOf("crossing").length===1);
-  for(const ring of lines.filter((_,i)=>i%7===0)){
-    const middle=[0,1].map(k=>ring.reduce((t,p)=>t+p[k],0)/ring.length);
-    if(inside(middle))assert.ok(covers(ground,middle),String(middle));
+  for(const [lines,ground] of [["streetLine","street"],["laneLine","lane"],["stripe","crossing"]]){
+    const rings=layerOf(lines).flatMap(l=>l.polygons);
+    assert.ok(rings.length>100&&LEVELS[lines]>LEVELS[ground],lines);
+    for(const ring of rings.filter((_,i)=>i%7===0)){
+      const middle=[0,1].map(k=>ring.reduce((t,p)=>t+p[k],0)/ring.length);
+      if(inside(middle))assert.ok(covers(layerOf(ground),middle),lines+" at "+middle);
+    }
   }
 });
 
@@ -60,7 +62,7 @@ test("street parts stand at the page's place and heading, inside the scene and o
     const source=spots.get([part.x,part.z].map(v=>v.toFixed(3)).join());
     assert.equal(part.name,source.model);
     assert.deepEqual([part.turn,part.scale],[-source.yaw,s]);
-    assert.equal(part.altitude,source.kind==="symbol"?LEVELS.lane:LEVELS.street);
+    assert.equal(part.altitude,LEVELS[{symbol:"lane",cover:"street",drain:"street"}[source.kind]??"part"]);
     const ring=unitRing({...source,x:part.x,z:part.z});
     assert.ok(ring.every(p=>inside(p)&&boxes.every(([x,z,w,d])=>Math.abs(p[0]-x)>w/2||Math.abs(p[1]-z)>d/2)));
   }
@@ -93,6 +95,18 @@ test("kerbs line the streets, stop at junctions and open at dropped kerbs",()=>{
 
 test("surfaces come lowest first with a gap between them",()=>{
   const levels=Object.values(LEVELS);
-  levels.slice(1).forEach((v,i)=>assert.ok(v-levels[i]>=.0039));
+  levels.slice(1).forEach((v,i)=>assert.ok(v-levels[i]>=.00099));
   assert.deepEqual(made.surfaces.map(l=>l.level),[...made.surfaces.map(l=>l.level)].sort((a,b)=>a-b));
+});
+
+test("no two faces of one level cover the same spot",()=>{
+  const middleOf=ring=>[0,1].map(k=>ring.reduce((t,p)=>t+p[k],0)/ring.length);
+  for(const name of Object.keys(LEVELS)){
+    const rings=layerOf(name).flatMap(l=>l.polygons),boxed=rings.map(ring=>({ring,xs:ring.map(p=>p[0]),zs:ring.map(p=>p[1])}));
+    for(const ring of rings.filter((_,i)=>i%5===0)){
+      const [x,z]=middleOf(ring);
+      assert.ok(Math.abs(signedArea(ring))>=1e-4);
+      assert.equal(boxed.filter(b=>Math.min(...b.xs)<=x&&Math.max(...b.xs)>=x&&Math.min(...b.zs)<=z&&Math.max(...b.zs)>=z&&insideRings([b.ring],x,z)).length,1,name+" at "+x+", "+z);
+    }
+  }
 });
