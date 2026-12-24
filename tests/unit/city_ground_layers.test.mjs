@@ -9,7 +9,7 @@ const fetched=globalThis.fetch;
 globalThis.fetch=async()=>({ok:true,json:async()=>layer});
 const site=await loadCitySite({city:{slug:"kyiv",area:0},seed:7,label:"Kyiv"},null).finally(()=>{globalThis.fetch=fetched;});
 
-const FLOORS=["City parks","City water","City plazas and piers","City rail beds","City streets","City paths","City rails"];
+const FLOORS=["City parks","City water","City plazas and piers","City rail beds","City driveways and alleys","City streets","City bike lanes","City paths","City rails"];
 
 test("bare land falls back with the viewing slope, so parks and woods never fight it at grazing eye-level views",()=>{
   const root=new T.Group(),release=site.city.build(T,root);

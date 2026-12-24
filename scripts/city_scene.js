@@ -2,6 +2,7 @@ import {WORLD_SCALE,gridMax,drawnSolids,insideRings,elevatedRail,groundRail,rail
 import {facadeMaterial,STYLE_COLOURS} from "./city_facade.js";
 import {nearTreeGeometry,leafTexture,WOOD_TREE,HEDGE,LEAF_TINT,LEAF_VERTEX,LEAF_COLOUR,LEAF_NORMAL,LEAF_GLOW} from "./city_trees.js";
 import {parapetFor,kerbRuns,treePit} from "./city_near.js";
+import {segmentNormal,mitre,lengthsOf,pointAt,sliceOf,evenRows,rowsBetween,streetShapes,crossingStreets,laneRuns,drawnWidth,isDriveway,isBikeLane,dashStretch,DASH_M} from "./city_ribbons.js";
 import {materialSlots,paintRgb} from "./city_materials.js";
 import {carve,triangles,clipToBox,boxOf,edgeIndex,splitLine,channelCarving,DECK_DEPTH_METRES} from "./city_water.js";
 import {RISER_M} from "./city_levels.js";
@@ -23,20 +24,20 @@ export const HEDGE_SWAP_M=2*HEDGE.card*HEDGE_WIDTH_M*PAGE_ROWS/(2*Math.tan(PAGE_
 const HEDGE_HUE=[.25,.06],HEDGE_SATURATION=[.32,.16],HEDGE_LIGHTNESS=[.2,.07];
 export const CLEAR_SLICE=1<<17;
 const LAND_SLOPE=1;
-const LAYER={land:1,green:2,water:3,surface:4,ballast:5,road:6,path:7,rail:8};
+const LAYER={land:1,green:2,water:3,surface:4,ballast:5,drive:6,road:7,lane:8,path:9,rail:10};
 const GREEN={park:0x6f9a55,garden:0x75a05a,grass:0x7fa860,wood:0x4b7340,scrub:0x7e8b57,pitch:0x5f9d4f,
   playground:0xb49a73,golf:0x79ad5f,cemetery:0x6c8e59,farmland:0xa3a35f,orchard:0x7c9a55,vineyard:0x8c9658,wetland:0x6b8768};
 const LAND_USE={construction:0xb39b7b,industrial:0xa8a299,railway:0x9b9289,commercial:0xbcb7ad,farmyard:0xaa9d7f,residential:0xb3b6a5};
 const LAND_ORDER=Object.keys(LAND_USE);
 const LOOSE={gravel:0xc6b89c,dirt:0x9b8467,sand:0xd6c69e,grass:0x86a565};
 const SURFACE={plaza:0xcdc6b6,pier:0x9a8466,bridge:0x8d9094};
-const PATH={footway:0xc8c3b7,sidewalk:0xc2beb3,crossing:0xe4e1d8,path:0xb7ac93,steps:0xa29d92,cycleway:0x86977e,
+const PATH={footway:0xc8c3b7,sidewalk:0xc2beb3,crossing:0xe4e1d8,path:0xb7ac93,steps:0xa29d92,cycleway:0x5f6265,
   bridleway:0xb3a487,pier:0x8f7656};
 const MATERIAL={brick:0x9a5b45,glass:0x627f92,concrete:0xa4a19a,stone:0xc2b292,limestone:0xcbbd9c,sandstone:0xc9a97e,
   steel:0x7c868d,metal:0x80888c,marble:0xd5d1c6,granite:0x877f79,plaster:0xd7cebd,plastered:0xd7cebd,wood:0x8d6b4a,
   cement_block:0xa9a69e};
 const ROOF=[0x6f7275,0x7d7c77,0x5f6467,0x8a8780,0x696b6c];
-const WATER=0x2f6f86,LAND=0xb9b5aa,ROAD=0x4b5056,BALLAST=0x6e655c,STEEL=0x3b4844,RAILS=0x2a2c2e,LAMP=0x3d4247,PLANT=[0x9aa0a3,0x8b9094,0xb3b6b2,0x7f8a86];
+const WATER=0x2f6f86,LAND=0xb9b5aa,ROAD=0x4b5056,DRIVE=0xa6a39b,BALLAST=0x6e655c,STEEL=0x3b4844,RAILS=0x2a2c2e,LAMP=0x3d4247,PLANT=[0x9aa0a3,0x8b9094,0xb3b6b2,0x7f8a86];
 
 export async function loadCitySite(request,manifest){
   return citySiteOf(await fetchLayer(request.city.slug),request,manifest);
@@ -152,43 +153,26 @@ function walls(s,ring,base,top,color,scale){
   }
 }
 
-function segmentNormal(a,b){
-  const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
-  return [-dz/l,dx/l];
-}
-
-function mitre(line,i){
-  if(i===0)return segmentNormal(line[0],line[1]);
-  if(i===line.length-1)return segmentNormal(line[i-1],line[i]);
-  const [ax,az]=segmentNormal(line[i-1],line[i]),[bx,bz]=segmentNormal(line[i],line[i+1]);
-  const mx=ax+bx,mz=az+bz,l=Math.hypot(mx,mz);
-  if(l<1e-6)return [ax,az];
-  const cos=Math.max(.5,(mx*ax+mz*az)/l);
-  return [mx/l/cos,mz/l/cos];
-}
-
 function ribbon(s,line,half,y,color,scale,marking=null){
-  if(line.length<2)return;
-  const offsets=line.map((_,i)=>mitre(line,i));
-  let along=0;
-  for(let i=1;i<line.length;i++){
-    const p=line[i-1],q=line[i],[ox,oz]=offsets[i-1],[rx,rz]=offsets[i];
-    const length=Math.hypot(q[0]-p[0],q[1]-p[1]);
-    quad(s,[p[0]+ox*half,p[1]+oz*half],[p[0]-ox*half,p[1]-oz*half],[q[0]-rx*half,q[1]-rz*half],[q[0]+rx*half,q[1]+rz*half],
-      y,color,[along/scale,(along+length)/scale]);
+  if(line.length>1)stripInto(s,evenRows(line,half),y,color,scale,marking);
+}
+
+function stripInto(s,rows,y,color,scale,marking,stretch=1){
+  for(let i=1;i<rows.length;i++){
+    const p=rows[i-1],q=rows[i];
+    quad(s,p.left,p.right,q.right,q.left,y,color,[p.along*stretch/scale,q.along*stretch/scale],[p.reach,q.reach]);
     if(marking)for(let k=0;k<6;k++)s.marking.push(...marking);
-    along+=length;
   }
 }
 
-function quad(s,a,b,c,d,y,color,[u0,u1]=[0,0]){
+function quad(s,a,b,c,d,y,color,[u0,u1]=[0,0],[r0,r1]=[.5,.5]){
   const up=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(r[0]-p[0])*(q[1]-p[1])<=0;
   const tri=(p,q,r,uv)=>{
     const order=up(p,q,r)?[[p,uv[0]],[q,uv[1]],[r,uv[2]]]:[[p,uv[0]],[r,uv[2]],[q,uv[1]]];
     for(const [[x,z],[u,v]] of order)vertex(s,x,y,z,0,1,0,color,u,v);
   };
-  tri(a,b,c,[[u0,1],[u0,0],[u1,0]]);
-  tri(a,c,d,[[u0,1],[u1,0],[u1,1]]);
+  tri(a,b,c,[[u0,.5+r0],[u0,.5-r0],[u1,.5-r1]]);
+  tri(a,c,d,[[u0,.5+r0],[u1,.5-r1],[u1,.5+r1]]);
 }
 
 function box(s,x0,x1,y0,y1,z0,z1,color){
@@ -367,8 +351,14 @@ function buildingMeshes(T,group,area,hidden,materials,card){
 
 const MARKED_ROADS=new Set(["motorway","trunk","primary","secondary","tertiary","motorway_link","trunk_link","primary_link","secondary_link","tertiary_link","unclassified"]);
 
+const MARKING={none:0,oneWay:1,twoWay:2,crossing:3,lane:4,laneCrossing:5};
+
 function roadMarking(r,scale){
-  return [MARKED_ROADS.has(r.c)?r.o?1:2:0,Math.max(r.w,.6)/scale];
+  return [r.s||!MARKED_ROADS.has(r.c)?MARKING.none:r.o?MARKING.oneWay:MARKING.twoWay,drawnWidth(r)/scale];
+}
+
+function pathMarking(p,width){
+  return [p.c==="crossing"?MARKING.crossing:isBikeLane(p)?MARKING.lane:MARKING.none,width];
 }
 
 const GROUND_NOISE=`
@@ -412,7 +402,7 @@ const GROUND_DETAIL={
     float cityGrain=cityNoise(cityM*5.)*(1.-smoothstep(.04,.2,cityPx));
     diffuseColor.rgb*=.9+.16*cityNoise(cityM*.12)+.1*(cityGrain-.5);
     float cityW=max(cityMarking.y,.1),cityAcross=(cityGroundUv.y-.5)*cityW,cityAw=fwidth(cityAcross)+.001;
-    float cityLanes=max(1.,floor(cityW/3.3+.5)),cityDash=step(fract(cityGroundUv.x/12.),.25);
+    float cityLanes=max(1.,floor(cityW/3.3+.5)),cityDash=step(abs(fract(cityGroundUv.x/${DASH_M.toFixed(1)})-.5),.125);
     float cityPaint=0.;
     vec3 cityPaintColour=vec3(.9,.9,.86);
     if(cityMarking.x>.5&&cityMarking.x<1.5){
@@ -420,13 +410,17 @@ const GROUND_DETAIL={
       float cityGap=abs(fract((cityAcross+cityW*.5)/cityLane+.5)-.5)*cityLane;
       cityPaint=(1.-smoothstep(.06,.06+cityAw,cityGap))*cityDash*step(.4,cityW*.5-abs(cityAcross))*step(1.5,cityLanes);
     }
-    if(cityMarking.x>1.5){
+    if(cityMarking.x>1.5&&cityMarking.x<2.5){
       float cityHalfW=cityW*.5,cityPerSide=max(1.,floor(cityLanes*.5)),cityLane=cityHalfW/cityPerSide;
       float cityCentre=(1.-smoothstep(.06,.06+cityAw,abs(abs(cityAcross)-.12)))*step(6.,cityW);
       float cityGap=abs(fract(abs(cityAcross)/cityLane+.5)-.5)*cityLane;
       float citySplit=(1.-smoothstep(.06,.06+cityAw,cityGap))*cityDash*step(.5,abs(cityAcross))*step(.4,cityHalfW-abs(cityAcross))*step(1.5,cityPerSide);
       cityPaintColour=mix(cityPaintColour,vec3(.86,.68,.18),step(.5,cityCentre));
       cityPaint=max(cityCentre,citySplit);
+    }
+    if(cityMarking.x>3.5){
+      float cityEdge=1.-smoothstep(.06,.06+cityAw,abs(cityW*.5-abs(cityAcross)-.16));
+      cityPaint=cityEdge*max(1.-step(4.5,cityMarking.x),step(fract(cityGroundUv.x),.5));
     }
     diffuseColor.rgb=mix(diffuseColor.rgb,cityPaintColour,cityPaint*.85*(1.-smoothstep(.12,.4,cityPx)));
   `
@@ -620,34 +614,35 @@ function lowerable(T,s,banks,rings,color,area,river,stone,deckAreas){
   }
 }
 
-function pathInto(s,decks,banks,p,color,area,river,concrete,stone,offDeck){
-  const half=Math.max(p.w||.5,.35)/2,marking=[p.c==="crossing"?3:0,half*2/area.scale];
-  for(const run of pathRuns(area,p)){
-    if(run.grade==="flight"){flightInto(s,banks,run,half,color,stone,area,marking);continue;}
-    if(run.grade==="ramp"){slopedRibbon(s,run.points,run.y,half,color,area.scale,marking);sidesInto(banks,run.points,run.y,half,stone,area);continue;}
-    if(run.y[0]!==0){ribbon(s,run.points,half,run.y[0],color,area.scale,marking);continue;}
-    for(const line of offDeck(run.points,half)){
-      ribbon(s,line,half,0,color,area.scale,marking);
-      wetDecks(decks,{line,b:p.b},half,concrete,area.scale,river);
+function pathInto(ground,p,color){
+  const {s,decks,banks,area,river,concrete,stone,offDeck,shapes}=ground,scale=area.scale,half=Math.max(p.w||.5,.35)/2;
+  const lane=isBikeLane(p),into=lane?s.lane:s.path,marking=pathMarking(p,half*2/scale);
+  const runs=pathRuns(area,p),mapped=lane&&runs.length===1?shapes.get(p):null;
+  for(const run of runs){
+    if(run.grade==="flight"){flightInto(into,banks,run,half,color,stone,area,marking);continue;}
+    if(run.grade==="ramp"){slopedRibbon(into,run.points,run.y,half,color,scale,marking);sidesInto(banks,run.points,run.y,half,stone,area);continue;}
+    if(run.y[0]!==0){ribbon(into,run.points,half,run.y[0],color,scale,marking);continue;}
+    for(const {line,from,to} of offDeck(mapped?p.line:run.points,half)){
+      if(lane)laneInto(ground,p,{line,rows:rowsBetween(mapped?.rows??evenRows(run.points,half),from,to)},color,marking);
+      else ribbon(into,line,half,0,color,scale,marking);
+      wetDecks(decks,{line,b:p.b},half,concrete,scale,river);
     }
   }
 }
 
-function lengthsOf(line){
-  const out=[0];
-  for(let i=1;i<line.length;i++)out.push(out[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]));
-  return out;
+function laneInto({s,area,streets,shapes},p,{line,rows},color,[solid,width]){
+  const start=rows[0].along;
+  for(const {from,to,crossing} of laneRuns(line,streets,area.scale,[p,...shapes.get(p)?.joins??[]]))
+    stripInto(s.lane,rowsBetween(rows,start+from,start+to),0,color,area.scale,[crossing?MARKING.laneCrossing:solid,width]);
 }
 
-function pointAt(line,lengths,at){
-  const i=Math.max(1,Math.min(line.length-1,lengths.findIndex(v=>v>=at))),[p,q]=[line[i-1],line[i]],span=lengths[i]-lengths[i-1];
-  const t=span?Math.max(0,Math.min(1,(at-lengths[i-1])/span)):0;
-  return {x:p[0]+(q[0]-p[0])*t,z:p[1]+(q[1]-p[1])*t,dx:(q[0]-p[0])/(span||1),dz:(q[1]-p[1])/(span||1)};
-}
-
-function sliceOf(line,lengths,a,b){
-  const start=pointAt(line,lengths,a),end=pointAt(line,lengths,b);
-  return [[start.x,start.z],...line.filter((_,i)=>lengths[i]>a&&lengths[i]<b),[end.x,end.z]];
+function roadInto(ground,r,{rows,width},color){
+  const {s,decks,area,river,concrete,offDeck}=ground,scale=area.scale,into=isDriveway(r)?s.drive:s.road;
+  const marking=isDriveway(r)?null:roadMarking(r,scale),stretch=dashStretch(rows.at(-1).along/scale);
+  for(const {line,from,to} of offDeck(r.line,width/2)){
+    stripInto(into,rowsBetween(rows,from,to),0,color,scale,marking,stretch);
+    wetDecks(decks,{...r,line},width/2,concrete,scale,river);
+  }
 }
 
 function flightInto(s,banks,run,half,color,stone,area,marking){
@@ -758,7 +753,7 @@ function onDeck(area){
 }
 
 function deckCutter(area){
-  if(!deckRings(area).length)return line=>[line];
+  if(!deckRings(area).length)return line=>[{line,from:0,to:Infinity}];
   const cutters=new Map();
   return (line,half)=>{
     if(!cutters.has(half))cutters.set(half,cutterFor(deckRings(area,half)));
@@ -768,7 +763,12 @@ function deckCutter(area){
 
 function cutterFor(rings){
   const index=edgeIndex(rings.flatMap(ring=>ring.map((from,i)=>({from,to:ring[(i+1)%ring.length]}))));
-  return line=>splitLine(line,index,(x,z)=>rings.some(ring=>insideRings([ring],x,z))?"deck":"off").filter(run=>run.kind==="off").map(run=>run.line);
+  return line=>placedRuns(splitLine(line,index,(x,z)=>rings.some(ring=>insideRings([ring],x,z))?"deck":"off")).filter(run=>run.kind==="off");
+}
+
+function placedRuns(runs){
+  let to=0;
+  return runs.map(run=>{const from=to;to+=lengthsOf(run.line).at(-1);return {...run,from,to};});
 }
 
 function wetDecks(decks,way,half,color,scale,river){
@@ -811,7 +811,7 @@ function landInto(T,s,area,river,scale,deckAreas){
   for(const [which,list] of Map.groupBy(pieces,p=>p.which))piecesInto(s,list,()=>0,new T.Color(LAND_USE[which]??LAND),scale);
 }
 
-function groundLayers(T,group,area,materials){
+function groundLayers(T,group,area,materials,shapes){
   const scale=area.scale,river=riverOf(area),offDeck=deckCutter(area),deckAreas=deckRings(area);
   const s=Object.fromEntries(Object.keys(LAYER).map(k=>[k,sink()]));
   const banks=sink(),decks=sink(),stone=new T.Color(QUAY),concrete=new T.Color(SURFACE.bridge);
@@ -825,14 +825,9 @@ function groundLayers(T,group,area,materials){
     if(f.k==="bridge"){flat(T,s.surface,f.rings,0,colour,scale);if(river.wetRings(f.rings))slabInto(T,decks,f.rings,concrete,scale);}
     else lowerable(T,s.surface,banks,f.rings,colour,area,river,stone,deckAreas);
   }
-  for(const r of area.roads){
-    if(r.t)continue;
-    for(const line of offDeck(r.line,Math.max(r.w,.6)/2)){
-      ribbon(s.road,line,Math.max(r.w,.6)/2,0,shade(T,LOOSE[r.s]??ROAD,textSeed(r.id),.05),scale,r.s?[0,Math.max(r.w,.6)/scale]:roadMarking(r,scale));
-      wetDecks(decks,{...r,line},Math.max(r.w,.6)/2,concrete,scale,river);
-    }
-  }
-  for(const p of area.paths)if(!p.t)pathInto(s.path,decks,banks,p,shade(T,LOOSE[p.s]??PATH[p.c]??PATH.footway,textSeed(p.id),.04),area,river,concrete,stone,offDeck);
+  const ground={s,decks,banks,area,river,concrete,stone,offDeck,shapes,streets:crossingStreets([...shapes.keys()])};
+  for(const [r,shape] of shapes)if(!isBikeLane(r))roadInto(ground,r,shape,shade(T,LOOSE[r.s]??(isDriveway(r)?DRIVE:ROAD),textSeed(r.id),.05));
+  for(const p of area.paths)if(!p.t)pathInto(ground,p,shade(T,LOOSE[p.s]??PATH[p.c]??PATH.footway,textSeed(p.id),.04));
   for(const r of [...gradeRuns(groundRail(area),BANK_FLAT_M*scale),...gradeRuns(elevatedRail(area),0)]){
     ribbon(s.ballast,r.line,.62,0,shade(T,BALLAST,textSeed(r.id),.05),scale);
     for(const side of [-.36,.36])ribbon(s.rail,offsetLine(r.line,side),.05,0,new T.Color(RAILS),scale);
@@ -842,11 +837,11 @@ function groundLayers(T,group,area,materials){
   plainMesh(T,group,"City quays",banks,materials.quay);
   plainMesh(T,group,"City bridge decks",decks,materials.quay);
   const names={land:"City ground",green:"City parks",water:"City water",surface:"City plazas and piers",
-    ballast:"City rail beds",road:"City streets",path:"City paths",rail:"City rails"};
+    ballast:"City rail beds",drive:"City driveways and alleys",road:"City streets",lane:"City bike lanes",path:"City paths",rail:"City rails"};
   const meshes=Object.keys(LAYER).map(k=>groundMesh(T,group,names[k],s[k],materials[k])).filter(Boolean);
   const water=meshes.find(m=>m.material===materials.water);
   if(water)water.onBeforeRender=()=>{materials.water.userData.clock.value=performance.now()/1000%3600;};
-  return meanTone([s.land,s.green,s.surface,s.road,s.path]);
+  return meanTone([s.land,s.green,s.surface,s.drive,s.road,s.lane,s.path]);
 }
 
 function gradeRuns(ways,flat){
@@ -1197,7 +1192,7 @@ function tileContents(site,hedges){
     const parapet=parapetFor(f,area.scale);
     if(parapet)put("parapets",...centreOf(f.rings[0]),{f,parapet},parapet.top);
   }
-  for(const r of area.roads){
+  for(const r of [...area.roads,...area.paths.filter(isBikeLane)]){
     if(r.t||r.line.length<2)continue;
     const xs=r.line.map(p=>p[0]),zs=r.line.map(p=>p[1]),pad=r.w;
     const [i0,j0]=tileOf(Math.min(...xs)-pad,Math.min(...zs)-pad),[i1,j1]=tileOf(Math.max(...xs)+pad,Math.max(...zs)+pad);
@@ -1208,10 +1203,10 @@ function tileContents(site,hedges){
 
 const KERB=0x9d9b95,SOIL=0x3a2e24,EDGING=0x8a8882;
 
-function kerbsInto(T,s,roads,[i,j],scale,only,decked){
+function kerbsInto(T,s,roads,[i,j],scale,only,decked,shapes){
   const colour=new T.Color(KERB),half=.08*scale,height=.14*scale,[x0,z0]=[i*TILE,j*TILE];
   const inTile=(x,z)=>x>=x0&&x<x0+TILE&&z>=z0&&z<z0+TILE&&!decked(x,z);
-  for(const run of kerbRuns(roads,scale,inTile,only))for(let k=1;k<run.length;k++)beam(s,run[k-1],run[k],half,0,height,colour);
+  for(const run of kerbRuns(roads,scale,inTile,only,shapes))for(let k=1;k<run.length;k++)beam(s,run[k-1],run[k],half,0,height,colour);
 }
 
 const DETAIL_BATCH={roads:6,trees:80,parapets:24};
@@ -1268,7 +1263,7 @@ function nearTile(ctx,i,j){
   for(const u of items?.plant??[])if(!u.model)plantInto(T,fixtures,u);
   tileMesh(T,tile,fixtures,materials.steel,"City street and roof fixtures "+key);
   const edges=sink(),walls=sink(),roads=items?.roads??[];
-  for(const only of batches(roads,DETAIL_BATCH.roads))later(tile,()=>kerbsInto(T,edges,roads,[i,j],scale,only,ctx.decked));
+  for(const only of batches(roads,DETAIL_BATCH.roads))later(tile,()=>kerbsInto(T,edges,roads,[i,j],scale,only,ctx.decked,ctx.shapes));
   for(const trees of batches(items?.trees??[],DETAIL_BATCH.trees))later(tile,()=>pitsInto(T,edges,trees,paved,scale));
   later(tile,()=>tileMesh(T,tile,edges,materials.steel,"City kerbs and tree pits "+key));
   for(const list of batches(items?.parapets??[],DETAIL_BATCH.parapets))later(tile,()=>{for(const {f,parapet} of list)parapetInto(T,walls,f,parapet,scale);});
@@ -1331,7 +1326,7 @@ function cityMaterials(T,readiness,scale){
   under.polygonOffsetUnits=LAYER_UNITS;
   return {land:layerMaterial(T,LAYER.land,{},"paving"),green:layerMaterial(T,LAYER.green,{roughness:.96},"grass"),
     water:waterMaterial(T,clock),surface:layerMaterial(T,LAYER.surface,{},"paving"),ballast:layerMaterial(T,LAYER.ballast,{},"gravel"),
-    road:layerMaterial(T,LAYER.road,{roughness:.88},"asphalt"),path:layerMaterial(T,LAYER.path,{},"walk"),rail:layerMaterial(T,LAYER.rail,{roughness:.5,metalness:.4}),
+    drive:layerMaterial(T,LAYER.drive,{},"paving"),road:layerMaterial(T,LAYER.road,{roughness:.88},"asphalt"),lane:layerMaterial(T,LAYER.lane,{roughness:.88},"asphalt"),path:layerMaterial(T,LAYER.path,{},"walk"),rail:layerMaterial(T,LAYER.rail,{roughness:.5,metalness:.4}),
     solid:solid(),under,steel:new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.35}),earth:new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,side:T.DoubleSide}),quay:quayMaterial(T),
     treeFar:treeMaterial(T,false,readiness,textures),treeNear:treeMaterial(T,true,readiness,textures),
     hedgeFar:treeMaterial(T,false,readiness,textures,{swap:HEDGE_SWAP_M*scale,grouped:true}),hedgeNear:treeMaterial(T,true,readiness,textures,{swap:HEDGE_SWAP_M*scale,grouped:true})};
@@ -1392,7 +1387,7 @@ export function buildCity(T,root,site){
     for(const m of Object.values(materials))m.userData.useSlots?.(slots);
   });
   const started=performance.now();
-  const tone=groundLayers(T,group,area,materials);
+  const shapes=streetShapes([...area.roads,...area.paths.filter(isBikeLane)],area.scale),tone=groundLayers(T,group,area,materials,shapes);
   if(tone)root.userData.groundTone=tone;
   root.userData.waterTone=new T.Color(WATER).toArray();
   const triangles=buildingMeshes(T,group,area,area.hidden,materials,(f,x,z)=>lookupOf(site).card(f,x,z));
@@ -1409,7 +1404,7 @@ export function buildCity(T,root,site){
   near.name="Mapped city near tiles";
   group.add(near);
   const lookup=lookupOf(site),paved=(x,z)=>lookup.groundAt(x,z)==="paved";
-  const ctx={T,group:near,contents,materials,shape,woodShape,hedgeShape,readiness,paved,scale:area.scale,later:null,decked:onDeck(area)};
+  const ctx={T,group:near,contents,materials,shape,woodShape,hedgeShape,readiness,paved,scale:area.scale,later:null,decked:onDeck(area),shapes};
   const manager=tileManager({extent:area.extent,top:(i,j)=>contents.get(tileKey(i,j))?.top??0,
     build:(i,j)=>nearTile(ctx,i,j),dispose:tile=>disposeTile(tile,readiness)});
   const details=detailQueue(manager.stats);
