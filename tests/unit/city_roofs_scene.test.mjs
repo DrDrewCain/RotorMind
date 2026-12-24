@@ -33,10 +33,12 @@ test("every drawn triangle faces the way its normal points",()=>{
 });
 
 test("a ray from above lands on the roof the physics uses, below the height map",()=>{
-  const random=seeded(9),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),pitched=solids.filter(f=>f.roof);
+  const random=seeded(9),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),[x0,x1,z0,z1]=area.extent;
+  const middles=solids.filter(f=>f.roof).map(f=>f.roof.faces[0].ring.reduce(([a,b],[c,d],_,l)=>[a+c/l.length,b+d/l.length],[0,0]));
+  const mapped=middles.filter(([x,z])=>x>x0&&x<x1&&z>z0&&z<z1);
   let seen=0;
   for(let k=0;k<400;k++){
-    const f=pitched[Math.floor(random()*pitched.length)],[x,z]=f.roof.faces[0].ring.reduce(([a,b],[c,d],_,l)=>[a+c/l.length,b+d/l.length],[0,0]);
+    const [x,z]=mapped[Math.floor(random()*mapped.length)];
     ray.set(new T.Vector3(x,400,z),down);
     const hit=ray.intersectObjects(meshes,false)[0];
     assert.ok(hit,"nothing drawn at "+x+","+z);

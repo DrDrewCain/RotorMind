@@ -3,6 +3,7 @@ import {waterChannels,waterSurface,quaySpot,WALK_RISE} from "./city_water.js";
 import {levelWays} from "./city_levels.js";
 import {placeLandmarks} from "./city_landmarks.js";
 import {roofOf} from "./city_roofs.js";
+import {holdersOf} from "./city_nested.js";
 import {railProfile,deckAt} from "./city_decks.js";
 import {railBanks as banksFor,bankSurface as surfaceOf,bankFootprints,railSpans as spansOf,openBands,clearAt,BANK_FLAT_M} from "./city_banks.js";
 
@@ -94,6 +95,13 @@ function roofedOf(item,scale,city){
   return {...solid,roof:roofOf(solid,scale,city)};
 }
 
+function solidsIn(area,scale,city){
+  const [buildings,parts]=[area.buildings??[],area.parts??[]].map(list=>list.map(f=>roofedOf(f,scale,city)));
+  const holders=holdersOf(parts,buildings.filter(b=>!b.skip));
+  const placed=f=>holders.has(f)?{...f,within:holders.get(f).id}:f;
+  return {buildings:buildings.map(placed),parts:parts.map(placed)};
+}
+
 function lineOf({g,w=0,y=0,...tags},scale){
   return {...tags,line:worldRing(g,scale),w:w*scale,y:y*scale};
 }
@@ -170,7 +178,7 @@ export function cityArea(layer,index=0,scale=WORLD_SCALE){
   return {slug:layer.slug,name:layer.name,area:area.name,index,credit:layer.credit,scale,
     frame:frameAt(area.center[0],area.center[1],scale),
     extent:[x0,x1,z0,z1],outline:worldRing(area.outline,scale),
-    buildings:list("buildings").map(b=>roofedOf(b,scale,layer.name)),parts:list("parts").map(p=>roofedOf(p,scale,layer.name)),
+    ...solidsIn(area,scale,layer.name),
     roads:list("roads").map(r=>lineOf(r,scale)),paths:list("paths").map(r=>lineOf(r,scale)),
     rail:list("rail").map(r=>lineOf(r,scale)),waterways:list("waterways").map(r=>lineOf(r,scale)),
     water:list("water").map(w=>patchOf(w,scale)),green:list("green").map(g=>patchOf(g,scale)),
@@ -181,9 +189,8 @@ export function cityArea(layer,index=0,scale=WORLD_SCALE){
 }
 
 export function drawnSolids(area,hidden=new Set()){
-  const outlines=area.buildings.filter(b=>!b.skip&&!hidden.has(b.id));
-  const parts=area.parts.filter(p=>!hidden.has(p.id));
-  return {outlines,parts};
+  const stands=f=>!hidden.has(f.id)&&(f.within===undefined||hidden.has(f.within));
+  return {outlines:area.buildings.filter(b=>!b.skip&&stands(b)),parts:area.parts.filter(stands)};
 }
 
 const profiles=new WeakMap(),opened=new WeakMap(),banked=new WeakMap(),lowered=new WeakMap();
@@ -596,9 +603,9 @@ export function openGround(area,world,[x,z],r,reach=120,{roads=true}={}){
 const gap=([ax,az],[bx,bz])=>Math.hypot(ax-bx,az-bz);
 
 export function denseCore(area){
-  const {outlines,parts}=drawnSolids(area,new Set()),volume=new Map();
+  const mapped=[...area.buildings.filter(b=>!b.skip),...area.parts],volume=new Map();
   const cellOf=v=>Math.floor(v/CORE_CELL);
-  for(const f of [...outlines,...parts]){
+  for(const f of mapped){
     const [cx,cz]=centroid(f.rings[0]),key=cellOf(cx)+":"+cellOf(cz);
     volume.set(key,(volume.get(key)??0)+footprintArea(f.rings)*(f.h-f.mh));
   }
@@ -1176,6 +1183,18 @@ function spotsIndex(area,aliases){
   return spots;
 }
 
+const GUEST_SHARE=.5;
+
+function guestNames(area){
+  const hosts=Map.groupBy([...area.buildings,...area.parts],f=>f.id),guests=new Map();
+  for(const f of [...area.buildings,...area.parts]){
+    if(f.within===undefined||!nameOf(f))continue;
+    const own=footprintArea(f.rings),least=GUEST_SHARE*footprintArea(hosts.get(f.within)[0].rings);
+    if(own>=Math.max(least,guests.get(f.within)?.own??0))guests.set(f.within,{own,name:nameOf(f)});
+  }
+  return id=>guests.get(id)?.name??null;
+}
+
 const HEIGHT_SOURCE={tag:"tagged height",levels:"height from levels",parts:"height of its tallest part",outline:"height of its outline",estimate:"estimated height"};
 const VAGUE_WORD_USES=3,OPEN_KINDS=new Set(["landmark","water","park","plaza","street"]);
 
@@ -1216,7 +1235,7 @@ export function cityLookup(area,{aliases=[]}={}){
     index.add({kind:"street",f:r,i},x0-pad,x1+pad,z0-pad,z1+pad);
   }
   for(const p of area.places)if(p.a||p.c==="address")index.add({kind:"address",f:p},p.x,p.x,p.z,p.z);
-  const spots=spotsIndex(area,aliases),wordUse=wordCounts(spots);
+  const spots=spotsIndex(area,aliases),wordUse=wordCounts(spots),guestOf=guestNames(area);
 
   function addressIn(f){
     const [x0,x1,z0,z1]=boundsOf(f.rings[0]);
@@ -1235,7 +1254,7 @@ export function cityLookup(area,{aliases=[]}={}){
     const outline=outlineFor(f,x,z),scale=area.scale;
     const [cx,cz]=centroidOf(outline.rings[0]);
     const {height,tip,levels}=heightOf(outline);
-    const name=nameOf(outline)??nameOf(f)??nameOf(landmarkOf.get(outline.id)??{})??addressIn(outline)??KIND_LABEL(outline.k);
+    const name=nameOf(outline)??nameOf(f)??nameOf(landmarkOf.get(outline.id)??{})??guestOf(f.id)??guestOf(outline.id)??addressIn(outline)??KIND_LABEL(outline.k);
     const tags=[KIND_LABEL(outline.k),Math.round(height.h/scale)+" m "+(HEIGHT_SOURCE[height.hs]??"height"),
       tip.h>height.h+1e-6?Math.round(tip.h/scale)+" m to the top":null,levels?levels+" levels":null,
       outline.m?outline.m.replaceAll("_"," "):null,outline.rs?outline.rs+" roof":null,outline.c?outline.c+" walls":null].filter(Boolean);
@@ -1252,7 +1271,8 @@ export function cityLookup(area,{aliases=[]}={}){
 
   function at(x,z){
     const here=index.near(x,z);
-    const solids=here.filter(e=>(e.kind==="building"||e.kind==="part")&&insideRings(e.f.rings,x,z)).sort((a,b)=>b.f.h-a.f.h);
+    const solids=here.filter(e=>(e.kind==="building"||e.kind==="part")&&insideRings(e.f.rings,x,z))
+      .sort((a,b)=>Number(a.f.within!==undefined)-Number(b.f.within!==undefined)||b.f.h-a.f.h);
     if(solids.length)return card(solids[0].f,x,z);
     const inside=kind=>here.find(e=>e.kind===kind&&insideRings(e.f.rings,x,z));
     const water=inside("water");
