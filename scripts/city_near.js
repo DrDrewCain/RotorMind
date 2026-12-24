@@ -1,3 +1,5 @@
+import {streetShapes,isDriveway,isBikeLane} from "./city_ribbons.js";
+
 const MITRE_LIMIT=2.5,KERB_STEP=2;
 const KERB_CLASSES=new Set(["primary","secondary","tertiary","residential","unclassified","living_street","trunk","primary_link","secondary_link","tertiary_link"]);
 const PARAPET_MIN_HEIGHT=3,PARAPET_MIN_AREA=30;
@@ -48,7 +50,7 @@ function boxOf(road,margin){
 }
 
 function onOtherRoad(boxed,own,x,z,margin){
-  return boxed.some(([r,[x0,x1,z0,z1]])=>r!==own&&x>=x0&&x<=x1&&z>=z0&&z<=z1&&r.line.some((p,i)=>i>0&&segmentGap(x,z,r.line[i-1],p)<r.w/2+margin));
+  return boxed.some(([r,[x0,x1,z0,z1]])=>!own.includes(r)&&x>=x0&&x<=x1&&z>=z0&&z<=z1&&r.line.some((p,i)=>i>0&&segmentGap(x,z,r.line[i-1],p)<r.w/2+margin));
 }
 
 const STRAIGHT=1e-9;
@@ -61,14 +63,6 @@ function corners(run){
   });
 }
 
-function sideLine(line,offset){
-  return line.map((p,i)=>{
-    const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)];
-    const length=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
-    return [p[0]-(b[1]-a[1])/length*offset,p[1]+(b[0]-a[0])/length*offset];
-  });
-}
-
 function samples(line,step){
   const points=[];
   for(let i=1;i<line.length;i++){
@@ -78,16 +72,18 @@ function samples(line,step){
   return points;
 }
 
-const kerbable=r=>!r.t&&!r.b&&KERB_CLASSES.has(r.c)&&r.line.length>1;
+const onGround=r=>!r.t&&!r.b&&r.line.length>1;
+const kerbable=r=>onGround(r)&&KERB_CLASSES.has(r.c);
+const breaksKerb=r=>kerbable(r)||onGround(r)&&(isDriveway(r)||isBikeLane(r));
 
-export function kerbRuns(roads,scale,inside=()=>true,only=roads){
-  const kerbed=roads.filter(kerbable),runs=[],margin=.3*scale;
-  const boxed=kerbed.map(r=>[r,boxOf(r,margin)]);
-  for(const road of only.filter(kerbable)){
-    for(const side of [-1,1]){
+export function kerbRuns(roads,scale,inside=()=>true,only=roads,shapes=streetShapes(roads,scale)){
+  const runs=[],margin=.3*scale,boxed=roads.filter(breaksKerb).map(r=>[r,boxOf(r,margin)]);
+  for(const road of only.filter(r=>kerbable(r)&&shapes.has(r))){
+    const {rows,joins}=shapes.get(road),own=[road,...joins];
+    for(const side of ["right","left"]){
       let run=[];
-      for(const [x,z] of samples(sideLine(road.line,side*road.w/2),KERB_STEP*scale)){
-        if(inside(x,z)&&!onOtherRoad(boxed,road,x,z,margin)){run.push([x,z]);continue;}
+      for(const [x,z] of samples(rows.map(row=>row[side]),KERB_STEP*scale)){
+        if(inside(x,z)&&!onOtherRoad(boxed,own,x,z,margin)){run.push([x,z]);continue;}
         if(run.length>1)runs.push(corners(run));
         run=[];
       }

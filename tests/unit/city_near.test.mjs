@@ -69,6 +69,24 @@ test("kerbs line both sides of a street and stop where another street crosses",(
   assert.deepEqual(bent.map(run=>run.length),[3,3]);
 });
 
+test("kerbs follow a street through a change of width without a gap or a jump, and drop at a driveway",()=>{
+  const narrow={id:"a",c:"secondary",n:"Main",w:9.9*S,line:[[-20,0],[0,0]]},wide={id:"b",c:"secondary",n:"Main",w:13.2*S,line:[[0,0],[20,0]]};
+  const drive={id:"c",c:"service",w:4*S,line:[[-10,0],[-10,10]]};
+  const sides=runs=>[-1,1].map(side=>runs.filter(run=>Math.sign(run[0][1])===side));
+  for(const side of sides(kerbRuns([narrow,wide],S))){
+    const points=side.sort((p,q)=>p[0][0]-q[0][0]).flat();
+    assert.equal(side.length,2);
+    side[0].at(-1).forEach((v,i)=>assert.ok(Math.abs(v-side[1][0][i])<1e-9,JSON.stringify(side)));
+    points.slice(1).forEach((p,i)=>assert.ok(Math.abs(p[1]-points[i][1])<=Math.abs(p[0]-points[i][0])*.2+1e-9));
+    assert.ok(Math.abs(Math.abs(points[0][1])-narrow.w/2)<1e-9&&Math.abs(Math.abs(points.at(-1)[1])-wide.w/2)<1e-9);
+  }
+  const [plain,open]=sides(kerbRuns([narrow,wide,drive],S));
+  assert.deepEqual([plain.length,open.length],[2,3]);
+  const lane={id:"d",c:"cycleway",w:2.5*S,line:[[-20,1.4],[20,1.4]]},[outer,taken]=sides(kerbRuns([narrow,wide,lane],S));
+  assert.deepEqual([outer.length,taken.length],[2,0]);
+  assert.ok(open.flat().every(([x])=>Math.abs(x+10)>=2*S));
+});
+
 test("a street tree gets a pit a metre and a half across",()=>{
   const pit=treePit({x:4,z:-2,h:3},S);
   assert.equal(pit.length,4);
