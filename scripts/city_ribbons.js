@@ -4,6 +4,7 @@ export const TAPER_M=6,DASH_M=12;
 const LEAST_WIDTH=.6,LEAST_PATH=.35,THROUGH=-.5,CROSSES=.5,MERGE_M=3;
 
 export const isDriveway=way=>way.c==="service";
+export const isPavedStreet=way=>way.c==="pedestrian"&&!way.s;
 export const isBikeLane=way=>way.c==="cycleway"&&!way.s;
 export const drawnWidth=way=>isBikeLane(way)?Math.max(way.w||.5,LEAST_PATH):Math.max(way.w,LEAST_WIDTH);
 
@@ -73,7 +74,7 @@ function straightest(ends){
     .filter(({a,b})=>!taken.has(a)&&!taken.has(b)&&taken.add(a).add(b));
 }
 
-const kindOf=way=>isDriveway(way)?"drive":isBikeLane(way)?"lane":"street";
+const kindOf=way=>isDriveway(way)?"drive":isBikeLane(way)?"lane":isPavedStreet(way)?"walk":"street";
 const groupsOf=(ends,key)=>[...Map.groupBy(ends,e=>key(e.road)).values()];
 
 function pairsAt(ends){
@@ -169,10 +170,10 @@ function mergeSpans(spans,total,gap){
   return out;
 }
 
-export function laneRuns(line,streets,scale,own=[]){
+export function laneRuns(line,streets,scale,counts=()=>true){
   const lengths=lengthsOf(line),total=lengths.at(-1),spans=[];
   for(let i=1;i<line.length;i++)for(const street of streetsNear(streets,line[i-1],line[i])){
-    const span=own.includes(street.way)?null:crossingSpan(line[i-1],line[i],street);
+    const span=counts(street.way)?crossingSpan(line[i-1],line[i],street):null;
     if(span)spans.push(span.map(at=>lengths[i-1]+at));
   }
   const marks=[0,...mergeSpans(spans,total,MERGE_M*scale).flat(),total];

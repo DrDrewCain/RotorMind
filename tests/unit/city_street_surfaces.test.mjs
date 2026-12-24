@@ -12,7 +12,8 @@ const roads=[
   way("w1","primary",9.9,[0,0],[60,0],{n:"Main",o:1}),way("w2","primary",13.2,[60,0],[62,0],{n:"Main",o:1}),way("w3","primary",13.2,[62,0],[140,0],{n:"Main",o:1}),
   way("w4","residential",6.5,[100,-60],[100,60],{n:"Cross"}),way("w5","service",4,[30,0],[30,40]),
   way("w6","secondary",13.2,[0,-120],[60,-120],{n:"Two"}),way("w7","secondary",6.6,[60,-120],[120,-120],{n:"Two"}),
-  way("w8","residential",5,[0,140],[60,140],{s:"gravel"})];
+  way("w8","residential",5,[0,140],[60,140],{s:"gravel"}),way("w9","secondary",9.9,[120,-60],[120,60],{n:"Broad"}),
+  way("w14","secondary",6.6,[90,-60],[90,60],{n:"Over",b:1,l:1}),way("w15","pedestrian",6,[0,200],[60,200],{n:"Walk"})];
 const paths=[way("w10","cycleway",2.5,[0,12],[140,12]),way("w11","cycleway",3,[0,80],[140,80],{s:"gravel"}),
   way("w12","sidewalk",2,[0,16],[140,16]),way("w13","crossing",3,[60,-10],[60,20])];
 const layer={...base,areas:[{...first,roads,paths,surfaces:[],rail:[]},...base.areas.slice(1)]};
@@ -25,7 +26,7 @@ test.after(()=>release());
 const mesh=name=>{const found=root.getObjectByName(name);assert.ok(found,name+" is drawn");return found;};
 function faces(name){
   const g=mesh(name).geometry,at=(key,k)=>{const a=g.getAttribute(key);return a?Array.from({length:a.itemSize},(_,c)=>a.getComponent(k,c)):null;};
-  return Array.from({length:g.getAttribute("position").count/3},(_,k)=>[0,1,2].map(i=>({at:at("position",k*3+i),colour:at("color",k*3+i),marking:at("marking",k*3+i)})));
+  return Array.from({length:g.getAttribute("position").count/3},(_,k)=>[0,1,2].map(i=>({at:at("position",k*3+i),colour:at("color",k*3+i),marking:at("marking",k*3+i),uv:at("uv",k*3+i)})));
 }
 const metres=([x,,z])=>[x/s-cx,z/s-cz];
 function acrossAt(name,x,near){
@@ -42,7 +43,7 @@ const toneNear=(name,[x,z],reach)=>{
   assert.ok(found.length,name+" near "+x+","+z);
   return light(found[0][0].colour);
 };
-const kindsAlong=(name,z,reach=2)=>faces(name).map(f=>({kind:f[0].marking[0],xs:f.map(v=>metres(v.at)[0]),zs:f.map(v=>metres(v.at)[1])})).filter(f=>f.zs.every(v=>Math.abs(v-z)<reach));
+const kindsAlong=(name,z,reach=2)=>faces(name).map(f=>({kind:f[0].marking?.[0],xs:f.map(v=>metres(v.at)[0]),zs:f.map(v=>metres(v.at)[1])})).filter(f=>f.zs.every(v=>Math.abs(v-z)<reach));
 
 test("a street that changes width between two mapped pieces widens gradually about its own centre line",()=>{
   let before=null;
@@ -79,6 +80,25 @@ test("a bike lane is asphalt with edge lines that break where a street or drivew
   assert.equal(kindsAlong("City paths",12).filter(f=>Math.max(...f.xs)-Math.min(...f.xs)>5).length,0);
   const over=(a,b)=>mesh(a).material.polygonOffsetUnits<mesh(b).material.polygonOffsetUnits;
   assert.ok(over("City paths","City bike lanes")&&over("City bike lanes","City streets"),"a crossing is painted over the lane, the lane over the street");
+});
+
+test("lane lines stop inside a junction of two marked streets and nowhere else, without cutting a dash",()=>{
+  const main=faces("City streets").map(f=>({kind:f[0].marking[0],xs:f.map(v=>metres(v.at)[0]),zs:f.map(v=>metres(v.at)[1]),us:f.map(v=>v.uv[0])})).filter(f=>f.zs.every(v=>Math.abs(v)<7)&&Math.max(...f.xs)-Math.min(...f.xs)>.5);
+  const kindsAt=(list,axis,at)=>[...new Set(list.filter(f=>Math.min(...f[axis])<at&&Math.max(...f[axis])>at).map(f=>f.kind))].sort();
+  for(const x of [10,90,100,112,130])assert.ok(kindsAt(main,"xs",x).includes(1),"lines on Main at "+x);
+  assert.ok(!kindsAt(main,"xs",120).includes(1),"no lines on Main inside Broad");
+  const broad=faces("City streets").map(f=>({kind:f[0].marking[0],xs:f.map(v=>metres(v.at)[0]),zs:f.map(v=>metres(v.at)[1])})).filter(f=>f.xs.every(v=>Math.abs(v-120)<5.1)&&Math.max(...f.zs)-Math.min(...f.zs)>.5);
+  assert.deepEqual([kindsAt(broad,"zs",40),kindsAt(broad,"zs",-40)],[[2],[2]]);
+  assert.ok(!kindsAt(broad,"zs",3).includes(2),"no lines on Broad inside Main");
+  const ends=main.filter(f=>f.kind===1).flatMap(f=>f.xs.map((x,i)=>[x,f.us[i]])).filter(([x])=>[115.05,124.95].some(edge=>Math.abs(x-edge)<.05));
+  assert.ok(ends.length&&ends.every(([,u])=>Math.abs(u/12-Math.round(u/12))<1e-3),JSON.stringify(ends.slice(0,4)));
+});
+
+test("a pedestrian street is paved, not asphalt",()=>{
+  const paved=kindsAlong("City driveways and alleys",200,4),tone=toneNear("City driveways and alleys",[30,200],40),street=toneNear("City streets",[30,0],62),pavement=toneNear("City paths",[70,16],72);
+  assert.ok(paved.length>0);
+  assert.equal(kindsAlong("City streets",200,4).length,0);
+  assert.ok(Math.abs(pavement-tone)<.4*Math.abs(tone-street),[street,tone,pavement].join(" "));
 });
 
 test("a bike lane mapped as gravel stays a gravel path",()=>{

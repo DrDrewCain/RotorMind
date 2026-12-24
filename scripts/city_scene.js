@@ -2,7 +2,7 @@ import {WORLD_SCALE,gridMax,drawnSolids,insideRings,elevatedRail,groundRail,rail
 import {facadeMaterial,STYLE_COLOURS} from "./city_facade.js";
 import {nearTreeGeometry,leafTexture,WOOD_TREE,HEDGE,LEAF_TINT,LEAF_VERTEX,LEAF_COLOUR,LEAF_NORMAL,LEAF_GLOW} from "./city_trees.js";
 import {parapetFor,kerbRuns,treePit} from "./city_near.js";
-import {segmentNormal,mitre,lengthsOf,pointAt,sliceOf,evenRows,rowsBetween,streetShapes,crossingStreets,laneRuns,drawnWidth,isDriveway,isBikeLane,dashStretch,DASH_M} from "./city_ribbons.js";
+import {segmentNormal,mitre,lengthsOf,pointAt,sliceOf,evenRows,rowsBetween,streetShapes,crossingStreets,laneRuns,drawnWidth,isDriveway,isBikeLane,isPavedStreet,dashStretch,DASH_M} from "./city_ribbons.js";
 import {materialSlots,paintRgb} from "./city_materials.js";
 import {carve,triangles,clipToBox,boxOf,edgeIndex,splitLine,channelCarving,DECK_DEPTH_METRES} from "./city_water.js";
 import {RISER_M} from "./city_levels.js";
@@ -37,7 +37,7 @@ const MATERIAL={brick:0x9a5b45,glass:0x627f92,concrete:0xa4a19a,stone:0xc2b292,l
   steel:0x7c868d,metal:0x80888c,marble:0xd5d1c6,granite:0x877f79,plaster:0xd7cebd,plastered:0xd7cebd,wood:0x8d6b4a,
   cement_block:0xa9a69e};
 const ROOF=[0x6f7275,0x7d7c77,0x5f6467,0x8a8780,0x696b6c];
-const WATER=0x2f6f86,LAND=0xb9b5aa,ROAD=0x4b5056,DRIVE=0xa6a39b,BALLAST=0x6e655c,STEEL=0x3b4844,RAILS=0x2a2c2e,LAMP=0x3d4247,PLANT=[0x9aa0a3,0x8b9094,0xb3b6b2,0x7f8a86];
+const WATER=0x2f6f86,LAND=0xb9b5aa,ROAD=0x4b5056,DRIVE=0xa6a39b,PAVED=0xb9b4a8,BALLAST=0x6e655c,STEEL=0x3b4844,RAILS=0x2a2c2e,LAMP=0x3d4247,PLANT=[0x9aa0a3,0x8b9094,0xb3b6b2,0x7f8a86];
 
 export async function loadCitySite(request,manifest){
   return citySiteOf(await fetchLayer(request.city.slug),request,manifest);
@@ -157,10 +157,10 @@ function ribbon(s,line,half,y,color,scale,marking=null){
   if(line.length>1)stripInto(s,evenRows(line,half),y,color,scale,marking);
 }
 
-function stripInto(s,rows,y,color,scale,marking,stretch=1){
+function stripInto(s,rows,y,color,scale,marking,{from,stretch}={from:0,stretch:1}){
   for(let i=1;i<rows.length;i++){
     const p=rows[i-1],q=rows[i];
-    quad(s,p.left,p.right,q.right,q.left,y,color,[p.along*stretch/scale,q.along*stretch/scale],[p.reach,q.reach]);
+    quad(s,p.left,p.right,q.right,q.left,y,color,[(p.along-from)*stretch/scale,(q.along-from)*stretch/scale],[p.reach,q.reach]);
     if(marking)for(let k=0;k<6;k++)s.marking.push(...marking);
   }
 }
@@ -349,13 +349,16 @@ function buildingMeshes(T,group,area,hidden,materials,card){
   return triangles;
 }
 
-const MARKED_ROADS=new Set(["motorway","trunk","primary","secondary","tertiary","motorway_link","trunk_link","primary_link","secondary_link","tertiary_link","unclassified"]);
+const LINK=/_link$/,MARKED_ROADS=new Set(["motorway","trunk","primary","secondary","tertiary","motorway_link","trunk_link","primary_link","secondary_link","tertiary_link","unclassified"]);
 
 const MARKING={loose:-1,none:0,oneWay:1,twoWay:2,crossing:3,lane:4,laneCrossing:5};
 
 function roadMarking(r,scale){
   return [r.s?MARKING.loose:!MARKED_ROADS.has(r.c)?MARKING.none:r.o?MARKING.oneWay:MARKING.twoWay,drawnWidth(r)/scale];
 }
+
+const stopsLines=way=>MARKED_ROADS.has(way.c)&&!LINK.test(way.c)&&!way.s;
+const roadColour=way=>LOOSE[way.s]??(isDriveway(way)?DRIVE:isPavedStreet(way)?PAVED:ROAD);
 
 function pathMarking(p,width){
   return [p.c==="crossing"?MARKING.crossing:isBikeLane(p)?MARKING.lane:MARKING.none,width];
@@ -634,18 +637,25 @@ function pathInto(ground,p,color){
 }
 
 function laneInto({s,area,streets,shapes},p,{line,rows},color,[solid,width]){
-  const start=rows[0].along;
-  for(const {from,to,crossing} of laneRuns(line,streets,area.scale,[p,...shapes.get(p)?.joins??[]]))
+  const start=rows[0].along,own=[p,...shapes.get(p)?.joins??[]];
+  for(const {from,to,crossing} of laneRuns(line,streets,area.scale,way=>!own.includes(way)))
     stripInto(s.lane,rowsBetween(rows,start+from,start+to),0,color,area.scale,[crossing?MARKING.laneCrossing:solid,width]);
 }
 
-function roadInto(ground,r,{rows,width},color){
-  const {s,decks,area,river,concrete,offDeck}=ground,scale=area.scale,into=isDriveway(r)?s.drive:s.road;
-  const marking=isDriveway(r)?null:roadMarking(r,scale),stretch=dashStretch(rows.at(-1).along/scale);
+function roadInto(ground,r,shape,color){
+  const {s,decks,area,river,concrete,offDeck}=ground,{rows,width}=shape,paved=isDriveway(r)||isPavedStreet(r);
+  const runs=paved?[{from:0,to:Infinity,marking:null}]:markedRuns(ground,r,shape);
   for(const {line,from,to} of offDeck(r.line,width/2)){
-    stripInto(into,rowsBetween(rows,from,to),0,color,scale,marking,stretch);
-    wetDecks(decks,{...r,line},width/2,concrete,scale,river);
+    for(const run of runs)if(run.from<to&&run.to>from)
+      stripInto(paved?s.drive:s.road,rowsBetween(rows,Math.max(from,run.from),Math.min(to,run.to)),0,color,area.scale,run.marking,run.dash);
+    wetDecks(decks,{...r,line},width/2,concrete,area.scale,river);
   }
+}
+
+function markedRuns({area,junctions},r,{joins}){
+  const marking=roadMarking(r,area.scale),own=[r,...joins],level=r.l??0;
+  const runs=marking[0]>MARKING.none?laneRuns(r.line,junctions,area.scale,way=>!own.includes(way)&&(way.l??0)===level):[{from:0,to:lengthsOf(r.line).at(-1)}];
+  return runs.map(({from,to,crossing})=>({from,to,marking:crossing?[MARKING.none,marking[1]]:marking,dash:{from,stretch:dashStretch((to-from)/area.scale)}}));
 }
 
 function flightInto(s,banks,run,half,color,stone,area,marking){
@@ -828,8 +838,8 @@ function groundLayers(T,group,area,materials,shapes){
     if(f.k==="bridge"){flat(T,s.surface,f.rings,0,colour,scale);if(river.wetRings(f.rings))slabInto(T,decks,f.rings,concrete,scale);}
     else lowerable(T,s.surface,banks,f.rings,colour,area,river,stone,deckAreas);
   }
-  const ground={s,decks,banks,area,river,concrete,stone,offDeck,shapes,streets:crossingStreets([...shapes.keys()])};
-  for(const [r,shape] of shapes)if(!isBikeLane(r))roadInto(ground,r,shape,shade(T,LOOSE[r.s]??(isDriveway(r)?DRIVE:ROAD),textSeed(r.id),.05));
+  const ground={s,decks,banks,area,river,concrete,stone,offDeck,shapes,streets:crossingStreets([...shapes.keys()]),junctions:crossingStreets([...shapes.keys()].filter(stopsLines))};
+  for(const [r,shape] of shapes)if(!isBikeLane(r))roadInto(ground,r,shape,shade(T,roadColour(r),textSeed(r.id),.05));
   for(const p of area.paths)if(!p.t)pathInto(ground,p,shade(T,LOOSE[p.s]??PATH[p.c]??PATH.footway,textSeed(p.id),.04));
   for(const r of [...gradeRuns(groundRail(area),BANK_FLAT_M*scale),...gradeRuns(elevatedRail(area),0)]){
     ribbon(s.ballast,r.line,.62,0,shade(T,BALLAST,textSeed(r.id),.05),scale);

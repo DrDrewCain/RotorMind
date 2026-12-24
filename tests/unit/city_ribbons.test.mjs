@@ -87,7 +87,7 @@ test("a bike lane breaks where another bike lane crosses it, but not at the bend
   const lane=(id,line)=>road(id,2.5,line,{c:"cycleway",n:undefined}),a=lane("a",[[0,0],[50,0]]),b=lane("b",[[50,0],[80,30]]),c=lane("c",[[25,-20],[25,20]]);
   const shapes=streetShapes([a,b,c],S),streets=crossingStreets([a,b,c]);
   assert.deepEqual(shapes.get(a).joins,[b]);
-  assert.deepEqual(laneRuns(a.line,streets,S,[a,...shapes.get(a).joins]).map(r=>r.crossing),[false,true,false]);
+  assert.deepEqual(laneRuns(a.line,streets,S,way=>way!==a&&!shapes.get(a).joins.includes(way)).map(r=>r.crossing),[false,true,false]);
   assert.ok(sameEdges(shapes.get(a).rows.at(-1),shapes.get(b).rows[0])<1e-9);
   assert.ok(Math.abs(gap(shapes.get(a).rows[0].left,shapes.get(a).rows[0].right)-2.5*S)<1e-9);
 });
