@@ -3,7 +3,9 @@ import {commandStates} from "./audio_intents.js";
 import {loadAudioInput} from "./audio_encoder.js";
 
 /** @typedef {EventTarget & {readonly allowed:boolean}} MicSwitch */
-/** @typedef {{status:()=>{state:string},hidden:(texts:string[])=>Promise<import("./fleet_inference.js").Hidden|import("./fleet_inference.js").Refused|null>}} Core */
+/** @typedef {import("./core_voice.js").WholeCore & {hidden:(texts:string[])=>Promise<import("./fleet_inference.js").Hidden|import("./fleet_inference.js").Refused|null>}} Core */
+/** @typedef {{command:string|null}|null} Heard */
+/** @typedef {(core:Core,sha:string)=>Promise<(wave:Float32Array)=>Heard|Promise<Heard>>} Prepare */
 /** @param {Core} core @param {string} sha */
 export async function prepare(core,sha){
   const states=await commandStates(async texts=>{
@@ -17,7 +19,7 @@ export async function prepare(core,sha){
 /**
  * @param {Core} core @param {string} sha @param {HTMLButtonElement} button
  * @param {HTMLInputElement} field @param {HTMLElement} notice @param {HTMLButtonElement} toggle
- * @param {typeof prepare} [prepareInput] @param {(on:boolean)=>void} [onListening]
+ * @param {Prepare} [prepareInput] @param {(on:boolean)=>void} [onListening]
  */
 export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=prepare,onListening=()=>{}){
   if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode)return;
@@ -29,12 +31,12 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
     catch{return false;}
   }
   const wave=new Float32Array(80000);
-  let used=0,session=0,timer=0,enabled=false,draft="";
+  let used=0,session=0,timer=0,enabled=false,thinking=false,draft="";
   /** @type {AudioContext|undefined} */
   let context;
   /** @type {MediaStream|undefined} */
   let stream;
-  /** @type {Awaited<ReturnType<typeof prepare>>|undefined} */
+  /** @type {Awaited<ReturnType<Prepare>>|undefined} */
   let encode;
   /** @param {string} text */
   const show=text=>{notice.textContent=text;notice.hidden=!text;};
@@ -47,25 +49,41 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
     onListening(false);
   }
   function cancel(){
+    if(thinking){session++;thinking=false;show("");}
     if(!context)return;
     release();used=0;wave.fill(0);show("");
   }
-  function finish(){
+  /** @param {Float32Array} clip */
+  function answerTo(clip){
+    try{return encode?.(clip);}finally{clip.fill(0);}
+  }
+  async function finish(){
     if(!permitted()||!stream||stream.getAudioTracks().some(t=>t.muted||t.readyState!=="live")){
       setEnabled(false);return;
     }
     release();
+    const token=session,size=used;
+    used=0;
+    const wanted=()=>token===session&&enabled&&!field.disabled&&!field.value;
+    if(!wanted()){wave.fill(0);show("");return;}
+    const clip=wave.slice(0,size);
+    wave.fill(0);
+    thinking=true;
+    show("Working out what you said…");
     try{
-      if(!enabled||field.disabled||field.value)return;
-      const result=encode?.(wave.subarray(0,used));
+      const result=await answerTo(clip);
+      if(!wanted())return;
       if(!result?.command){show("Unclear command. Try “Fly home” or “Find the red parcel”.");return;}
       field.value=draft=result.command;
       field.focus();
       show("Check the command, then press Send.");
     }catch{
+      if(token!==session)return;
       setEnabled(false);
       show("Voice unavailable. Type a command instead.");
-    }finally{used=0;wave.fill(0);}
+    }finally{
+      if(token===session)thinking=false;
+    }
   }
   function setEnabled(/** @type {boolean} */ value){
     const blocked=!permitted();
@@ -95,6 +113,7 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
     if(stream){finish();return;}
     if(field.disabled||field.value){show("Clear the current command before speaking.");return;}
     if(core.status().state!=="ready"){show("ToroMind is still loading.");return;}
+    cancel();
     button.disabled=true;
     const token=++session;
     try{
@@ -143,7 +162,7 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
   // A local hardware bridge can revoke access. Only the user switch enables it.
   window.addEventListener("toromind:mute",()=>setEnabled(false));
   window.addEventListener("pagehide",()=>setEnabled(false));
-  window.addEventListener("keydown",e=>{if(e.key==="Escape"&&(context||draft))setEnabled(false);});
+  window.addEventListener("keydown",e=>{if(e.key==="Escape"&&(context||draft||thinking))setEnabled(false);});
   document.addEventListener("visibilitychange",()=>{if(document.hidden)setEnabled(false);});
   return ()=>{draft="";cancel();};
 }

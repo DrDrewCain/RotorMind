@@ -27,7 +27,7 @@ test("the brain reader tells a server that did not answer from a file that is wr
   await assert.rejects(brainReader(async()=>answer(200,new Array(17).fill(7)))("layer-3.bin",16),error=>!(error instanceof Unreached));
 });
 
-const fakeNet=({warm=async()=>false}={})=>({checkpoint:"minimac-13",warm,encode:()=>[1,2],embed:()=>new Float32Array(896),forward:async()=>({hidden:[new Float32Array(896)]})});
+const fakeNet=({warm=async()=>false,forward=async()=>({hidden:[new Float32Array(896)]})}={})=>({checkpoint:"minimac-13",warm,encode:()=>[1,2],embed:()=>new Float32Array(896),forward});
 
 test("the model service says whether a failed load or warm-up may pass, and a package that does not match may not",async()=>{
   const cases=[
@@ -46,6 +46,21 @@ test("the model service says whether a failed load or warm-up may pass, and a pa
     assert.equal(errors.length,1);
     assert.equal(errors[0].passing,passing,errors[0].message);
   }
+});
+
+test("a whole sequence is read by the core in one go, and a malformed one is refused without a pass",async()=>{
+  const posted=[],asked=[];
+  const forward=async(sequences,options)=>{asked.push(options);return {hidden:[],states:sequences};};
+  const serve=serveModel({read:async()=>new ArrayBuffer(0),load:async()=>fakeNet({forward}),post:message=>posted.push(message)});
+  const row=Array.from({length:2},()=>new Float32Array(896));
+  serve({type:"whole",key:1,sequences:[row]});
+  serve({type:"whole",key:2,sequences:[[new Float32Array(3)]]});
+  serve({type:"whole",key:3,sequences:[Array.from({length:129},()=>row[0])]});
+  await until(()=>posted.filter(m=>m.type==="whole").length===3);
+  const answers=new Map(posted.filter(m=>m.type==="whole").map(m=>[m.key,m]));
+  assert.equal(answers.get(1).states[0].length,2);
+  assert.deepEqual([answers.get(2).refused,answers.get(3).refused],[true,true]);
+  assert.deepEqual(asked,[{whole:true}]);
 });
 
 test("the real worker says a server that is away may pass",async()=>{

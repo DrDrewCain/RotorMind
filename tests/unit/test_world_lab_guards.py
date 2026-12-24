@@ -263,7 +263,18 @@ def test_forecast_and_vision_weights_have_separate_digests(tmp_path: Path, three
                 assert f'data-{key}="{sha256(data).hexdigest()}"'.encode() in body
                 assert fetch(port, f"/{key}.bin")[2] == data
             assert fetch(port, "/")[1]["permissions-policy"] == "microphone=(self)"
+            assert fetch(port, "/voice.bin")[0] == 404
             state.audio = None
+            state.voice = b"own-voice"
+            spoken = fetch(port, "/")
+            assert spoken[1]["permissions-policy"] == "microphone=(self)"
+            assert f'data-voice="{sha256(state.voice).hexdigest()}"'.encode() in spoken[2]
+            assert fetch(port, "/voice.bin")[2] == state.voice
+            assert b"data-core-fits" not in spoken[2]
+            state.model_fits = True
+            assert b'data-core-fits="1"' in fetch(port, "/")[2]
+            state.voice = None
+            assert b"data-core-fits" not in fetch(port, "/")[2]
             assert fetch(port, "/audio.bin")[0] == 404
             _, headers, page = fetch(port, "/")
             assert headers["permissions-policy"] == "microphone=()" and b"data-audio=" not in page
@@ -273,3 +284,17 @@ def test_forecast_and_vision_weights_have_separate_digests(tmp_path: Path, three
         finally:
             server.shutdown()
             thread.join(timeout=1)
+
+
+def test_a_package_brings_only_a_voice_made_for_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pin = "a" * 64
+    assert world_lab.own_voice(tmp_path, pin) is None
+    header = json.dumps({"manifest": pin}).encode()
+    (tmp_path / "voice.bin").write_bytes(len(header).to_bytes(4, "little") + header + bytes(8))
+    assert world_lab.own_voice(tmp_path, pin) is not None
+    with pytest.raises(ValueError, match="another model"):
+        world_lab.own_voice(tmp_path, "b" * 64)
+    (tmp_path / "manifest.json").write_text(json.dumps({"files": {"voice.bin": ""}}))
+    assert world_lab.fits_page(tmp_path)
+    monkeypatch.setattr(world_lab, "PAGE_MODEL_LIMIT", 8)
+    assert not world_lab.fits_page(tmp_path)
