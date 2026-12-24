@@ -2,7 +2,8 @@ import {WORLD_SCALE,gridMax,drawnSolids,insideRings,elevatedRail,groundRail,rail
 import {facadeMaterial,STYLE_COLOURS} from "./city_facade.js";
 import {nearTreeGeometry,leafTexture,WOOD_TREE,HEDGE,LEAF_TINT,LEAF_VERTEX,LEAF_COLOUR,LEAF_NORMAL,LEAF_GLOW} from "./city_trees.js";
 import {parapetFor,kerbRuns,treePit} from "./city_near.js";
-import {segmentNormal,mitre,lengthsOf,pointAt,sliceOf,evenRows,rowsBetween,streetShapes,crossingStreets,laneRuns,drawnWidth,isDriveway,isBikeLane,isPavedStreet,dashStretch,DASH_M} from "./city_ribbons.js";
+import {segmentNormal,mitre,lengthsOf,pointAt,sliceOf,evenRows,rowsBetween,isDriveway,isBikeLane} from "./city_ribbons.js";
+import {ROAD_PAINT,CROSSING_PAINT,roadRuns,bikeLaneRuns,pathMarking,isPaved,streetNetwork} from "./street_paint.js";
 import {materialSlots,paintRgb} from "./city_materials.js";
 import {carve,triangles,clipToBox,boxOf,edgeIndex,splitLine,channelCarving,DECK_DEPTH_METRES} from "./city_water.js";
 import {RISER_M} from "./city_levels.js";
@@ -349,20 +350,7 @@ function buildingMeshes(T,group,area,hidden,materials,card){
   return triangles;
 }
 
-const LINK=/_link$/,MARKED_ROADS=new Set(["motorway","trunk","primary","secondary","tertiary","motorway_link","trunk_link","primary_link","secondary_link","tertiary_link","unclassified"]);
-
-const MARKING={loose:-1,none:0,oneWay:1,twoWay:2,crossing:3,lane:4,laneCrossing:5};
-
-function roadMarking(r,scale){
-  return [r.s?MARKING.loose:!MARKED_ROADS.has(r.c)?MARKING.none:r.o?MARKING.oneWay:MARKING.twoWay,drawnWidth(r)/scale];
-}
-
-const stopsLines=way=>MARKED_ROADS.has(way.c)&&!LINK.test(way.c)&&!way.s;
-const roadColour=way=>LOOSE[way.s]??(isDriveway(way)?DRIVE:isPavedStreet(way)?PAVED:ROAD);
-
-function pathMarking(p,width){
-  return [p.c==="crossing"?MARKING.crossing:isBikeLane(p)?MARKING.lane:MARKING.none,width];
-}
+const roadColour=way=>LOOSE[way.s]??(isDriveway(way)?DRIVE:isPaved(way)?PAVED:ROAD);
 
 const GROUND_NOISE=`
 float cityHash2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -395,10 +383,7 @@ const GROUND_DETAIL={
     float cityAa=cityPx/1.5;
     float cityJoint=smoothstep(.48-cityAa,.48+cityAa*.5,max(cityJ.x,cityJ.y));
     float cityJointFade=1.-smoothstep(.05,.16,cityPx);
-    diffuseColor.rgb*=(.93+.12*cityNoise(cityM*.2))*(1.-.2*cityJoint*cityJointFade);
-    float cityStripeAa=fwidth(cityGroundUv.x)+.001;
-    float cityStripe=smoothstep(.5-cityStripeAa,.5+cityStripeAa,abs(fract(cityGroundUv.x/1.)-.5)*2.);
-    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.3,.31,.33),vec3(.9,.9,.87),cityStripe),step(2.5,cityMarking.x)*(1.-smoothstep(.15,.45,cityPx)));
+    diffuseColor.rgb*=(.93+.12*cityNoise(cityM*.2))*(1.-.2*cityJoint*cityJointFade);${CROSSING_PAINT}    diffuseColor.rgb=mix(diffuseColor.rgb,cityStripeColour,step(2.5,cityMarking.x)*(1.-smoothstep(.15,.45,cityPx)));
   `,
   gravel:`
     diffuseColor.rgb*=.88+.24*(cityNoise(cityM*6.)-.5)*(1.-smoothstep(.04,.2,cityPx))+.1*cityNoise(cityM*.3);
@@ -406,29 +391,7 @@ const GROUND_DETAIL={
   asphalt:`
     float cityGrain=cityNoise(cityM*5.)*(1.-smoothstep(.04,.2,cityPx));
     diffuseColor.rgb*=.9+.16*cityNoise(cityM*.12)+.1*(cityGrain-.5);
-    diffuseColor.rgb*=1.+vec3(${ASPHALT_NIGHT.map(v=>v.toFixed(2)).join(",")})*skyNight*step(-.5,cityMarking.x);
-    float cityW=max(cityMarking.y,.1),cityAcross=(cityGroundUv.y-.5)*cityW,cityAw=fwidth(cityAcross)+.001;
-    float cityLanes=max(1.,floor(cityW/3.3+.5)),cityDash=step(abs(fract(cityGroundUv.x/${DASH_M.toFixed(1)})-.5),.125);
-    float cityPaint=0.;
-    vec3 cityPaintColour=vec3(.9,.9,.86);
-    if(cityMarking.x>.5&&cityMarking.x<1.5){
-      float cityLane=cityW/cityLanes;
-      float cityGap=abs(fract((cityAcross+cityW*.5)/cityLane+.5)-.5)*cityLane;
-      cityPaint=(1.-smoothstep(.06,.06+cityAw,cityGap))*cityDash*step(.4,cityW*.5-abs(cityAcross))*step(1.5,cityLanes);
-    }
-    if(cityMarking.x>1.5&&cityMarking.x<2.5){
-      float cityHalfW=cityW*.5,cityPerSide=max(1.,floor(cityLanes*.5)),cityLane=cityHalfW/cityPerSide;
-      float cityCentre=(1.-smoothstep(.06,.06+cityAw,abs(abs(cityAcross)-.12)))*step(6.,cityW);
-      float cityGap=abs(fract(abs(cityAcross)/cityLane+.5)-.5)*cityLane;
-      float citySplit=(1.-smoothstep(.06,.06+cityAw,cityGap))*cityDash*step(.5,abs(cityAcross))*step(.4,cityHalfW-abs(cityAcross))*step(1.5,cityPerSide);
-      cityPaintColour=mix(cityPaintColour,vec3(.86,.68,.18),step(.5,cityCentre));
-      cityPaint=max(cityCentre,citySplit);
-    }
-    if(cityMarking.x>3.5){
-      float cityEdge=1.-smoothstep(.06,.06+cityAw,abs(cityW*.5-abs(cityAcross)-.16));
-      cityPaint=cityEdge*max(1.-step(4.5,cityMarking.x),step(fract(cityGroundUv.x),.5));
-    }
-    diffuseColor.rgb=mix(diffuseColor.rgb,cityPaintColour,cityPaint*.85*(1.-smoothstep(.12,.4,cityPx)));
+    diffuseColor.rgb*=1.+vec3(${ASPHALT_NIGHT.map(v=>v.toFixed(2)).join(",")})*skyNight*step(-.5,cityMarking.x);${ROAD_PAINT}    diffuseColor.rgb=mix(diffuseColor.rgb,cityPaintColour,cityPaint*.85*(1.-smoothstep(.12,.4,cityPx)));
   `
 };
 
@@ -629,33 +592,25 @@ function pathInto(ground,p,color){
     if(run.grade==="ramp"){slopedRibbon(into,run.points,run.y,half,color,scale,marking);sidesInto(banks,run.points,run.y,half,stone,area);continue;}
     if(run.y[0]!==0){ribbon(into,run.points,half,run.y[0],color,scale,marking);continue;}
     for(const {line,from,to} of offDeck(mapped?p.line:run.points,half)){
-      if(lane)laneInto(ground,p,{line,rows:rowsBetween(mapped?.rows??evenRows(run.points,half),from,to)},color,marking);
+      if(lane)laneInto(ground,p,{line,rows:rowsBetween(mapped?.rows??evenRows(run.points,half),from,to)},color);
       else ribbon(into,line,half,0,color,scale,marking);
       wetDecks(decks,{line,b:p.b},half,concrete,scale,river);
     }
   }
 }
 
-function laneInto({s,area,streets,shapes},p,{line,rows},color,[solid,width]){
-  const start=rows[0].along,own=[p,...shapes.get(p)?.joins??[]];
-  for(const {from,to,crossing} of laneRuns(line,streets,area.scale,way=>!own.includes(way)))
-    stripInto(s.lane,rowsBetween(rows,start+from,start+to),0,color,area.scale,[crossing?MARKING.laneCrossing:solid,width]);
+function laneInto({s,area},p,{line,rows},color){
+  const start=rows[0].along;
+  for(const {from,to,marking} of bikeLaneRuns(area,p,line))stripInto(s.lane,rowsBetween(rows,start+from,start+to),0,color,area.scale,marking);
 }
 
-function roadInto(ground,r,shape,color){
-  const {s,decks,area,river,concrete,offDeck}=ground,{rows,width}=shape,paved=isDriveway(r)||isPavedStreet(r);
-  const runs=paved?[{from:0,to:Infinity,marking:null}]:markedRuns(ground,r,shape);
+function roadInto(ground,r,{rows,width},color){
+  const {s,decks,area,river,concrete,offDeck}=ground,paved=isPaved(r),runs=paved?[{from:0,to:Infinity,marking:null}]:roadRuns(area,r);
   for(const {line,from,to} of offDeck(r.line,width/2)){
     for(const run of runs)if(run.from<to&&run.to>from)
       stripInto(paved?s.drive:s.road,rowsBetween(rows,Math.max(from,run.from),Math.min(to,run.to)),0,color,area.scale,run.marking,run.dash);
     wetDecks(decks,{...r,line},width/2,concrete,area.scale,river);
   }
-}
-
-function markedRuns({area,junctions},r,{joins}){
-  const marking=roadMarking(r,area.scale),own=[r,...joins],level=r.l??0;
-  const runs=marking[0]>MARKING.none?laneRuns(r.line,junctions,area.scale,way=>!own.includes(way)&&(way.l??0)===level):[{from:0,to:lengthsOf(r.line).at(-1)}];
-  return runs.map(({from,to,crossing})=>({from,to,marking:crossing?[MARKING.none,marking[1]]:marking,dash:{from,stretch:dashStretch((to-from)/area.scale)}}));
 }
 
 function flightInto(s,banks,run,half,color,stone,area,marking){
@@ -838,7 +793,7 @@ function groundLayers(T,group,area,materials,shapes){
     if(f.k==="bridge"){flat(T,s.surface,f.rings,0,colour,scale);if(river.wetRings(f.rings))slabInto(T,decks,f.rings,concrete,scale);}
     else lowerable(T,s.surface,banks,f.rings,colour,area,river,stone,deckAreas);
   }
-  const ground={s,decks,banks,area,river,concrete,stone,offDeck,shapes,streets:crossingStreets([...shapes.keys()]),junctions:crossingStreets([...shapes.keys()].filter(stopsLines))};
+  const ground={s,decks,banks,area,river,concrete,stone,offDeck,shapes};
   for(const [r,shape] of shapes)if(!isBikeLane(r))roadInto(ground,r,shape,shade(T,roadColour(r),textSeed(r.id),.05));
   for(const p of area.paths)if(!p.t)pathInto(ground,p,shade(T,LOOSE[p.s]??PATH[p.c]??PATH.footway,textSeed(p.id),.04));
   for(const r of [...gradeRuns(groundRail(area),BANK_FLAT_M*scale),...gradeRuns(elevatedRail(area),0)]){
@@ -1400,7 +1355,7 @@ export function buildCity(T,root,site){
     for(const m of Object.values(materials))m.userData.useSlots?.(slots);
   });
   const started=performance.now();
-  const shapes=streetShapes([...area.roads,...area.paths.filter(isBikeLane)],area.scale),tone=groundLayers(T,group,area,materials,shapes);
+  const {shapes}=streetNetwork(area),tone=groundLayers(T,group,area,materials,shapes);
   if(tone)root.userData.groundTone=tone;
   root.userData.waterTone=new T.Color(WATER).toArray();
   const triangles=buildingMeshes(T,group,area,area.hidden,materials,(f,x,z)=>lookupOf(site).card(f,x,z));
