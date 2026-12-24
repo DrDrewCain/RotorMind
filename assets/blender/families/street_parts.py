@@ -25,6 +25,7 @@ KERB_HEIGHT = .15
 LIP = .025
 STONE = .17
 LAP = .00015
+FLUSH = .004
 
 
 def facets(m: Model, rings: Sequence[Sequence[Point]], color: str, part: str) -> None:
@@ -153,18 +154,18 @@ def apron(m: Model, w: float, d: float, h: float) -> None:
 def drain(m: Model, w: float, d: float, h: float) -> None:
     front, back = -d / 2, d / 2
     behind = back - STONE - .01
-    block(m, (-w / 2 + .1, front, 0.), (w / 2 - .1, behind, .004), VOID, "metal")
-    rail, top = .035, .02
+    block(m, (-w / 2 + .1, front, 0.), (w / 2 - .1, behind, .001), VOID, "metal")
+    rail, top = .035, FLUSH
     x0, x1 = -w / 2 + .1, w / 2 - .1
     for lo, hi in (((x0, front, 0.), (x1, front + rail, top)), ((x0, behind - rail, 0.), (x1, behind, top)),
                    ((x0, front + rail, 0.), (x0 + rail, behind - rail, top)), ((x1 - rail, front + rail, 0.), (x1, behind - rail, top))):
-        block(m, lo, hi, IRON, "metal", .004)
+        block(m, lo, hi, IRON, "metal", .0015)
     count = 9
     for k in range(count):
         x = x0 + rail + (x1 - x0 - 2 * rail) * (k + .5) / count
-        block(m, (x - .013, front + rail, .002), (x + .013, behind - rail, top - .002), IRON_WORN, "metal", .004)
+        block(m, (x - .013, front + rail, .0005), (x + .013, behind - rail, top - .0005), IRON_WORN, "metal", .0015)
     middle = (front + behind) / 2
-    block(m, (x0 + rail, middle - .012, .002), (x1 - rail, middle + .012, top - .004), IRON_WORN, "metal", .003)
+    block(m, (x0 + rail, middle - .012, .0005), (x1 - rail, middle + .012, top - .001), IRON_WORN, "metal", .001)
     head = .1
     for side in (-1., 1.):
         block(m, (side * (w / 2 - head), behind, 0.), (side * w / 2, back, h), KERBSTONE, "concrete", .012)
@@ -175,10 +176,13 @@ def drain(m: Model, w: float, d: float, h: float) -> None:
 
 def manhole(m: Model, w: float, d: float, h: float) -> None:
     n = 20 if m.far else m.seg(72, 40)
-    lathe(m, (0., 0., 0.), (0., 0., 1.), [(.335, 0.), (w / 2, 0.), (w / 2, .006), (w / 2 - .012, .012), (.335, .012)], n, IRON, "metal", loop=True)
-    spun(m, (0., 0., 0.), [(.328, 0.), (.328, .008), (.322, .011)], IRON, "metal", seg=(72, 40))
+    plate = h - .002
+    up = (0., 0., 1.)
+    lathe(m, (0., 0., 0.), up, [(.336, 0.), (w / 2, 0.), (w / 2 - .004, h - .001), (.336, h - .001)], n, IRON, "metal", loop=True)
+    spun(m, (0., 0., 0.), [(.337, 0.), (.337, .0005)], VOID, "metal", seg=(72, 40))
+    spun(m, (0., 0., 0.), [(.327, 0.), (.327, plate)], IRON, "metal", seg=(72, 40))
     for radius in (.29, .19, .09):
-        lathe(m, (0., 0., 0.), (0., 0., 1.), [(radius - .012, .01), (radius + .012, .01), (radius + .009, h), (radius - .009, h)], n, IRON_WORN, "metal", loop=True)
+        lathe(m, (0., 0., 0.), up, [(radius - .012, plate - .001), (radius + .012, plate - .001), (radius + .01, h), (radius - .01, h)], n, IRON_WORN, "metal", loop=True)
     if m.far:
         return
     for r0, r1, ribs, shift in ((.2, .278, 24, 0.), (.102, .178, 16, .5), (.02, .078, 8, 0.)):
@@ -189,9 +193,9 @@ def manhole(m: Model, w: float, d: float, h: float) -> None:
             half = .0075
             c, s = math.cos(a), math.sin(a)
             points = [(r * c - e * s, r * s + e * c) for r, e in ((r0, -half), (r1, -half), (r1, half), (r0, half))]
-            m.prism(points, .01, h - .001, IRON_WORN, "metal", "Z", .0015 if m.hero else 0.)
+            m.prism(points, plate - .001, h - .0003, IRON_WORN, "metal", "Z", .001 if m.hero else 0.)
     for side in (-1., 1.):
-        block(m, (side * .24 - .022, -.012, .011), (side * .24 + .022, .012, h + .0005), VOID, "metal")
+        block(m, (side * .24 - .022, -.012, plate - .001), (side * .24 + .022, .012, plate + .0004), VOID, "metal")
 
 
 def item(name: str, size: tuple[float, float, float], build: Build, variant: str) -> Spec:
@@ -204,5 +208,5 @@ SPECS = (
     item("street_dropped_kerb", (2.7, 1.07, .15), dropped_kerb, "part"),
     item("street_driveway_apron", (6., 1.4, .15), apron, "part"),
     item("street_kerb_drain", (.9, .62, .15), drain, "part"),
-    item("street_manhole_cover", (.8, .8, .018), manhole, "part"),
+    item("street_manhole_cover", (.8, .8, FLUSH), manhole, "part"),
 )
