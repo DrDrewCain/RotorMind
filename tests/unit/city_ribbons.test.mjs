@@ -92,6 +92,17 @@ test("a bike lane breaks where another bike lane crosses it, but not at the bend
   assert.ok(Math.abs(gap(shapes.get(a).rows[0].left,shapes.get(a).rows[0].right)-2.5*S)<1e-9);
 });
 
+test("a bike lane that crosses a street at its bend is broken over the whole width of the street",()=>{
+  const bent=[road("a",8,[[0,0],[50,0],[100,10]])],split=[road("a",8,[[0,0],[50,0]]),road("b",8,[[50,0],[100,10]])];
+  for(const streets of [bent,split]){
+    const [before,over,after,...rest]=laneRuns([[49,10],[51,-10]],crossingStreets(streets),S);
+    assert.deepEqual([before.crossing,over.crossing,after.crossing,rest.length],[false,true,false,0]);
+    assert.ok(over.to-over.from>1.95&&over.to-over.from<2.1,String(over.to-over.from));
+  }
+  const ending=crossingStreets([road("a",8,[[0,0],[50,0]])]);
+  assert.equal(laneRuns([[50.2,10],[50.2,-10]],ending,S).length,1);
+});
+
 test("a stretch cut out of a street keeps its edges and its measure along the street",()=>{
   const a=road("a",9.9,[[0,0],[40,0]]),b=road("b",13.2,[[40,0],[80,0]]),{rows}=streetShapes([a,b],S).get(a);
   const part=rowsBetween(rows,10,39.5);
