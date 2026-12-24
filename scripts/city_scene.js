@@ -25,7 +25,7 @@ export const HEDGE_SWAP_M=2*HEDGE.card*HEDGE_WIDTH_M*PAGE_ROWS/(2*Math.tan(PAGE_
 const HEDGE_HUE=[.25,.06],HEDGE_SATURATION=[.32,.16],HEDGE_LIGHTNESS=[.2,.07];
 export const CLEAR_SLICE=1<<17;
 const LAND_SLOPE=1;
-const LAYER={land:1,green:2,water:3,surface:4,ballast:5,drive:6,road:7,lane:8,path:9,rail:10,part:11};
+const LAYER={land:1,green:2,water:3,surface:4,ballast:5,drive:6,road:7,lane:8,path:9,rail:10},PART_LAYER=11;
 const GREEN={park:0x6f9a55,garden:0x75a05a,grass:0x7fa860,wood:0x4b7340,scrub:0x7e8b57,pitch:0x5f9d4f,
   playground:0xb49a73,golf:0x79ad5f,cemetery:0x6c8e59,farmland:0xa3a35f,orchard:0x7c9a55,vineyard:0x8c9658,wetland:0x6b8768};
 const LAND_USE={construction:0xb39b7b,industrial:0xa8a299,railway:0x9b9289,commercial:0xbcb7ad,farmyard:0xaa9d7f,residential:0xb3b6a5};
@@ -1366,7 +1366,7 @@ export function buildCity(T,root,site){
   const triangles=buildingMeshes(T,group,area,area.hidden,materials,(f,x,z)=>lookupOf(site).card(f,x,z));
   const landmarks=drawLandmarks(T,group,site);
   const props=site.props?.length?propLayer(T,group,site.props,{load:modelData,scale:area.scale,tints:PLANT}):null;
-  const parts=site.streetParts?.length?propLayer(T,group,site.streetParts,{load:modelData,scale:area.scale,name:"City street parts",offset:LAYER_UNITS*LAYER.part,near:PART_NEAR_M*area.scale}):null;
+  const parts=site.streetParts?.length?propLayer(T,group,site.streetParts,{load:modelData,scale:area.scale,name:"City street parts",offset:LAYER_UNITS*PART_LAYER,near:PART_NEAR_M*area.scale}):null;
   elevated(T,group,area,materials.steel);
   embankments(T,group,area,materials.earth);
   const farTree=farTreeGeometry(T),farWood=farTreeGeometry(T,FAR_WOOD);
