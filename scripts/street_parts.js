@@ -84,11 +84,11 @@ function symbols(ground,lanes,shelf){
   }));
 }
 
-function besideStreet(near,{x,z,dx,dz},[least,most]){
+function facesStreet(near,lane,{x,z,dx,dz},[least,most]){
   return near.some(({way,from,to,half})=>{
     if(!isStreet(way)||!onGround(way))return false;
     const gap=lineGap(from,to,x,z)-half,[nx,nz]=segmentNormal(from,to);
-    return gap>=least&&gap<=most&&Math.abs(dx*nz-dz*nx)>=PART_RULES.separator.along;
+    return gap>=least&&gap<=most&&gap<lineGap(from,to,lane.x,lane.z)-half&&Math.abs(dx*nz-dz*nx)>=PART_RULES.separator.along;
   });
 }
 
@@ -99,7 +99,7 @@ function separators(ground,lanes,shelf){
       const p=pointAt(way.line,lengths,at),unit=sized("separator",shelf,s,{}),out=side*(drawnWidth(way)/2+off*s+unit.d/2);
       Object.assign(unit,{x:p.x-p.dz*out,z:p.z+p.dx*out,yaw:facing(-p.dz*side,p.dx*side)});
       const {near,gap}=ground.ways(unit),edge={...p,x:unit.x-p.dz*side*unit.d/2,z:unit.z+p.dx*side*unit.d/2};
-      if(!besideStreet(near,edge,room.map(v=>v*s))||crowded(gap(w=>!isDriveway(w)),unit,WAY_GAP_M*s))return [];
+      if(!facesStreet(near,p,edge,room.map(v=>v*s))||crowded(gap(w=>!isDriveway(w)),unit,WAY_GAP_M*s))return [];
       if(crowded(gap(isDriveway),unit,clear*s)||crowded(ground.walkGap(unit),unit,FOOT_GAP_M*s))return [];
       return ground.settle(unit);
     };

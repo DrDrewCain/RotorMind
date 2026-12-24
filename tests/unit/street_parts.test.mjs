@@ -83,6 +83,9 @@ for(const slug of ["chicago-downtown","barcelona"]){
       assert.ok(gaps.every(({way,gap})=>gap>=(isDriveway(way)?clear:0)-.001),"on no way at "+[p.x,p.z]);
       assert.ok(gaps.some(({way,gap})=>isBikeLane(way)&&gap<.3),"beside a lane");
       assert.ok(gaps.some(({way,gap})=>!isBikeLane(way)&&!isDriveway(way)&&!isPavedStreet(way)&&gap<=room[1]+.3),"beside a street");
+      const lane=gaps.filter(({way})=>isBikeLane(way)).sort((a,b)=>a.gap-b.gap)[0].way,out=[Math.sin(p.yaw),-Math.cos(p.yaw)];
+      const facingStreet=gaps.some(({way})=>!isBikeLane(way)&&!isDriveway(way)&&!isPavedStreet(way)&&edgeGap(way,[p.x+out[0]*s,p.z+out[1]*s])<edgeGap(way,[p.x,p.z])&&edgeGap(way,[p.x,p.z])<=room[1]+.3);
+      assert.ok(facingStreet&&edgeGap(lane,[p.x-out[0]*s,p.z-out[1]*s])<0,"between lane and street at "+[p.x,p.z]);
       for(const way of around(walks,p))assert.ok(edgeGap(way,[p.x,p.z])>.25,"off path "+way.id);
     }
   });
