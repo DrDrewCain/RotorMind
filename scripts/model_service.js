@@ -1,14 +1,18 @@
 // @ts-check
-import {Unreached,tokenLimit} from "./minimac_web.js";
+import {Unreached,tokenLimit,width} from "./minimac_web.js";
 /** @typedef {import("./minimac_web.js").Reader} Reader */
 /** @typedef {import("./minimac_web.js").Progress} Progress */
-/** @typedef {{checkpoint:string,warm:()=>Promise<boolean>,encode:(text:string)=>number[],embed:(id:number)=>Float32Array,forward:(sequences:Float32Array[][])=>Promise<{hidden:Float32Array[]}>}} Net */
+/** @typedef {{checkpoint:string,warm:()=>Promise<boolean>,encode:(text:string)=>number[],embed:(id:number)=>Float32Array,forward:(sequences:Float32Array[][],options?:{whole?:boolean})=>Promise<{hidden:Float32Array[],states?:Float32Array[][]}>}} Net */
 
 const textLimit=8;
 /** @param {unknown} error @param {string} fallback */
 const reason=(error,fallback)=>error instanceof Error?error.message:fallback;
 /** @param {unknown} texts @returns {texts is string[]} */
 const isTexts=texts=>Array.isArray(texts)&&texts.length>0&&texts.length<=textLimit&&texts.every(text=>typeof text==="string"&&text.length>0&&text.length<=256);
+
+/** @param {unknown} sequences @returns {sequences is Float32Array[][]} */
+const isSequences=sequences=>Array.isArray(sequences)&&sequences.length>0&&sequences.every(row=>Array.isArray(row)&&row.length>0&&row.every(x=>x instanceof Float32Array&&x.length===width))
+  &&sequences.reduce((sum,row)=>sum+row.length,0)<=tokenLimit;
 
 /** @param {{read:Reader,load:(read:Reader,progress:(progress:Progress)=>void)=>Promise<Net>,post:(message:Record<string,unknown>)=>void,warmGapMs?:number}} options */
 export function serveModel({read,load,post,warmGapMs=50}){
@@ -54,6 +58,14 @@ export function serveModel({read,load,post,warmGapMs=50}){
       post({type:"hidden",key,hidden,tokens:ids.map(row=>row.length),encodeMs:encoded-began,forwardMs:performance.now()-encoded});
     }catch(error){post({type:"hidden",key,error:reason(error,"the forward pass failed")});}
   }
+  /** @param {Net} net @param {unknown} key @param {unknown} sequences */
+  async function whole(net,key,sequences){
+    if(!isSequences(sequences)){post({type:"whole",key,refused:true,error:"give one to "+tokenLimit+" vectors of "+width+" numbers"});return;}
+    try{
+      const {states}=await net.forward(sequences,{whole:true});
+      post({type:"whole",key,states});
+    }catch(error){post({type:"whole",key,error:reason(error,"the forward pass failed")});}
+  }
   /** @param {unknown} data */
   return data=>{
     if(typeof data!=="object"||data===null)return;
@@ -61,6 +73,10 @@ export function serveModel({read,load,post,warmGapMs=50}){
     if("type" in data&&data.type==="hidden"){
       const key="key" in data?data.key:undefined,texts="texts" in data?data.texts:undefined;
       ready.then(net=>hidden(net,key,texts),()=>post({type:"hidden",key,error:"the model did not load"}));
+    }
+    if("type" in data&&data.type==="whole"){
+      const key="key" in data?data.key:undefined,sequences="sequences" in data?data.sequences:undefined;
+      ready.then(net=>whole(net,key,sequences),()=>post({type:"whole",key,error:"the model did not load"}));
     }
   };
 }

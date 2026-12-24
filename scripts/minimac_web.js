@@ -82,19 +82,19 @@ function rotary(x,position){
   }
 }
 
-/** @param {Vector} q @param {Vector[]} keys @param {Vector[]} values */
-function attend(q,keys,values){
-  const out=new Float32Array(width),scores=new Float64Array(keys.length);
+/** @param {Vector} q @param {Vector[]} keys @param {Vector[]} values @param {number} seen */
+function attend(q,keys,values,seen){
+  const out=new Float32Array(width),scores=new Float64Array(seen);
   for(let h=0;h<14;h++){
     const offset=h<7?0:64;
     let peak=-Infinity,total=0;
-    for(let p=0;p<keys.length;p++){
+    for(let p=0;p<seen;p++){
       let dot=0;
       for(let i=0;i<64;i++)dot+=q[h*64+i]*keys[p][offset+i];
       scores[p]=dot/8;peak=Math.max(peak,scores[p]);
     }
-    for(let p=0;p<keys.length;p++)total+=(scores[p]=Math.exp(scores[p]-peak));
-    for(let p=0;p<keys.length;p++){
+    for(let p=0;p<seen;p++)total+=(scores[p]=Math.exp(scores[p]-peak));
+    for(let p=0;p<seen;p++){
       const prob=scores[p]/total;
       for(let i=0;i<64;i++)out[h*64+i]+=values[p][offset+i]*prob;
     }
@@ -266,8 +266,8 @@ export async function loadMiniMac(read,progress=()=>{},{limit=memoryLimit,edge=f
     await expert(name);
     return true;
   }
-  /** @param {Vector[][]} sequences */
-  async function run(sequences){
+  /** @param {Vector[][]} sequences @param {{whole?:boolean}} [options] */
+  async function run(sequences,{whole=false}={}){
     const tokens=sequences.reduce((n,seq)=>n+seq.length,0);
     if(!tokens||tokens>tokenLimit||sequences.some(seq=>!seq.length||seq.some(x=>x.length!==width||!x.every(Number.isFinite))))throw Error("Invalid inference batch");
     const runs=sequences.map(seq=>seq.map(x=>x.slice()));
@@ -279,13 +279,15 @@ export async function loadMiniMac(read,progress=()=>{},{limit=memoryLimit,edge=f
       const groups=new Map();
       for(const [s,seq] of runs.entries()){
         /** @type {Vector[]} */
-        const keys=[],values=[];
+        const queries=[],keys=[],values=[];
         for(const [p,x] of seq.entries()){
           const h=norm(x,attnNorm);
           const q=project(start,width,h),k=project(start+width*step,128,h),v=project(start+(width+128)*step,128,h);
           rotary(q,p);rotary(k,p);
-          keys.push(k);values.push(v);
-          add(x,project(start+(width+256)*step,width,attend(q,keys,values)));
+          queries.push(q);keys.push(k);values.push(v);
+        }
+        for(const [p,x] of seq.entries()){
+          add(x,project(start+(width+256)*step,width,attend(queries[p],keys,values,whole?seq.length:p+1)));
           const z=norm(x,ffNorm);
           let best=-Infinity,id=0;
           for(let e=0;e<n;e++){
@@ -323,14 +325,14 @@ export async function loadMiniMac(read,progress=()=>{},{limit=memoryLimit,edge=f
     }
     const hidden=runs.map(seq=>norm(seq[seq.length-1],normWeight));
     if(hidden.some(x=>!x.every(Number.isFinite)))throw Error("Invalid ToroMind v1 output");
-    return {hidden,routes};
+    return whole?{hidden,routes,states:runs.map(seq=>seq.map(x=>norm(x,normWeight)))}:{hidden,routes};
   }
   // Concurrent requests cannot share the scratch slots while a layer is executing.
   let tail=Promise.resolve();
-  /** @param {Vector[][]} sequences */
-  function forward(sequences){
-    if(!edge)return run(sequences);
-    const result=tail.then(()=>run(sequences));
+  /** @param {Vector[][]} sequences @param {{whole?:boolean}} [options] */
+  function forward(sequences,options){
+    if(!edge)return run(sequences,options);
+    const result=tail.then(()=>run(sequences,options));
     tail=result.then(()=>{},()=>{});
     return result;
   }

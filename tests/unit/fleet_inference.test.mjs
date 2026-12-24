@@ -56,6 +56,20 @@ test("an answered pass makes the next restart immediate again",async()=>{
   assert.equal(h.model.status().retryMs,0);
 });
 
+test("a whole sequence comes back as one state for each of its vectors, and a refused one as nothing",async()=>{
+  const h=harness(),w=h.made[0];
+  h.ready(w);
+  const read=h.model.whole([[vector(),vector()]]);
+  const sent=w.sent.find(m=>m.type==="whole");
+  assert.equal(sent.sequences[0].length,2);
+  w.say({type:"whole",key:sent.key,states:[[vector(),vector()]]});
+  assert.equal((await read)[0].length,2);
+  const refused=h.model.whole([[vector()]]);
+  w.say({type:"whole",key:w.sent.at(-1).key,refused:true,error:"too many"});
+  assert.equal(await refused,null);
+  assert.equal(h.model.status().state,"ready");
+});
+
 test("a pass that fails or runs past its deadline starts the worker again, a refused request does not, and time in a hidden tab never counts",async()=>{
   const h=harness();
   const w=h.made[0];

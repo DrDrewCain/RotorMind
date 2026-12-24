@@ -4,7 +4,9 @@
 /** @typedef {{features:string[],outcomes:string[],latent:number}} WorldShape */
 /** @typedef {{hidden:Float32Array[],tokens:number[],forwardMs:number}} Hidden */
 /** @typedef {{refused:string}} Refused */
-/** @typedef {{finish:(reply:Hidden|Refused|null)=>void,handle:unknown}} Pass */
+/** @typedef {{states:Float32Array[][]}} Whole */
+/** @typedef {Hidden|Whole|Refused|null} Reply */
+/** @typedef {{finish:(reply:Reply)=>void,handle:unknown}} Pass */
 import {statusOf} from "./machine_model.js";
 import {createLooks} from "./look_loop.js";
 
@@ -15,6 +17,8 @@ export const RESTART_PAUSES_MS=Object.freeze([0,10000,20000,40000,80000,160000,3
 
 /** @param {unknown} value @returns {value is Float32Array[]} */
 const isVectors=value=>Array.isArray(value)&&value.length>0&&value.every(v=>v instanceof Float32Array&&v.length>0);
+/** @param {unknown} value @returns {value is Float32Array[][]} */
+const isStates=value=>Array.isArray(value)&&value.length>0&&value.every(isVectors);
 
 /**
  * @param {{worker?:()=>Worker,edge?:boolean,clock?:()=>number,timer?:(fn:()=>void,ms:number)=>unknown,cancel?:(handle:unknown)=>void,deadline?:number,inFlight?:number,warmAfter?:number,
@@ -108,7 +112,7 @@ export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js
         }
         if(data?.type==="predicted"&&!asked.delete(data.key))looks.answer(data);
         else if(data?.type==="predicted")pending.get(data.key)?.(Array.isArray(data.outcomes)?{latents:data.latents,outcomes:data.outcomes,routes:data.routes,ms:data.ms}:null);
-        if(data?.type==="hidden")answered(data);
+        if(data?.type==="hidden"||data?.type==="whole")answered(data);
         changed();
       };
     }catch{fail("this browser cannot start the model worker");}
@@ -121,6 +125,11 @@ export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js
     if(isVectors(data.hidden)&&Array.isArray(data.tokens)&&typeof data.forwardMs==="number"){
       tries=0;
       pass.finish({hidden:data.hidden,tokens:data.tokens.filter(n=>typeof n==="number"),forwardMs:data.forwardMs});
+      return;
+    }
+    if(data.type==="whole"&&isStates(data.states)){
+      tries=0;
+      pass.finish({states:data.states});
       return;
     }
     if(data.refused===true){pass.finish({refused:typeof data.error==="string"?data.error:"the worker refused the texts"});return;}
@@ -142,20 +151,30 @@ export function startModel({edge=false,worker=()=>new Worker("/minimac_worker.js
       target.postMessage({type:"predict",key,rows});
     });
   }
-  /** @param {string[]} texts @returns {Promise<Hidden|Refused|null>} */
-  function pass(texts){
+  /** @param {Record<string,unknown>} message @returns {Promise<Reply>} */
+  function pass(message){
     const target=service;
     if(!target||status.state!=="ready")return Promise.resolve(null);
     const key=++next;
     return new Promise(resolve=>{
-      /** @param {Hidden|Refused|null} reply */
+      /** @param {Reply} reply */
       const finish=reply=>{const known=passes.get(key);if(!known)return;passes.delete(key);cancel(known.handle);resolve(reply);};
       passes.set(key,{finish,handle:arm(key,finish)});
-      target.postMessage({type:"hidden",key,texts});
+      target.postMessage({...message,key});
     });
+  }
+  /** @param {string[]} texts @returns {Promise<Hidden|Refused|null>} */
+  async function hiddenOf(texts){
+    const reply=await pass({type:"hidden",texts});
+    return reply&&"states" in reply?null:reply;
+  }
+  /** @param {Float32Array[][]} sequences @returns {Promise<Float32Array[][]|null>} */
+  async function whole(sequences){
+    const reply=await pass({type:"whole",sequences});
+    return reply&&"states" in reply?reply.states:null;
   }
   function wake(){
     for(const [key,known] of passes){cancel(known.handle);known.handle=arm(key,known.finish);}
   }
-  return {status:()=>({...status}),world:()=>world,predict,hidden:pass,wake,busy:()=>passes.size,look:looks.look,looks:looks.status,latest:looks.latest,restartLooks:looks.reset};
+  return {status:()=>({...status}),world:()=>world,predict,hidden:hiddenOf,whole,wake,busy:()=>passes.size,look:looks.look,looks:looks.status,latest:looks.latest,restartLooks:looks.reset};
 }
