@@ -830,7 +830,8 @@ def own_voice(folder: Path, pin: str) -> bytes | None:
 
 def fits_page(folder: Path) -> bool:
     files = json.loads((folder / "manifest.json").read_bytes())["files"]
-    return sum((folder / name).stat().st_size for name in files) <= PAGE_MODEL_LIMIT
+    size: int = sum((folder / name).stat().st_size for name in files)
+    return size <= PAGE_MODEL_LIMIT
 
 
 def main() -> None:
