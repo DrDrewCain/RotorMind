@@ -16,9 +16,9 @@ const numberOf=id=>Number(id?.match(/\d+/)?.[0]??0);
 /** @template {VoiceLike} V @param {readonly V[]} voices @returns {readonly V[]} */
 function mostNatural(voices){
   const refined=voices.filter(voice=>REFINED.test(voice.name));
-  if(refined.length)return refined;
-  const plain=voices.filter(voice=>!ROBOTIC.test(voice.name));
-  return plain.length?plain:voices;
+  if(refined.length>1)return refined;
+  const natural=voices.filter(voice=>!ROBOTIC.test(voice.name));
+  return natural.length?natural:voices;
 }
 
 /** @template {VoiceLike} V @param {readonly V[]} voices @param {string} kind @param {string|null} id @returns {V|null} */

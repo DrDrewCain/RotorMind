@@ -69,6 +69,17 @@ test("a downloaded high-quality voice is preferred over the standard ones",()=>{
   assert.deepEqual([...chosen([...mac,voice("Ava (Premium)"),voice("Zoe (Enhanced)")])].toSorted(),["Ava (Premium)","Zoe (Enhanced)"]);
 });
 
+test("one downloaded voice joins the standard ones, so drones and ground machines still differ",()=>{
+  const voices=[...mac,voice("Ava (Premium)")],names=chosen(voices);
+  assert.ok(names.has("Ava (Premium)")&&names.size>=4);
+  for(const id of ["1","2","3","4"])assert.notEqual(voiceFor(voices,"drone",id).name,voiceFor(voices,"rover",id).name);
+});
+
+test("English comes before quality, and another language is used when it is all there is",()=>{
+  assert.equal(voiceFor([voice("Amelie (Premium)",true,"fr-CA"),voice("Samantha")],"drone","D1").name,"Samantha");
+  assert.equal(voiceFor([voice("Thomas",true,"fr-FR")],"drone","D1").name,"Thomas");
+});
+
 test("no voice is bent far from how it was recorded",()=>{
   for(const kind of ["drone","rover","walker"])for(const id of ["1","2","3","4"]){
     const {pitch,rate}=toneFor(kind,id);
