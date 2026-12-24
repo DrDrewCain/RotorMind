@@ -1,12 +1,14 @@
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import torch
 from torch import nn
 
-from scripts.export_one_model import COMMANDS, pack_voice
+from scripts import export_one_model
+from scripts.export_one_model import COMMANDS, pack_voice, voice_weights
 
 ROOT = Path(__file__).resolve().parents[2]
 WIDTH = 896
@@ -50,7 +52,7 @@ def test_the_page_hears_what_the_trained_network_hears(tmp_path: Path) -> None:
         tokens = torch.cat([(sound(power)[0] + weights["kind.speech"] * 10) * .03,
                             (marker(2 * tags - 1) + weights["kind.marker"] * 10) * .03, weights["ask.speech"]])
         odds = read(even((tokens[:8].mean(0) + tokens[-1])[None])).softmax(-1)[0]
-    (tmp_path / "voice.bin").write_bytes(pack_voice(weights, tags, MANIFEST, .01))
+    (tmp_path / "voice.bin").write_bytes(pack_voice(voice_weights(weights, tags), MANIFEST, .01))
     (tmp_path / "frames.json").write_text(json.dumps(power[0].tolist()))
     program = """
     import {readFileSync} from 'node:fs';
@@ -70,4 +72,33 @@ def test_the_page_hears_what_the_trained_network_hears(tmp_path: Path) -> None:
 
 def test_tags_outside_their_range_are_refused() -> None:
     with pytest.raises(ValueError, match="six tags"):
-        pack_voice({}, torch.full((6, 16), 2.), MANIFEST, .8)
+        voice_weights({}, torch.full((6, 16), 2.))
+
+
+def taught() -> dict[str, torch.Tensor]:
+    marker = nn.Sequential(nn.Linear(16, WIDTH), nn.GELU(), nn.Linear(WIDTH, WIDTH), nn.LayerNorm(WIDTH))
+    return senses(Sound(), marker, nn.BatchNorm1d(WIDTH), nn.Linear(WIDTH, 15))
+
+
+def test_a_voice_of_another_size_is_refused_while_packing() -> None:
+    with pytest.raises(ValueError, match="voice size"):
+        voice_weights({**taught(), "ask.speech": torch.zeros(2, WIDTH)}, torch.zeros(6, 16))
+
+
+@pytest.mark.parametrize(("tags", "missing"), [([[2.] * 16] * 6, ""), ([[.5] * 16] * 6, "even.weight")])
+def test_nothing_is_written_when_the_voice_cannot_be_packed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tags: list[list[float]], missing: str) -> None:
+    weights = {key: value for key, value in taught().items() if key != missing}
+    torch.save({"core": {}, "config": {"expert_counts": [1]}, "senses": weights}, tmp_path / "model.pt")
+    (tmp_path / "tags.json").write_text(json.dumps(tags))
+    packed: list[str] = []
+
+    def pack(*_: object) -> str:
+        packed.append(MANIFEST)
+        return MANIFEST
+
+    monkeypatch.setattr(export_one_model, "pack_core", pack)
+    monkeypatch.setattr(sys, "argv", ["export", str(tmp_path / "model.pt"), str(tmp_path / "out"), "--tags", str(tmp_path / "tags.json"), "--level", ".9"])
+    with pytest.raises((ValueError, KeyError)):
+        export_one_model.main()
+    assert not packed
+    assert not (tmp_path / "out").exists()

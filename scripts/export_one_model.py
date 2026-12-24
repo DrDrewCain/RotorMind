@@ -19,6 +19,10 @@ COMMANDS = ("No command", "Stop", "Resume", "Fly home", "Survey",
             *(f"Find the {colour} parcel" for colour in ("red", "blue", "green", "yellow", "purple", "orange")),
             "Go to the parcel", "Deliver it", "Why did you do that", "What are you doing")
 KIND_GAIN = 10
+WIDTH = 896
+SOUND_LAYERS = ((128, 128), (128, 192), (192, 256), (256, 384))
+VOICE_SIZE = (sum(outs * ins * 5 + 3 * outs for ins, outs in SOUND_LAYERS) + (384 + 1 + 2 + 7) * WIDTH
+              + len(COMMANDS) * (WIDTH + 1))
 Weights = dict[str, Tensor]
 
 
@@ -66,7 +70,7 @@ def perceive(senses: Weights, name: str, x: Tensor) -> Tensor:
     return (normal + senses[f"kind.{name}"] * KIND_GAIN) * senses["scale"]
 
 
-def pack_voice(senses: Weights, tags: Tensor, pin: str, level: float) -> bytes:
+def voice_weights(senses: Weights, tags: Tensor) -> bytes:
     if tags.shape != (6, 16) or not bool(((tags >= 0) & (tags <= 1)).all()):
         raise ValueError("Expected six tags of sixteen readings from 0 to 1")
     s = {key: value.float() for key, value in senses.items() if value.is_floating_point()}
@@ -79,9 +83,15 @@ def pack_voice(senses: Weights, tags: Tensor, pin: str, level: float) -> bytes:
     gain = s["even.weight"] / (s["even.running_var"] + 1e-5).sqrt()
     read = s["out.speech.weight"]
     parts += [read * gain, s["out.speech.bias"] + read @ (s["even.bias"] - s["even.running_mean"] * gain)]
+    if sum(part.numel() for part in parts) != VOICE_SIZE:
+        raise ValueError("Unexpected voice size")
+    return b"".join(floats(part) for part in parts)
+
+
+def pack_voice(weights: bytes, pin: str, level: float) -> bytes:
     header = json.dumps(dict(format="core-voice-v1", manifest=pin, commands=COMMANDS, threshold=level), separators=(",", ":"))
     text = header.ljust((len(header) + 3) // 4 * 4).encode("ascii")
-    return len(text).to_bytes(4, "little") + text + b"".join(floats(part) for part in parts)
+    return len(text).to_bytes(4, "little") + text + weights
 
 
 def main() -> None:
@@ -96,13 +106,13 @@ def main() -> None:
         parser.error("The level lies between 0 and 1")
     if args.output.exists() and any(args.output.iterdir()):
         raise FileExistsError("Export into a new folder to preserve the previous model")
-    args.output.mkdir(exist_ok=True, parents=True)
     with args.checkpoint.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     saved = torch.load(args.checkpoint, map_location="cpu", weights_only=True, mmap=True)
+    weights = voice_weights(saved["senses"], torch.tensor(json.loads(args.tags.read_text())))
+    args.output.mkdir(exist_ok=True, parents=True)
     pin = pack_core(saved["core"], list(saved["config"]["expert_counts"]), digest, args.shared, args.output)
-    voice = pack_voice(saved["senses"], torch.tensor(json.loads(args.tags.read_text())), pin, args.level)
-    (args.output / "voice.bin").write_bytes(voice)
+    (args.output / "voice.bin").write_bytes(pack_voice(weights, pin, args.level))
     print("Manifest", pin)
 
 

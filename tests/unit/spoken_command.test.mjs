@@ -20,7 +20,7 @@ function setup(t, {pending = false, hardware = false, answer = async () => ({com
   const permission = Promise.withResolvers();
   const requested = Promise.withResolvers();
   const bridge = Object.assign(new EventTarget(), {allowed: false});
-  const listening = [];
+  const listening = [], clips = [];
   let requests = 0, encodes = 0, port;
   class AudioContext {
     sampleRate = 16000;
@@ -35,7 +35,9 @@ function setup(t, {pending = false, hardware = false, answer = async () => ({com
   const mediaDevices = {getUserMedia() {
     requests++;
     requested.resolve();
-    return pending ? permission.promise : Promise.resolve(stream);
+    if (pending) return permission.promise;
+    track.readyState = "live";
+    return Promise.resolve(stream);
   }};
   const window = Object.assign(new EventTarget(), {AudioWorkletNode, setTimeout});
   if (hardware) window.toroMindMicSwitch = bridge;
@@ -50,15 +52,16 @@ function setup(t, {pending = false, hardware = false, answer = async () => ({com
   }
   const [mic, field, notice, toggle] = Array.from({length:4}, element);
   const core = {status: () => ({state:"ready"})};
-  spokenCommand(core, "test", mic, field, notice, toggle, async () => () => {
+  const send = spokenCommand(core, "test", mic, field, notice, toggle, async () => clip => {
     encodes++;
-    return answer();
+    clips.push(clip);
+    return answer(clip);
   }, on => listening.push(on));
-  return {listening, mic, field, notice, toggle, track, window,
+  return {listening, clips, send, mic, field, notice, toggle, track, window,
     requested: requested.promise, grant: () => permission.resolve(stream),
     counts: () => [requests, encodes],
     allow(value) {bridge.allowed = value; bridge.dispatchEvent(new Event("change"));},
-    fill() {port.onmessage({data:new Float32Array(80000)});},
+    fill() {port.onmessage({data:new Float32Array(80000).fill(.5)});},
   };
 }
 
@@ -131,6 +134,13 @@ for (const [name, act] of [
   ["Escape", s => s.window.dispatchEvent(Object.assign(new Event("keydown"), {key:"Escape"}))],
   ["muting", s => s.window.dispatchEvent(new Event("toromind:mute"))],
   ["typing", s => {s.field.value = "Survey"; s.field.dispatchEvent(new Event("input"));}],
+  ["typing and clearing the field", s => {
+    s.field.value = "Survey";
+    s.field.dispatchEvent(new Event("input"));
+    s.field.value = "";
+    s.field.dispatchEvent(new Event("input"));
+  }],
+  ["sending something else", s => s.send()],
 ]) {
   test(name+" while the model is still working out a command drops its answer", async t => {
     const answer = Promise.withResolvers();
@@ -142,7 +152,39 @@ for (const [name, act] of [
     answer.resolve({command:"Fly home"});
     await settled();
     assert.notEqual(s.field.value,"Fly home");
-    assert.doesNotMatch(s.notice.textContent,/press Send/);
+    assert.equal(s.notice.textContent,"");
+  });
+}
+
+test("a new recording drops the answer still being worked out and leaves voice on", async t => {
+  const answers = [Promise.withResolvers(), Promise.withResolvers()];
+  let asked = 0;
+  const s = setup(t, {answer: () => answers[asked++].promise});
+  s.toggle.onclick();
+  await s.mic.onclick();
+  s.fill();
+  await s.mic.onclick();
+  answers[0].resolve({command:"Fly home"});
+  await settled();
+  assert.equal(s.field.value,"");
+  assert.match(s.notice.textContent,/Listening/);
+  s.field.dispatchEvent(new Event("input"));
+  s.window.dispatchEvent(Object.assign(new Event("keydown"), {key:"Escape"}));
+  assert.equal(s.toggle["aria-checked"],"true");
+});
+
+for (const [name, answer] of [
+  ["while the answer is still being worked out", () => new Promise(() => {})],
+  ["when the voice fails at once", () => {throw Error("no answer");}],
+]) {
+  test("the recording is wiped "+name, async t => {
+    let loudest = 0;
+    const s = setup(t, {answer: clip => {loudest = Math.max(...clip.subarray(0,100)); return answer();}});
+    s.toggle.onclick();
+    await s.mic.onclick();
+    s.fill();
+    assert.equal(loudest,.5);
+    assert.ok(s.clips[0].every(v => v === 0));
   });
 }
 

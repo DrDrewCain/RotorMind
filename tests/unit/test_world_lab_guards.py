@@ -274,6 +274,7 @@ def test_forecast_and_vision_weights_have_separate_digests(tmp_path: Path, three
             state.model_fits = True
             assert b'data-core-fits="1"' in fetch(port, "/")[2]
             state.voice = None
+            assert b"data-core-fits" not in fetch(port, "/")[2]
             assert fetch(port, "/audio.bin")[0] == 404
             _, headers, page = fetch(port, "/")
             assert headers["permissions-policy"] == "microphone=()" and b"data-audio=" not in page
@@ -285,7 +286,7 @@ def test_forecast_and_vision_weights_have_separate_digests(tmp_path: Path, three
             thread.join(timeout=1)
 
 
-def test_a_package_brings_only_a_voice_made_for_it(tmp_path: Path) -> None:
+def test_a_package_brings_only_a_voice_made_for_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pin = "a" * 64
     assert world_lab.own_voice(tmp_path, pin) is None
     header = json.dumps({"manifest": pin}).encode()
@@ -295,3 +296,5 @@ def test_a_package_brings_only_a_voice_made_for_it(tmp_path: Path) -> None:
         world_lab.own_voice(tmp_path, "b" * 64)
     (tmp_path / "manifest.json").write_text(json.dumps({"files": {"voice.bin": ""}}))
     assert world_lab.fits_page(tmp_path)
+    monkeypatch.setattr(world_lab, "PAGE_MODEL_LIMIT", 8)
+    assert not world_lab.fits_page(tmp_path)

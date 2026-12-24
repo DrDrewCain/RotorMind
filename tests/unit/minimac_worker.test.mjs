@@ -80,6 +80,28 @@ test("edge slots preserve top-one routes and embeddings on overlapping requests"
     peakLayerExperts:capped.experts().loaded,edgeTwoPassMs:performance.now()-started}));
 });
 
+test("the worker's name decides which package it accepts",async()=>{
+  const manifest=Buffer.from(JSON.stringify({format:"another"}));
+  const {digest}=await import("../../scripts/minimac_web.js");
+  const own=await digest(manifest),other="0".repeat(64);
+  const before={self:globalThis.self,fetch:globalThis.fetch};
+  const refusal=async name=>{
+    const posted=[];
+    globalThis.self={name,postMessage:message=>posted.push(message)};
+    globalThis.fetch=async()=>new Response(manifest,{headers:{"Content-Length":String(manifest.length)}});
+    await import("../../scripts/minimac_worker.js?name="+encodeURIComponent(name));
+    await until(()=>posted.some(m=>m.type==="error"),5000);
+    return posted.find(m=>m.type==="error").message;
+  };
+  try{
+    for(const mode of ["minimac","minimac-edge"]){
+      assert.doesNotMatch(await refusal(mode+":"+own),/manifest mismatch/);
+      assert.match(await refusal(mode+":"+other),/manifest mismatch/);
+      assert.match(await refusal(mode),/manifest mismatch/);
+    }
+  }finally{Object.assign(globalThis,before);}
+});
+
 test("capacity follows the actual number of experts and counts router work",async()=>{
   const {capacity}=await import("../../scripts/minimac_web.js");
   const layout=[...Array(5).fill(7),...Array(11).fill(6)];

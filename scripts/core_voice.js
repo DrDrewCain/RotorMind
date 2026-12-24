@@ -97,7 +97,7 @@ export function coreVoice(binary){
   const take=count=>data.subarray(cursor,cursor+=count);
   const layers=LAYERS.map(([ins,outs])=>({step:strided(take(outs*ins*KERNEL),take(outs)),gain:take(outs),shift:take(outs)}));
   const outWeight=take(LAST*width),outBias=take(width),gain=take(width),shift=take(width);
-  const tail=Array.from({length:TAIL},()=>take(width));
+  const tail=Array.from({length:TAIL},()=>take(width).slice());
   const readWeight=take(SPOKEN.length*width),readBias=take(SPOKEN.length);
   if(cursor!==data.length||!data.every(Number.isFinite))throw Error("Invalid voice weights");
 

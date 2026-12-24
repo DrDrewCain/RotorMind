@@ -49,22 +49,29 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
     onListening(false);
   }
   function cancel(){
+    if(thinking){session++;thinking=false;show("");}
     if(!context)return;
     release();used=0;wave.fill(0);show("");
+  }
+  /** @param {Float32Array} clip */
+  function answerTo(clip){
+    try{return encode?.(clip);}finally{clip.fill(0);}
   }
   async function finish(){
     if(!permitted()||!stream||stream.getAudioTracks().some(t=>t.muted||t.readyState!=="live")){
       setEnabled(false);return;
     }
     release();
-    const token=session,clip=wave.slice(0,used);
-    used=0;wave.fill(0);
+    const token=session,size=used;
+    used=0;
     const wanted=()=>token===session&&enabled&&!field.disabled&&!field.value;
-    if(!wanted())return;
+    if(!wanted()){wave.fill(0);show("");return;}
+    const clip=wave.slice(0,size);
+    wave.fill(0);
     thinking=true;
     show("Working out what you said…");
     try{
-      const result=await encode?.(clip);
+      const result=await answerTo(clip);
       if(!wanted())return;
       if(!result?.command){show("Unclear command. Try “Fly home” or “Find the red parcel”.");return;}
       field.value=draft=result.command;
@@ -75,7 +82,6 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
       setEnabled(false);
       show("Voice unavailable. Type a command instead.");
     }finally{
-      clip.fill(0);
       if(token===session)thinking=false;
     }
   }
@@ -88,7 +94,6 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
     toggle.textContent="Voice commands · "+(blocked?"Device muted":value?"On":"Off");
     if(!value){
       cancel();
-      if(thinking){session++;thinking=false;show("");}
       if(draft&&field.value===draft){field.value="";show("");}
       draft="";
       encode=undefined;
@@ -108,6 +113,7 @@ export function spokenCommand(core,sha,button,field,notice,toggle,prepareInput=p
     if(stream){finish();return;}
     if(field.disabled||field.value){show("Clear the current command before speaking.");return;}
     if(core.status().state!=="ready"){show("ToroMind is still loading.");return;}
+    cancel();
     button.disabled=true;
     const token=++session;
     try{

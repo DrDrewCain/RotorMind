@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync} from "node:fs";
 import {readFile} from "node:fs/promises";
-import {coreVoice,SPOKEN} from "../../scripts/core_voice.js";
-import {width,manifestHash} from "../../scripts/minimac_web.js";
+import {coreVoice,loadCoreVoice,SPOKEN} from "../../scripts/core_voice.js";
+import {digest,width,manifestHash} from "../../scripts/minimac_web.js";
 import {plainCommand} from "../../scripts/plain_command.js";
 import {loadUntrainedMiniMac} from "../../scripts/untrained_minimac.mjs";
 
@@ -57,12 +57,29 @@ test("weights made for another core, another command list or another shape are r
   assert.throws(()=>coreVoice(voiceFile({fill:i=>i===5?NaN:0})),/weights/);
 });
 
+test("each token carries only its own numbers to the worker",()=>{
+  assert.ok(coreVoice(voiceFile()).tokens(frames).every(token=>token.buffer.byteLength===width*4));
+});
+
+test("a recording may be wiped as soon as it is handed over, and a changed voice file is refused",async t=>{
+  const file=voiceFile(),wave=Float32Array.from({length:16000},(_,i)=>.4*Math.sin(i*.2)),asked=[];
+  t.mock.method(globalThis,"fetch",async()=>new Response(file));
+  const core={status:()=>({state:"ready"}),whole:async sequences=>{asked.push(sequences[0]);return [statesOf(3)];}};
+  const hear=await loadCoreVoice(core,await digest(file)),first=hear(wave.slice()),wiped=wave.slice(),second=hear(wiped);
+  wiped.fill(0);
+  await Promise.all([first,second]);
+  assert.equal(asked.length,2);
+  assert.deepEqual(asked[1],asked[0]);
+  assert.equal(await hear(new Float32Array(16000)),null);
+  await assert.rejects(loadCoreVoice(core,"0".repeat(64)),/digest/);
+});
+
 test("every spoken command is one the simulator understands when typed",()=>{
   assert.equal(SPOKEN.length,15);
   assert.deepEqual(SPOKEN.slice(11).map(text=>plainCommand(text)?.kind),["parcel","deliver","ask","ask"]);
 });
 
-test("read as a whole, an early token sees the later ones; read in order it does not",{skip:!hasNet},async()=>{
+test("read as a whole, an early token sees the later ones, and a token alone reads the same either way",{skip:!hasNet},async()=>{
   const read=async name=>{
     const bytes=await readFile(new URL(name,root));
     return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);

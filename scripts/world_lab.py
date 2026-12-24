@@ -630,7 +630,7 @@ def handler(lab: Lab, page: Path = PAGE, engine: Path = ENGINE, checks: Path = C
                 if lab.model_pin:
                     tag = b' data-core-pin="' + lab.model_pin.encode("ascii") + b'"'
                     html = html.replace(b'<html lang="en"', b'<html lang="en"' + tag, 1)
-                if lab.model_pin and lab.model_fits:
+                if lab.model_pin and lab.model_fits and lab.voice is not None:
                     html = html.replace(b'<html lang="en"', b'<html lang="en" data-core-fits="1"', 1)
                 if lab.thoughts is not None:
                     html = html.replace(b'<html lang="en"', b'<html lang="en" data-keep-decisions="1"', 1)
@@ -859,9 +859,9 @@ def main() -> None:
             verify_package(read_brain(args.model_dir / "manifest.json"), args.manifest_sha256)
             lab.model_pin = args.manifest_sha256
             lab.model_path = args.model_dir
-            lab.model_fits = fits_page(args.model_dir)
             if not args.no_voice:
                 lab.voice = own_voice(args.model_dir, args.manifest_sha256)
+                lab.model_fits = lab.voice is not None and fits_page(args.model_dir)
         if not args.no_voice and AUDIO.is_file():
             lab.audio = read_brain(AUDIO)
             if not lab.audio or len(lab.audio) > 2_000_000:
