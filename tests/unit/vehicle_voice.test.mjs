@@ -55,6 +55,27 @@ test("drones and ground machines sound different, and each machine keeps its own
   assert.equal(voiceFor([voice("Samantha")],"rover","R1").name,"Samantha");
 });
 
+const mac=["Daniel (English (United Kingdom))","Eddy (English (US))","Flo (English (US))","Fred","Grandma (English (US))","Grandpa (English (UK))","Karen","Moira","Reed (English (US))","Rishi","Rocko (English (US))","Samantha","Sandy (English (US))","Shelley (English (US))"].map(name=>voice(name));
+const chosen=voices=>new Set(["drone","rover","walker"].flatMap(kind=>["1","2","3","4","5","6","7","8"].map(id=>voiceFor(voices,kind,id).name)));
+
+test("the robotic system voices are used only when nothing better is installed",()=>{
+  const robotic=/^(?:Eddy|Flo|Fred|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)/;
+  assert.deepEqual([...chosen(mac)].filter(name=>robotic.test(name)),[]);
+  assert.ok(chosen(mac).size>=4);
+  assert.equal(voiceFor([voice("Rocko (English (US))")],"drone","D1").name,"Rocko (English (US))");
+});
+
+test("a downloaded high-quality voice is preferred over the standard ones",()=>{
+  assert.deepEqual([...chosen([...mac,voice("Ava (Premium)"),voice("Zoe (Enhanced)")])].toSorted(),["Ava (Premium)","Zoe (Enhanced)"]);
+});
+
+test("no voice is bent far from how it was recorded",()=>{
+  for(const kind of ["drone","rover","walker"])for(const id of ["1","2","3","4"]){
+    const {pitch,rate}=toneFor(kind,id);
+    assert.ok(Math.abs(pitch-1)<=.06&&rate===1,kind+id+" "+pitch+" "+rate);
+  }
+});
+
 test("the switch silences the voices at once, keeps the text and is remembered",()=>{
   const s=setup();
   assert.equal(s.attributes.get("aria-pressed"),"true");
