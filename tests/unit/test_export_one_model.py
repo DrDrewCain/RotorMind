@@ -26,7 +26,8 @@ class Sound(nn.Module):
         share = power / power.amax((1, 2), keepdim=True).clamp_min(1e-10)
         level = (1 + share.clamp_min(1e-6).log10() / 6).clamp(0, 1)
         joined = torch.cat([level, level - level.mean(1, keepdim=True)], -1) * 2
-        return self.out(self.net(joined.transpose(1, 2)).transpose(1, 2))
+        tokens: torch.Tensor = self.out(self.net(joined.transpose(1, 2)).transpose(1, 2))
+        return tokens
 
 
 def senses(sound: Sound, marker: nn.Sequential, even: nn.BatchNorm1d, read: nn.Linear) -> dict[str, torch.Tensor]:

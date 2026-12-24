@@ -816,7 +816,7 @@ def bound_to(weights: bytes, pin: str) -> bool:
     if not 0 < size <= 4096:
         return False
     header = json.loads(weights[4:4 + size])
-    return isinstance(header, dict) and header.get("manifest") == pin
+    return isinstance(header, dict) and bool(header.get("manifest") == pin)
 
 
 def own_voice(folder: Path, pin: str) -> bytes | None:
